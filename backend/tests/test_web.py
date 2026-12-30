@@ -85,7 +85,7 @@ def test_security_headers_and_https_hsts(tmp_path):
     assert secure.headers["x-frame-options"] == "DENY"
     assert secure.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert "camera=()" in secure.headers["permissions-policy"]
-    assert "max-age=31536000" in secure.headers["strict-transport-security"]
+    assert secure.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
     assert "strict-transport-security" not in local.headers
     assert "access-control-allow-origin" not in secure.headers
 

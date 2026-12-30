@@ -37,11 +37,11 @@ def test_migrated_head_is_immutable_and_has_owner_only_permissions(monkeypatch):
     try:
         with owner.connect() as c:
             assert c.scalar(text("SELECT session_user")) == "migraciones"
-            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0003_snapshot_and_revocation"
+            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0004_login_limit_retention"
         with pytest.raises(RuntimeError, match="Downgrade"):
             command.downgrade(cfg, "-1")
         with owner.connect() as c:
-            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0003_snapshot_and_revocation"
+            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0004_login_limit_retention"
         with runtime.connect() as c:
             assert c.scalar(text("SELECT session_user")) == "app_runtime"
             assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.alembic_version', 'SELECT')")) is False
@@ -138,4 +138,48 @@ def test_revocation_clock_after_transaction_start():
             assert resetting.scalar(text("SELECT atelier.revoke_user_sessions(:u)"), {"u":u}) == 1
             assert resetting.scalar(text("SELECT revoked_at >= created_at FROM atelier.sessions WHERE id=:id"), {"id":row['id']}) is True
     finally:
+        runtime.dispose()
+
+
+def test_login_retention_owner_bounded_skips_locked_and_preserves_recent():
+    from app.admin_cli import purge_login_limits
+    owner_url = local_url("MIGRATION_DATABASE_URL")
+    runtime_url = local_url("ATELIER_TEST_DATABASE_URL")
+    owner = create_engine(owner_url, hide_parameters=True)
+    runtime = create_engine(runtime_url, hide_parameters=True)
+    ids = {}
+    try:
+        with owner.begin() as c:
+            for label, window_delta, lock_delta in (
+                ("old1", "10 days", None), ("old2", "9 days", "8 days"),
+                ("locked_row", "11 days", None), ("recent", "1 day", None),
+                ("expired_recent", "10 days", "1 day"), ("active", "10 days", "-1 day"),
+            ):
+                ids[label] = c.scalar(text("""
+                    INSERT INTO atelier.login_limits(scope,key_hash,attempts,window_start,locked_until)
+                    VALUES ('account',:digest,5,now()-CAST(:window AS interval),
+                        CASE WHEN CAST(:lock AS text) IS NULL THEN NULL ELSE now()-CAST(:lock AS interval) END)
+                    RETURNING id
+                """), {"digest":uuid4().hex+uuid4().hex,"window":window_delta,"lock":lock_delta})
+        with runtime.begin() as c:
+            assert c.scalar(text("SELECT has_function_privilege(current_user,'atelier.purge_stale_login_limits(integer)','EXECUTE')")) is False
+            assert c.scalar(text("SELECT has_table_privilege(current_user,'atelier.login_limits','DELETE')")) is False
+            with pytest.raises(DBAPIError), c.begin_nested():
+                c.execute(text("SELECT atelier.purge_stale_login_limits(1)"))
+            # Simula fila que está siendo utilizada por otro login; limpieza no espera ni la borra.
+            c.execute(text("SELECT 1 FROM atelier.login_limits WHERE id=:id FOR UPDATE"), {"id":ids["locked_row"]})
+            assert purge_login_limits(1, raw_url=owner_url.render_as_string(hide_password=False)) == 1
+            with owner.connect() as check:
+                assert check.scalar(text("SELECT EXISTS(SELECT 1 FROM atelier.login_limits WHERE id=:id)"), {"id":ids["locked_row"]})
+        with owner.begin() as c:
+            with pytest.raises(DBAPIError), c.begin_nested():
+                c.execute(text("SELECT atelier.purge_stale_login_limits(1001)"))
+            assert c.scalar(text("SELECT atelier.purge_stale_login_limits(1000)")) == 2
+            for label in ("old1","old2","locked_row"):
+                assert not c.scalar(text("SELECT EXISTS(SELECT 1 FROM atelier.login_limits WHERE id=:id)"), {"id":ids[label]})
+            for label in ("recent","expired_recent","active"):
+                assert c.scalar(text("SELECT EXISTS(SELECT 1 FROM atelier.login_limits WHERE id=:id)"), {"id":ids[label]})
+            assert c.scalar(text("SELECT EXISTS(SELECT 1 FROM atelier.audit_logs WHERE action='admin.login_limits_purge' AND safe_details->>'deleted_count'='1')"))
+    finally:
+        owner.dispose()
         runtime.dispose()

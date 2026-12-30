@@ -1,6 +1,6 @@
 # Correspondencia normativa y brechas de Atelier
 
-Consulta de fuentes oficiales: 30-12-2026 UTC. Estado: **diseño, verificación pendiente**. Este documento aporta orientación de proceso y un subconjunto priorizado de criterios técnicos trazados a la SRS; no acredita certificación, cumplimiento completo, ni una auditoría independiente.
+Consulta de fuentes oficiales: 30-12-2026 UTC. Estado: **F7, evidencia parcial de laboratorio y brechas pendientes**. Este documento aporta orientación de proceso y un subconjunto priorizado de criterios técnicos trazados a la SRS; no acredita certificación, cumplimiento completo, ni una auditoría independiente.
 
 ## ISO 9001 e ISO/IEC 25010
 
@@ -28,11 +28,14 @@ Consulta de fuentes oficiales: 30-12-2026 UTC. Estado: **diseño, verificación 
 | Flexibilidad | componentes comunes y contrato para navegadores y APK; portabilidad/config y extensión sin reescribir reglas | RNF-01/04; T09/T12/V34/V40 |
 | Seguridad frente a daño (safety) | no controla maquinaria o decisiones físicas; alcance reducido. Mantener validación monetaria y mensajes de riesgo de operación. Reabrir si incorpora procesos de riesgo físico/uso real. | RF-05/06/13, RACC-05; T03–05 |
 
-Los umbrales concretos, responsabilidades y métodos están en [quality-plan](quality-plan.md); los valores observados siguen pendientes.
+Los umbrales, responsables y métodos están en [quality-plan](quality-plan.md). Evidencia F7: [CAPA y reverificación](phase7-audit.md), [rendimiento local](performance.md), [trazabilidad](../traceability.md), [CI](../build/ci.md), [interfaz](../build/frontend-phase6.md) y [WCAG](wcag-plan.md).
+- **ISO 9001 proceso:** revisión independiente con diez CAPA, causa/acción/evidencia y retest, riesgos, gates, historial y responsabilidades. Publicación/merge/despliegue y aceptación final son decisiones separadas; no certificación ni auditoría de cláusulas (texto licenciado no consultado).
+- **ISO/IEC 25010 producto:** adecuación, seguridad y fiabilidad con PG real, DB01–08, suites transaccionales/API, idempotencia, recuperación y E2E; interacción con muestras locales 320/1280 y matriz A/AA; mantenibilidad y flexibilidad con contrato, ADR, migraciones y regresiones; eficiencia medida según RNF-03 en laboratorio. Compatibilidad Android física, AT, recuperación y rendimiento productivos pendientes.
+- Snapshot F7: 42 pytest PG real más guard de configuración productiva ensayado por separado; 26 Vitest, 15 E2E ejecutadas (1 skip intencional desktop reflow), 7 JVM. No equivale a ejecución de producción.
 
 ## OWASP ASVS: rúbrica v4.0 y edición estable vigente
 
-La SRS conserva ASVS 4.0 y [OWASP documenta 4.0.3](https://github.com/OWASP/ASVS/releases/tag/v4.0.3) como última revisión 4.x. [ASVS 5.0.0](https://asvs.owasp.org/) es la versión estable (30-05-2025), con capítulos reorganizados. Referenciamos IDs completos versionados. La siguiente tabla verifica las correspondencias seleccionadas contra el [mapeo oficial 5.0.0→4.0.3](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/mappings/mapping_v5.0.0_to_v4.0.3.yml) y [lista oficial 5.0.0 XML](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.xml); los IDs históricos son los principales antecesores, no todas las fusiones ni equivalencias exactas. F7 debe completar inventario de requisitos aplicables y evidencia, no declarar que 30 pruebas STRIDE sustituyen ASVS.
+La SRS conserva ASVS 4.0 y [OWASP documenta 4.0.3](https://github.com/OWASP/ASVS/releases/tag/v4.0.3) como última revisión 4.x. [ASVS 5.0.0](https://asvs.owasp.org/) es la versión estable (30-05-2025), con capítulos reorganizados. Referenciamos IDs completos versionados. La siguiente tabla verifica las correspondencias seleccionadas contra el [mapeo oficial 5.0.0→4.0.3](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/mappings/mapping_v5.0.0_to_v4.0.3.yml) y [lista oficial 5.0.0 XML](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.xml); los IDs históricos son los principales antecesores, no todas las fusiones ni equivalencias exactas. F7 inventaría requisitos acumulativos L2 y separa evidencia/brecha/NA en [anexo ASVS 5.0.0](asvs5-l2.md); las 30 pruebas STRIDE no sustituyen ASVS.
 
 **Perfil recomendado:** L1 como mínimo verificable del producto académico, controles L2 seleccionados por manejo de datos y dinero, objetivo futuro L2 si se define el alcance con MFA y demás controles. Es brecha explícita que el MVP contraseña sola no satisface 5.0.0-6.3.3 (L2). La adopción de MFA requiere decisión, diseño accesible, recuperación y pruebas, no se incorpora silenciosamente antes de revisar rúbrica y riesgos. Si el docente exige L2, elevar como bloqueo de seguridad antes de uso/entrega conforme; no declarar nivel hasta comprobar íntegro.
 
@@ -40,41 +43,59 @@ La SRS conserva ASVS 4.0 y [OWASP documenta 4.0.3](https://github.com/OWASP/ASVS
 |---|---|---|---|
 | RS-01, V11 hash contraseña | v4.0.3-2.4.1/2.4.3/2.4.4 | v5.0.0-11.4.2 | calibración real pendiente |
 | RS-02, V11 política y gestores | v4.0.3-2.1.1/2.1.7/2.1.9/2.1.11 | v5.0.0-6.2.1/6.2.4/6.2.5/6.2.7 | ASVS recomienda 15 caracteres; SRS mínimo operativo 12, evaluar aumento sin impedir gestores; aceptar al menos 64 según L2 6.2.9 |
-| RS-02, V11 claves filtradas/contexto | v4.0.3-2.1.7 (dividido) | v5.0.0-6.2.11/6.2.12 | corpus local y actualización pendientes |
-| RS-03, V12 anti abuso | v4.0.3-2.2.1 | v5.0.0-6.1.1/6.3.1 | contadores/reinicio y ensayo de recursos |
-| RF-10, V09 recuperación | v4.0.3-2.5.6 | v5.0.0-6.4.3 | reset/CLI real pendiente |
-| RS-04, V01 cookie/sesión | v4.0.3-3.4.1/3.4.2/3.4.3/3.3.1 | v5.0.0-3.3.1/3.3.2/3.3.4/7.4.1; 7.1.1 añadido | prueba web y APK independiente |
-| RS-05/06, V13 autorización | v4.0.3-4.1.1/4.1.3 | v5.0.0-8.2.1/8.3.1 | falta RBAC implementación/API; añadir cobertura granular objeto |
-| RS-07, V14 entrada | v4.0.3-5.1.3/5.1.4 | v5.0.0-2.2.1 | DTO y longitudes reales pendientes |
+| RS-02, V11 claves filtradas/contexto | v4.0.3-2.1.7 (dividido) | v5.0.0-6.2.11/6.2.12 | corpus histórico verificado y ampliado a 3.798 digests elegibles; cobertura top 3000 elegibles y corpus contemporáneo pendientes |
+| RS-03, V12 anti abuso | v4.0.3-2.2.1 | v5.0.0-6.1.1/6.3.1 | contadores persistentes + CAPA 07-01 ensayados; límites distribuidos/abuso autenticado pendientes |
+| RF-10, V09 recuperación | v4.0.3-2.5.6 | v5.0.0-6.4.3 | reset y CLI ensayados PG real; MFA y entrega real al titular pendientes |
+| RS-04, V01 cookie/sesión | v4.0.3-3.4.1/3.4.2/3.4.3/3.3.1 | v5.0.0-3.3.1/3.3.2/3.3.4/7.4.1; 7.1.1 añadido | web/idle/CSRF/revocación ensayados; APK físico pendiente |
+| RS-05/06, V13 autorización | v4.0.3-4.1.1/4.1.3 | v5.0.0-8.2.1/8.3.1 | RBAC y lock_principal CAPA 07-09 ensayados; ampliar cobertura exhaustiva por objeto/campo |
+| RS-07, V14 entrada | v4.0.3-5.1.3/5.1.4 | v5.0.0-2.2.1 | DTO cerrado y 1 MiB ensayados, faltan bordes/exhaustividad |
 | RF-05/06, T01/T05 secuencia atómica | v4.0.3-11.1.1; 11.1.6 dividido | v5.0.0-2.3.1/15.4.2 | 15.4.2 L3 seleccionado por criticidad de concurrencia; SQL parcial ≠ API |
-| RS-08, V15 parametrizar | v4.0.3-5.3.4/5.3.5 | v5.0.0-1.2.4 | SQLAlchemy aún no implementado |
-| RS-09, V18 salida/CSP | v4.0.3-5.3.1/14.4.3 | v5.0.0-1.2.1/3.4.3 | React/CSP real pendientes |
-| RS-09/16, T10 datos cliente | v4.0.3-8.2.1/8.2.2/8.2.3 | v5.0.0-14.3.1/14.3.2/14.3.3 | caché, navegación y APK físico |
-| RS-10, V19 origen/assignment | v4.0.3-4.2.2/5.1.2 | v5.0.0-3.5.1/15.3.3 | DTO extra forbid y token CSRF |
+| RS-08, V15 parametrizar | v4.0.3-5.3.4/5.3.5 | v5.0.0-1.2.4 | SQLAlchemy parametrizado y PG real; revisión exhaustiva sinks pendiente |
+| RS-09, V18 salida/CSP | v4.0.3-5.3.1/14.4.3 | v5.0.0-1.2.1/3.4.3 | React, CSP, cabeceras comprobadas localmente; producción y todos contextos pendientes |
+| RS-09/16, T10 datos cliente | v4.0.3-8.2.1/8.2.2/8.2.3 | v5.0.0-14.3.1/14.3.2/14.3.3 | E2E caché sin API y salida offline/mascara restauración; APK físico pendiente |
+| RS-10, V19 origen/assignment | v4.0.3-4.2.2/5.1.2 | v5.0.0-3.5.1/15.3.3 | DTO extra forbid, token/origen y reintento inequívoco CAPA 07-04 parcialmente verificados |
 | RS-11, V20 TLS | v4.0.3-9.1.1/9.1.3; cert nuevo | v5.0.0-12.1.1/12.2.1/12.3.2 | verificación identidad DB, no solo cifrado |
-| RS-12, V20 headers | v4.0.3-14.4.4/14.4.5 | v5.0.0-3.4.4/3.4.1; revisar V3.4 completo | CSP, CORS, cabeceras reales |
+| RS-12, V20 headers | v4.0.3-14.4.4/14.4.5 | v5.0.0-3.4.4/3.4.1; revisar V3.4 completo | CSP, origen, HSTS includeSubDomains localmente verificados; HTTPS/proxy real pendiente |
 | RS-13/14, V17/V21 logs y errores | v4.0.3-7.1.1/7.1.2/7.3.1/7.3.3/7.4.1 | v5.0.0-16.2.5/16.4.1/16.4.2/16.5.1 | dueño SQL puede alterar; alcance protección runtime; segregación análisis/alerta 16.4.3 pendiente |
-| RDS-01, V32 secretos | v4.0.3-6.4.1/1.6.2 | v5.0.0-13.3.1 | prueba de pipeline |
-| RS-15, V22 archivos | familias v4.0.3 V12 | v5.0.0 V5 | condicional sin uploads; confirmar ausencia e inspeccionar criterios descarga si se activa |
+| RDS-01, V32 secretos | v4.0.3-6.4.1/1.6.2 | v5.0.0-13.3.1 | Gitleaks/SCA/Trivy/CI en rama técnica; secretos producción y snapshot final pendientes |
+| RS-15, V22 archivos | familias v4.0.3 V12 | v5.0.0 V5 | NA-S sin uploads; WebBuild/rutas estáticas sigue aplicable, reevaluar si se activa |
 
-Se consultó el XML oficial y el YAML de mapeo por versión para comprobar IDs seleccionados. Los controles no mapeados aquí permanecen pendientes de revisión de aplicabilidad, no N/A automática. Por diseño no hay JWT autocontenido, OAuth/OIDC, GraphQL, WebSocket ni WebRTC en el MVP; en F7 confirmar ausencia y documentar criterio por criterio. Referencia complementaria para análisis defensivo: [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/). No usar la existencia de un reporte automatizado para inferir conformidad.
+Se consultó el XML oficial y el YAML de mapeo por versión para comprobar IDs seleccionados. [Anexo acumulativo ASVS L2](asvs5-l2.md) coteja 253 IDs con XML y asigna evidencia parcial, brechas, no verificado o NA-S. No hay JWT, OAuth/OIDC, GraphQL, WebSocket ni WebRTC; tokens autocontenidos HMAC preauth/cursor/cotización se evalúan en V9, no NA automático. Lista Dropbox/zxcvbn (47.023 filas, 298 digests elegibles): fuente verificada, 8 elegibles del top 3000 original cubiertos y menores a 12 rechazados. CAPA añade 3.500 candidatos de corpus histórico SecLists/XATO verificable; total 3.798, sin texto original y comparación local. [Datos y licencia](../../backend/app/data/README.md). No acredita los 3.000 más comunes actuales de toda la política (6.2.4), ni corpus contemporáneo suficiente (6.2.12). Referencia complementaria para análisis defensivo: [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/). No usar la existencia de un reporte automatizado para inferir conformidad.
 
 ## MASVS 2.1.0 para APK
 
 Fuentes: [MASVS](https://mas.owasp.org/MASVS/) y [versión estable 2.1.0](https://github.com/OWASP/masvs/releases/tag/v2.1.0). Grupos de controles y tests asociados (usar [MASTG](https://mas.owasp.org/MASTG/) para diseño de ensayos, no confundir perfiles de pruebas con los antiguos niveles MASVS). Perfil/base a definir por riesgo real del APK; no se reclama conformidad de todos los grupos.
 
-| Grupo | Criterio aplicable y prueba | Estado |
-|---|---|---|
-| MASVS-STORAGE | 1,2: minimizar/preservar datos persistidos; sin PII/token en almacenamiento web, backups deshabilitados, Keystore si se persiste; T10,V10,V23 | NE |
-| MASVS-CRYPTO | 1,2: librerías establecidas, gestión claves y firma; no desarrollar cifrado propio; V23,V20 | NE |
-| MASVS-AUTH | 1: sesión y autorización remota con caducidad/revocación; T08,T12,V10; auth local adicional no prevista, revisar aplicabilidad controles restantes | NE |
-| MASVS-NETWORK | 1: TLS verificado y no cleartext; V20; pinning 2: revisar estrategia, rotación y limitaciones de host gratuito, sin relajar TLS ni inventar pin | NE |
-| MASVS-PLATFORM | 1,2,3: IPC/WebView y límites bridge, navegación confiable, UI/permiso mínimo; V10,V23 | NE |
-| MASVS-CODE | 1–4: plataforma soportada, mecanismo actualización, dependencias sin vulnerabilidades, validar datos no confiables; V23,V33,V14 | NE |
-| MASVS-RESILIENCE | 1–4: evaluar integridad, manipulación y resistencia de app frente al perfil; cliente no fuente de confianza, no atribuir protección anti-tamper no implementada | NE |
-| MASVS-PRIVACY | 1–4: minimizar datos/permisos, no rastreo, explicar uso y dar controles razonables; V10,V17,V22 | NE |
+**Perfil:** APK sin credenciales persistentes, cliente no confiable, validación remota. EP = evidencia parcial de código/prueba JVM o HTTP local, no física; NE = no verificado; GAP = brecha; NA-S = feature ausente, reevaluar si cambia.
 
-La fase 4 debe aportar build/sign/debug e instalación mínima; la prueba física F6 añade transporte, revocación, storage y TalkBack; F7 completa cobertura específica y excepciones razonadas. No reutilizar un ensayo CSS o navegador para justificar plugin nativo.
+| Control MASVS 2.1.0 | Aplicabilidad y evidencia | Estado |
+|---|---|---|
+| STORAGE-1 | Bearer/reauth en memoria nativa, sin storage web, manifest allowBackup=false. Comprobar archivos/sandbox/backup real. | EP |
+| STORAGE-2 | Bridge proyección mínima, errores saneados, caché PWA sin API; falta revisar clipboard, memoria, consola, teclado y actividad. | EP |
+| CRYPTO-1 | TLS/OkHttp, SecureRandom, backend HMAC/Argon2id; evaluar configuración y librerías APK final. | EP |
+| CRYPTO-2 | Sin persistencia de credenciales; firma debug no es release. Custodia clave y Keystore si se añade persistencia, pendientes. | NE |
+| AUTH-1 | Bearer opaco revocable, servidor RBAC/expiración, HTTP/PG y JVM; dispositivo real pendiente. | EP |
+| AUTH-2 | Sin autenticación local biométrica/PIN; autenticación remota. Reevaluar si se añade. | NA-S |
+| AUTH-3 | Reauth por propósito puntual y marcador opaco de puente; MFA brecha ASVS y prueba física pendiente. | EP |
+| NETWORK-1 | HTTPS fijo, allowlist, sin cleartext/redirects genéricos; JVM política. Certificados y tráfico físico reales pendientes. | EP |
+| NETWORK-2 | Sin pinning; evaluar dominio, rotación y pins backup antes de release, TLS normal no equivale a pin. | GAP |
+| PLATFORM-1 | Plugin restringido, manifiesto mínimo, generación; 7 JVM. Evaluar intents/IPC en APK. | EP |
+| PLATFORM-2 | Bridge dedicado, CSP, sin HTTP genérico; verificar WebView instalado, contenidos y enlaces. | EP |
+| PLATFORM-3 | Máscara restauración/logout en navegador; comprobar background, capturas, teclado y accesibilidad física. | NE |
+| CODE-1 | SDK/target36 mínimo26, dependencias fijadas y OkHttp corregido. Verificar Android físico soportado. | EP |
+| CODE-2 | Sin mecanismo de actualización de release publicado; versión/rollback APK instalado pendientes. | NE |
+| CODE-3 | SCA/Trivy/CI y remediaciones; verificar snapshot APK/dependencias final, vulnerabilidades pueden cambiar. | EP |
+| CODE-4 | Límites ruta/método/headers/cuerpo, DTO servidor, JVM/HTTP. Revisar parsing nativo y cobertura física. | EP |
+| RESILIENCE-1 | Sin comprobación integridad plataforma/root; cliente no fuente de confianza. Decidir perfil de riesgo. | GAP |
+| RESILIENCE-2 | Firma debug no acredita anti-tampering; firma release y estrategia pendientes. | NE |
+| RESILIENCE-3 | Sin anti-análisis estático dedicado, repositorio académico público; evaluar perfil. | GAP |
+| RESILIENCE-4 | Sin anti-análisis dinámico dedicado; autorización servidor; evaluar perfil. | GAP |
+| PRIVACY-1 | Datos mínimos, sin permisos sensibles imprevistos, sin storage sensible por diseño. Inventario y APK físico pendientes. | EP |
+| PRIVACY-2 | Sin rastreadores/SDK publicitarios previstos; verificar dependencias y tráfico real. | EP |
+| PRIVACY-3 | SRS limita datos; falta información efectiva sobre finalidad/retención para uso real. | GAP |
+| PRIVACY-4 | Logout/limpieza y control acceso; definir derechos/retención/exportación/borrado del titular, incluido historial financiero. | GAP |
+
+**Pruebas:** 7 JUnit aisladas (4 política y 3 generación), CAPA 07-03 corrige cola obsoleta y cancelación de mejor esfuerzo; efecto remoto ya confirmado no se revierte por cerrar sesión. CI debug F4 aprobado, snapshot final verificar según F7. Sin prueba física de instalación/actualización Android, HTTPS de origen autorizado, almacenamiento observado ni TalkBack. Diseñar casos MASTG y decidir perfil antes de declarar conformidad; pruebas de navegador/axe no prueban plugin nativo.
 
 ## WCAG 2.2 AA
 

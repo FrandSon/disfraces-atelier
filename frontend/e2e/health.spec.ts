@@ -17,6 +17,6 @@ test('health reached through real HTTP, keyboard and responsive layout',async({p
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toContainText('Servidor y base de datos disponibles.');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
   expect(results.violations.filter(v=>v.impact==='critical'||v.impact==='serious')).toEqual([]);
 });

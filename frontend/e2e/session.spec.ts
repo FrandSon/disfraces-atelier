@@ -15,7 +15,7 @@ test('real employee login, accessible inventory, no admin access, logout and rel
   await expect(page.getByRole('button',{name:'Tablero y auditoría'})).toHaveCount(0);
   const denied=await page.request.get('/api/v1/audit');
   expect(denied.status()).toBe(403);
-  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
   expect(results.violations.filter(v=>v.impact==='critical'||v.impact==='serious')).toEqual([]);
   await page.getByRole('button',{name:'Cerrar sesión'}).click();
   await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible();
@@ -58,4 +58,70 @@ test('offline signout purges local UI and does not restore old session after rel
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
   await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
   await page.getByRole('button',{name:'Cerrar sesión'}).click();
+});
+
+test('local idle expiry hides all private screens and does not silently reauthenticate',async({page})=>{
+  const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
+  test.skip(!username||!password,'Only disposable seeded lab');
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByLabel('Usuario').fill(username!);
+  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+  // Let the initial real API reads finish before moving the client clock.
+  await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.clock.fastForward(29*60*1000);
+  await expect(page.getByRole('button',{name:'Continuar sesión'})).toBeVisible();
+  await page.clock.fastForward(2*60*1000);
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+});
+
+test('restored page masks data until valid online session check',async({page,context})=>{
+  const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
+  test.skip(!username||!password,'Only disposable seeded lab');
+  await page.goto('/');
+  await page.getByLabel('Usuario').fill(username!);
+  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(page.getByRole('navigation')).toBeVisible();
+  // Exercise BFCache event handlers explicitly; not a claim that Chromium
+  // actually used its back/forward cache in this headless context.
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  await context.setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await expect(page.getByRole('heading',{name:'Sesión protegida'})).toBeVisible();
+  await expect(page.getByRole('navigation')).not.toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByRole('navigation')).toBeVisible();
+  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+});
+
+test('a tab cannot use a different account session created in another tab',async({page,context})=>{
+  const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
+  test.skip(!username||!password,'Only disposable seeded lab');
+  await page.goto('/');
+  await page.getByLabel('Usuario').fill(username!);
+  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
+  // Explicit sign-out of the first session in a second tab, then new account
+  // login: its shared cookie must not allow stale UI to read or mutate as admin.
+  const other=await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('navigation')).toBeVisible();
+  await other.getByRole('button',{name:'Cerrar sesión'}).click();
+  await other.getByLabel('Usuario').fill(username!+'-admin');
+  await other.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await other.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(other.getByRole('button',{name:'Administración'})).toBeVisible();
+  await page.bringToFront();
+  // Emulate the restore signal when headless Chromium reports both tabs visible.
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await other.close();
 });

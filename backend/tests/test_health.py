@@ -100,6 +100,18 @@ def test_production_does_not_connect_without_verified_tls():
             port.accept()
 
 
+def test_production_rejects_owner_or_uri_overrides_without_connecting():
+    # No remote connection: engine rejects before constructing any network client.
+    from app.database import DatabaseHealth
+    uris = [
+        "postgresql://migraciones@127.0.0.1/atelier_lab?sslmode=verify-full",
+        "postgresql://app_runtime@127.0.0.1/atelier_lab?sslmode=verify-full&user=migraciones",
+        "postgresql://app_runtime@127.0.0.1/atelier_lab?sslmode=verify-full&host=other.invalid",
+    ]
+    for uri in uris:
+        assert DatabaseHealth(Settings(database_url=uri, production=True)).engine is None
+
+
 def test_health_queries_real_disposable_postgresql():
     url = os.getenv("ATELIER_TEST_DATABASE_URL")
     if not url:

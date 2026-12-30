@@ -1,4 +1,5 @@
 """Sesiones opacas, protección CSRF y administración de acceso de Atelier."""
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from ipaddress import ip_address
@@ -7,6 +8,8 @@ import hmac
 import json
 import math
 import re
+from threading import Lock
+from time import monotonic
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -14,7 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from .security import (Passwords, TOKEN_PATTERN, digest, key_digest, password_policy,
@@ -114,7 +117,7 @@ async def db_now(conn: AsyncConnection) -> datetime:
 _SAFE_KEYS = frozenset({
     "purpose", "reason_code", "reason_digest", "before_role", "after_role", "before_active",
     "after_active", "version", "status", "source", "client", "operation",
-    "from_state", "to_state", "count", "kind", "result", "changed",
+    "from_state", "to_state", "count", "kind", "result", "changed", "suppressed_count",
 })
 _SAFE_VALUE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
 
@@ -122,11 +125,22 @@ _SAFE_VALUE = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
 async def audit(conn: AsyncConnection, request: Request, *, action: str,
                 actor_id: UUID | None = None, entity_type: str = "auth",
                 entity_id: UUID | None = None, result: str = "success",
-                safe_details: dict | None = None):
-    """Proyección mínima; no guardar valores de formularios, claves ni motivos libres."""
+                safe_details: dict | None = None, budget_reserved: bool = False,
+                suppressed_count: int = 0):
+    """Proyección mínima y presupuesto fijo solo para denegaciones no autenticadas."""
+    anonymous_denial = result != "success" and (
+        actor_id is None or action in {"auth.login_failed", "auth.login_locked", "auth.reset_failed"}
+    )
+    if anonymous_denial and not budget_reserved:
+        reservation = request.app.state.auth.reserve_anonymous_audit()
+        if reservation is None:
+            return
+        suppressed_count = reservation
     safe = {k: v for k, v in (safe_details or {}).items() if k in _SAFE_KEYS and
             (v is None or type(v) in {int, bool} or
              (isinstance(v, str) and _SAFE_VALUE.fullmatch(v)))}
+    if suppressed_count:
+        safe["suppressed_count"] = min(max(0, suppressed_count), 2_147_483_647)
     request_id = UUID(request.state.request_id)
     await conn.execute(text("""
         INSERT INTO atelier.audit_logs(actor_id,action,entity_type,entity_id,result,request_id,safe_details)
@@ -150,6 +164,30 @@ def _origin_of(value: str | None) -> str | None:
         return None
 
 
+class AnonymousAuditBudget:
+    """Memoria O(1), sin mapa de IPs/usuarios; 20 registros por ventana de 10 min."""
+    def __init__(self, *, clock=monotonic):
+        self._clock = clock
+        self._lock = Lock()
+        self._start = clock()
+        self._used = 0
+        self._suppressed = 0
+
+    def reserve(self) -> int | None:
+        with self._lock:
+            now = self._clock()
+            coalesced = 0
+            if now - self._start >= 600:
+                self._start = now
+                self._used = 0
+                coalesced, self._suppressed = self._suppressed, 0
+            if self._used >= 20:
+                self._suppressed = min(self._suppressed + 1, 2_147_483_647)
+                return None
+            self._used += 1
+            return coalesced
+
+
 class AuthService:
     def __init__(self, settings: Settings, engine: AsyncEngine | None):
         self.settings = settings
@@ -161,6 +199,10 @@ class AuthService:
                         and settings.app_origin == self.origin
                         and (not settings.production or self.origin.startswith("https://")))
         self.passwords = Passwords() if self.enabled else None
+        self._anonymous_budget = AnonymousAuditBudget()
+
+    def reserve_anonymous_audit(self) -> int | None:
+        return self._anonymous_budget.reserve()
 
     def ready(self):
         if not self.enabled or self.engine is None or self.passwords is None:
@@ -250,35 +292,39 @@ class Limit:
     locked_until: datetime | None
 
 
+async def lock_bucket(conn, scope: str, key: str, *, window: int = 900) -> tuple[Limit,datetime]:
+    await conn.execute(text("""
+        INSERT INTO atelier.login_limits(scope,key_hash) VALUES (:scope,:key)
+        ON CONFLICT(scope,key_hash) DO NOTHING
+    """), {"scope":scope,"key":key})
+    row=await one(conn,"""
+        SELECT attempts,window_start,locked_until FROM atelier.login_limits
+        WHERE scope=:scope AND key_hash=:key FOR UPDATE
+    """,scope=scope,key=key)
+    now=await db_now(conn)
+    if ((row["locked_until"] is not None and row["locked_until"] <= now)
+            or (row["locked_until"] is None and row["window_start"] <= now-timedelta(seconds=window))):
+        await conn.execute(text("""
+            UPDATE atelier.login_limits SET attempts=0,window_start=:now,locked_until=NULL
+            WHERE scope=:scope AND key_hash=:key
+        """),{"scope":scope,"key":key,"now":now})
+        return Limit(scope,key,0,now,None),now
+    return Limit(scope,key,row["attempts"],row["window_start"],row["locked_until"]),now
+
+
 async def lock_limits(conn, auth: AuthService, request: Request, account: str | None,
                       *, context: str = "login", window: int = 900) -> tuple[list[Limit], datetime]:
-    # Orden único: cuenta antes de IP. HMAC, no identificadores crudos en BD.
-    pairs = ([("account", key_digest(auth.secret, "account" if context == "login" else context+"-account", account))]
-             if account is not None else [])
-    pairs.append(("ip", key_digest(auth.secret, "ip" if context == "login" else context+"-ip", client_ip(request))))
-    now = await db_now(conn)
-    limits = []
-    for scope, key in pairs:
-        await conn.execute(text("""
-            INSERT INTO atelier.login_limits(scope,key_hash) VALUES (:scope,:key)
-            ON CONFLICT(scope,key_hash) DO NOTHING
-        """), {"scope":scope, "key":key})
-        row = await one(conn, """
-            SELECT attempts,window_start,locked_until FROM atelier.login_limits
-            WHERE scope=:scope AND key_hash=:key FOR UPDATE
-        """, scope=scope, key=key)
-        now = await db_now(conn)
-        if ((row["locked_until"] is not None and row["locked_until"] <= now)
-                or (row["locked_until"] is None and row["window_start"] <= now - timedelta(seconds=window))):
-            await conn.execute(text("""
-                UPDATE atelier.login_limits SET attempts=0,window_start=:now,locked_until=NULL
-                WHERE scope=:scope AND key_hash=:key
-            """), {"scope":scope, "key":key, "now":now})
-            limits.append(Limit(scope,key,0,now,None))
-        else:
-            limits.append(Limit(scope,key,row["attempts"],row["window_start"],row["locked_until"]))
-    return limits, now
-
+    # Orden: IP primero; si está bloqueada, nunca crear nuevas filas de cuenta.
+    # El lock IP serializa las nuevas cuentas de este origen hasta alcanzar 5 fallos.
+    ip_key=key_digest(auth.secret,"ip" if context=="login" else context+"-ip",client_ip(request))
+    ip,now=await lock_bucket(conn,"ip",ip_key,window=window)
+    limits=[ip]
+    if retry_seconds(limits,now) or account is None:
+        return limits,now
+    account_key=key_digest(auth.secret,"account" if context=="login" else context+"-account",account)
+    item,now=await lock_bucket(conn,"account",account_key,window=window)
+    limits.append(item)
+    return limits,now
 
 def retry_seconds(limits: list[Limit], now: datetime) -> int:
     return max([0] + [math.ceil((x.locked_until-now).total_seconds())
@@ -307,18 +353,26 @@ async def clear_account_limit(conn, auth: AuthService, username: str):
     """), {"key":key_digest(auth.secret, "account", username)})
 
 
-async def lock_preauth(conn, auth: AuthService, request: Request):
+def verified_preauth_digest(auth: AuthService, request: Request) -> str:
+    # Comprobación criptográfica sin conexión SQL: no abrir una conexión por
+    # peticiones inválidas de origen/cookie/CSRF anónimas.
     web_only(request)
     auth.web_origin(request, mutation=True)
     cookie = cookie_value(request, PRE_COOKIE)
     nonce = preauth_nonce(auth.secret, cookie)
-    csrf = single_header(request, "x-csrf-token")
-    if not nonce or not csrf or not TOKEN_PATTERN.fullmatch(csrf) or not hmac.compare_digest(csrf, preauth_csrf(auth.secret, cookie)):
+    if not nonce:
         fail(403)
+    csrf = single_header(request, "x-csrf-token")
+    if not csrf or not TOKEN_PATTERN.fullmatch(csrf) or not hmac.compare_digest(csrf, preauth_csrf(auth.secret, cookie)):
+        fail(403,"csrf_invalid")
+    return digest(nonce)
+
+
+async def lock_preauth(conn, nonce_digest: str):
     row = await one(conn, """
         SELECT id FROM atelier.preauth_nonces
         WHERE nonce_digest=:digest AND used_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE
-    """, digest=digest(nonce))
+    """, digest=nonce_digest)
     if row is None:
         fail(403)
     return row["id"]
@@ -394,6 +448,10 @@ async def authenticate(request: Request, *, allow_reset: bool = False) -> Princi
         now = await db_now(conn)
         if not _valid_session(user,sess,now) or sess["client"] != client:
             failure=(401,None)
+        elif client=="web" and (expected:=single_header(request,"x-atelier-session-context")) is not None and expected != str(sess["id"]):
+            # Context UUID is not a credential. It binds an already authenticated
+            # browser tab to its original session when the shared cookie changes.
+            failure=(401,"session_changed")
         elif user["must_reset"] and not allow_reset:
             failure=(403,"session_reset_required")
         elif client == "web" and request.method not in {"GET","HEAD","OPTIONS"}:
@@ -401,9 +459,9 @@ async def authenticate(request: Request, *, allow_reset: bool = False) -> Princi
                 auth.web_origin(request, mutation=True)
                 provided=single_header(request,"x-csrf-token")
                 if not provided or not TOKEN_PATTERN.fullmatch(provided) or not hmac.compare_digest(digest(provided),sess["csrf_hash"]):
-                    fail(403)
-            except HTTPException:
-                failure=(403,None)
+                    fail(403,"csrf_invalid")
+            except HTTPException as exc:
+                failure=(403,"csrf_invalid" if exc.detail=="csrf_invalid" else None)
                 await audit(conn,request,action="auth.csrf_denied",actor_id=user["id"],result="denied")
         if failure is None:
             await conn.execute(text("UPDATE atelier.sessions SET last_seen=GREATEST(last_seen,:now) WHERE id=:id"),
@@ -478,9 +536,17 @@ def _identity(principal: Principal):
 
 async def audit_public_denial(request: Request, *, client: str):
     auth=service(request)
-    async with auth.ready().begin() as conn:
-        await audit(conn,request,action="auth.csrf_denied" if client=="web" else "auth.transport_denied",
-                    result="denied",safe_details={"client":client})
+    reserved=auth.reserve_anonymous_audit()
+    if reserved is None:
+        return
+    try:
+        async with asyncio.timeout(3):
+            async with auth.ready().begin() as conn:
+                await audit(conn,request,action="auth.csrf_denied" if client=="web" else "auth.transport_denied",
+                            result="denied",safe_details={"client":client},budget_reserved=True,suppressed_count=reserved)
+    except (SQLAlchemyError, OSError, TimeoutError):
+        # No convertir una denegación segura en 500 ni volver a abrir conexión.
+        return
 
 
 async def csrf_impl(request: Request, response: Response):
@@ -488,11 +554,13 @@ async def csrf_impl(request: Request, response: Response):
     web_only(request)
     auth.web_origin(request,mutation=False)
     existing=cookie_value(request,SESSION_COOKIE)
+    if not existing and single_header(request,"x-atelier-session-context") is not None:
+        fail(401,"session_changed")
     if existing:
         try:
             principal=await authenticate(request,allow_reset=True)
         except HTTPException as exc:
-            if exc.status_code != 401:
+            if exc.status_code != 401 or single_header(request,"x-atelier-session-context") is not None:
                 raise
             clear_cookie(response,SESSION_COOKIE)
         else:
@@ -550,8 +618,9 @@ async def login_impl(request: Request,response: Response,body: Login,client: str
     raw=None
     csrf_raw=None
     principal=None
+    nonce_digest=verified_preauth_digest(auth,request) if client=="web" else None
     async with auth.ready().begin() as conn:
-        nonce_id=await lock_preauth(conn,auth,request) if client=="web" else None
+        nonce_id=await lock_preauth(conn,nonce_digest) if nonce_digest else None
         limits,now=await lock_limits(conn,auth,request,body.username)
         wait=retry_seconds(limits,now)
         if not wait:
@@ -592,6 +661,7 @@ async def login_impl(request: Request,response: Response,body: Login,client: str
     result=_identity(principal)
     if client=="web":
         set_secret_cookie(response,SESSION_COOKIE,raw,8*3600)
+        response.headers["X-Atelier-Session-Context"]=str(principal.session_id)
         clear_cookie(response,PRE_COOKIE)
         return {**result,"csrf":csrf_raw}
     return {**result,"access_token":raw,"token_type":"Bearer"}
@@ -683,17 +753,16 @@ async def reset_impl(request: Request,body: ResetPassword,client: str):
     wait=0
     denied=False
     invalid_policy=False
+    nonce_digest=verified_preauth_digest(auth,request) if client=="web" else None
     async with auth.ready().begin() as conn:
-        nonce_id=await lock_preauth(conn,auth,request) if client=="web" else None
+        nonce_id=await lock_preauth(conn,nonce_digest) if nonce_digest else None
         limits,now=await lock_limits(conn,auth,request,None,context="reset")
         wait=retry_seconds(limits,now)
         if not wait:
             ref=await one(conn,"SELECT user_id FROM atelier.reset_tokens WHERE digest=:d",d=digest(body.token))
             target=await user_by_id(conn,ref["user_id"]) if ref else None
             if target:
-                await conn.execute(text("""SELECT 1 FROM atelier.login_limits
-                    WHERE scope='account' AND key_hash=:k FOR UPDATE"""),
-                    {"k":key_digest(auth.secret,"account",target["username"])})
+                await lock_bucket(conn,"account",key_digest(auth.secret,"account",target["username"]))
             user=await user_by_id(conn,ref["user_id"],lock=True) if ref else None
             reset_row=await one(conn,"""SELECT id,used_at,expires_at FROM atelier.reset_tokens
                 WHERE digest=:d FOR UPDATE""",d=digest(body.token)) if ref else None
@@ -811,6 +880,7 @@ async def list_users(request: Request,principal: Principal=Depends(require_admin
     filters=str(active)
     last=cursor_decode(auth.secret,filters,cursor)
     async with auth.ready().begin() as conn:
+        await lock_principal(conn,principal)
         rows=(await conn.execute(text("""
             SELECT id,username,role,active,version FROM atelier.users
             WHERE (CAST(:active AS boolean) IS NULL OR active=:active)
@@ -889,10 +959,9 @@ async def unlock_user(request: Request,id: UUID,body: Reason,principal: Principa
         target=await user_by_id(conn,id)
         if target is None:
             fail(404)
-        # Acquire account limit before user/session locks, same order as login.
-        await conn.execute(text("""SELECT 1 FROM atelier.login_limits
-            WHERE scope='account' AND key_hash=:key FOR UPDATE"""),
-            {"key":key_digest(auth.secret,"account",target["username"])})
+        # Operación admin sobre cuenta existente: lock de cuenta antes de
+        # usuario/sesión, nunca adquirir IP después de cuenta.
+        await lock_bucket(conn,"account",key_digest(auth.secret,"account",target["username"]))
         await consume_reauth(conn,request,principal,"unlockUser")
         await clear_account_limit(conn,auth,target["username"])
         await audit(conn,request,action="users.unlock",actor_id=principal.user_id,

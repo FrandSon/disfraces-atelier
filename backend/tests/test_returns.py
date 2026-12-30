@@ -77,6 +77,13 @@ def test_return_settlement_real_postgres():
                     token=login.json()["access_token"]
                     headers={"Authorization":"Bearer "+token,"Idempotency-Key":str(uuid4())}
                     body={"version":1,"items":[{"ticket_component_id":str(tc),"qty":0,"condition":"faltante"}],"incidents":[]}
+                    duplicate={**body,"incidents":[
+                        {"unit_id":str(unit),"kind":"cleaning","detail":"Fixture general"},
+                        {"unit_id":str(unit),"ticket_component_id":str(tc),"kind":"cleaning","detail":"Fixture componente"},
+                    ]}
+                    denied=await client.post(f"/api/v1/tickets/{ticket}/return",json=duplicate,
+                                             headers={**headers,"Idempotency-Key":str(uuid4())})
+                    assert denied.status_code==422,denied.json()
                     received=await client.post(f"/api/v1/tickets/{ticket}/return",json=body,headers=headers)
                     assert received.status_code==200,received.json()
                     data=received.json()

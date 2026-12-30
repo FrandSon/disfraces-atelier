@@ -97,3 +97,24 @@ No guardar capturas con claves, cookies, tokens, PII ni dumps privados. Al publi
 | SQL restricciones y permisos (DB01–DB08) | Pasa (subpruebas de base de datos, fase 2) | PostgreSQL desechable: DB01–DB08 informadas PASS por responsable DB; DB07 dos sesiones: A confirma, B recibe SQLSTATE 23P01, conteo 1 y unidad alternativa aceptada. Ver [modelo](../db/model.md), scripts [03_checks.sql](../../sql/03_checks.sql) y [04_concurrency.sh](../../sql/04_concurrency.sh). T01/T02/V16 siguen NE a nivel de producto completo; evidencia solo de datos. |
 | OpenAPI sintaxis, referencias y fixtures | Pasa (validación estática del contrato, fase 2) | 883 referencias resolubles, 109 esquemas cerrados, 36 operaciones originales cubiertas (44 total), 466 ejemplos y 23 negativos; ver [informe](../api/README.md) y [salida](../evidence/phase2-openapi.txt). Un validador de esquema no demuestra comportamiento HTTP; pruebas V13/V14 de producto siguen NE. |
 | Producto completo, accesibilidad, seguridad, Android | NE | No existe implementación completa en fase 2. |
+
+## Registro de fases 3–8 (evidencia de candidato, no aceptación)
+
+| Ensayo | Resultado y alcance comprobado | Pendiente |
+|---|---|---|
+| T01/T02 | PASS parcial SQL DB07/08 y API concurrente de ticket; disponibilidad y alternativas implementadas. | Proceso UI de conflicto real íntegro. |
+| T03/T04 | PASS parcial pruebas API/DB precio, anticipo, snapshot e idempotencia; evidencia [F5](../build/backend-phase5.md). | Confirmar escenario integral en todos clientes. |
+| T05 | PASS API/PG y Chromium real flujo alquiler/devolución/liquidación 35/30/5 (320/1280); duplicados de cargos rechazados. | Repetir físico. |
+| T06 | PASS API/RBAC y E2E empleado/admin. | Examinar cada acción admin y dispositivo. |
+| T07 | EP: axe tags A/AA, 320/1280, reflow 200%/spacing y foco. [Matriz](wcag-plan.md). | Lector AT, TalkBack, zoom real y todos estados. |
+| T08/T10 | EP web: offline logout, bloqueo por inactividad, cache sin API y eventos de restauración. [F7](phase7-audit.md). | BFCache real, APK físico, revocación y red entre clientes. |
+| T09 | PASS build debug previo CI #2, firma v2/hash. F6 Android CI #4 falló por dependencia SDK; corregido, verificar RC. | APK descargable, instalación/actualización real. |
+| T11 | EP API replay idempotente y recuperación de intención; sin duplicación observada. | Interrupción física y reintento entre clientes. |
+| T12 | NE dispositivo y destino HTTPS autorizados pendientes. | Web y APK misma reserva real. |
+| V16/V34/V32/V33 | PASS PG16 real, migraciones, Gitleaks, SCA y Trivy en CI previo; candidato necesita repetir. | Gates finales de SHA candidato y protección de main. |
+| V24–V26 | EP WCAG 55 criterios individualizados y corrección CAPA. | AT real, formato/flujo completo. |
+| V37 | PASS local 26 tablas, age, rechazo manipulación, recuperación de sesiones invalidadas. [Evidencia](../db/recovery.md). | Cifrado/almacenamiento privado diario real y restauración mensual. |
+| V39 | Ver [medición local](performance.md); arranque local no equivale a Render. | Frío remoto y carga en infraestructura autorizada. |
+| V29/V30 | EP PR técnico, SemVer RC, changelog, matrices y [CAPA](phase7-audit.md), defensa académica. | Validación del estudiante/docente y aceptación formal. |
+
+Se preservan los registros históricos de fase 2. Todos los identificadores no mencionados aquí permanecen parcialmente cubiertos o pendientes según matriz; nunca se infiere un PASS individual de la mera existencia de código.

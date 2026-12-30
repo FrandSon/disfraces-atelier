@@ -1,0 +1,64 @@
+{
+  "duration_requested_s": 600,
+  "duration_elapsed_s": 600.003,
+  "concurrent_users": 5,
+  "inventory_units": 1000,
+  "round_interval_s": 5.0,
+  "rounds_by_user": {
+    "1": 120,
+    "4": 120,
+    "0": 120,
+    "3": 120,
+    "2": 120
+  },
+  "mode_successes": {
+    "reservation": 300,
+    "immediate": 300
+  },
+  "failures": {},
+  "http_loopback": true,
+  "postgresql_version": "16.2",
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "git_commit": "1a4229aca4230353b07a2c8cf70358c1fffc13cb",
+  "startup_plus_first_health_ms": 180.959,
+  "samples": {
+    "availability": {
+      "count": 600,
+      "statuses": {
+        "200": 600
+      },
+      "p50_ms": 139.095,
+      "p95_ms": 313.539,
+      "max_ms": 649.163
+    },
+    "quote": {
+      "count": 600,
+      "statuses": {
+        "200": 600
+      },
+      "p50_ms": 197.021,
+      "p95_ms": 447.239,
+      "max_ms": 1352.899
+    },
+    "emission": {
+      "count": 600,
+      "statuses": {
+        "201": 600
+      },
+      "p50_ms": 272.116,
+      "p95_ms": 589.187,
+      "max_ms": 1504.221
+    },
+    "availability_to_emission": {
+      "count": 600,
+      "statuses": {
+        "201": 600
+      },
+      "p50_ms": 628.933,
+      "p95_ms": 1282.668,
+      "max_ms": 2057.013
+    }
+  },
+  "pass_thresholds": false
+}

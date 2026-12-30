@@ -60,8 +60,14 @@ Entorno aislado: Python 3.12.16; openapi-spec-validator 0.7.2; jsonschema 4.26.0
 | API-R06 | Lista paginada, filtros desconocidos, JSON >1 MiB y streaming, errores de BD, campos PII y respuesta no-store | Límites correctos, errores saneados, no secretos/caché. |
 | API-R07 | Web/PWA y APK real: T08/T10/T11/T12, cierre sin red/online, volver atrás | Datos privados no recuperables y estado de revocación explícito; con sesión válida ambos leen mismos contratos. |
 
-No se ha ejecutado ninguna API-R; están **pendientes**. El contrato no demuestra que una aplicación inexistente cumpla OWASP, WCAG, ISO ni requisitos funcionales.
+API-R01–06: los ensayos parciales y completos de API HTTP/PG real se documentan en [F5](../build/backend-phase5.md) y [F7](../quality/phase7-audit.md); API-R07 tiene evidencia web parcial, APK físico pendiente. Un ensayo no acredita conformidad integral con OWASP, WCAG o ISO.
+
+### Recuperación CSRF entre pestañas
+
+Una mutación autenticada con origen web válido y token CSRF obsoleto devuelve 403 con `code=csrf_invalid` **antes** de ejecutar la operación. El cliente puede obtener un token vigente y repetir una sola vez, preservando cuerpo y clave de idempotencia; el rechazo de origen, autenticación o permisos no se reintenta. No se reintentan fallos de red ambiguos automáticamente.
 
 ### Indicadores netos firmados
 
 Solo `Dashboard.rental_income` y `Dashboard.retained` admiten `SignedMoney` de dos decimales (USD), para informar con exactitud el flujo neto en el período de contabilización. Un anticipo cancelado y compensado en otro intervalo puede producir ingreso neto negativo; no debe ocultarse ni convertirse en cero. Las garantías recibidas/reembolsadas no se contabilizan como alquiler. Los importes de movimientos individuales y liquidaciones mantienen `Money` no negativo.
+
+La cookie HttpOnly se comparte entre pestañas. Se devuelve también `X-Atelier-Session-Context` (UUID de contexto, **no credencial**) al login web y GET /auth/me; el cliente lo conserva sólo en memoria y lo presenta en lecturas y mutaciones autenticadas, incluida rotación CSRF. Sesión/cookie de otra pestaña distinta devuelve 401 session_changed antes de acceder a datos o mutar, sin aceptar la nueva cuenta automáticamente. Clientes nativos no usan la cabecera.

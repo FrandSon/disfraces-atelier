@@ -135,17 +135,47 @@ def run_action(action: str, username: str, password: str, *, raw_url: str | None
         engine.dispose()
 
 
+def purge_login_limits(limit: int, *, raw_url: str | None, mode: str = "local") -> int:
+    """Una sola transacción de retención, nunca un borrado masivo sin límite."""
+    if type(limit) is not int or not 1 <= limit <= 1000:
+        raise RuntimeError("Límite de purga debe ser entero 1..1000")
+    engine = create_engine(admin_url(raw_url, mode), poolclass=NullPool,
+                           hide_parameters=True, connect_args={"connect_timeout": 5})
+    try:
+        with engine.begin() as conn:
+            _assert_owner(conn)
+            conn.execute(text("SET LOCAL lock_timeout = '5s'"))
+            conn.execute(text("SET LOCAL statement_timeout = '30s'"))
+            count = conn.scalar(text("SELECT atelier.purge_stale_login_limits(:limit)"), {"limit": limit})
+            conn.execute(text("""
+                INSERT INTO atelier.audit_logs(id, actor_id, action, entity_type, result, request_id, safe_details)
+                VALUES (gen_random_uuid(),NULL,'admin.login_limits_purge','login_limits','success',:request_id,
+                    jsonb_build_object('source','admin_cli','reason_code','retention','deleted_count',CAST(:count AS integer)))
+            """), {"request_id": uuid4(), "count": count})
+            return count
+    finally:
+        engine.dispose()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Administración offline de Atelier, sin API HTTP")
-    parser.add_argument("action", choices=("bootstrap", "recover"))
-    parser.add_argument("--username", required=True, help="Cuenta administrativa; no contraseña")
+    parser.add_argument("action", choices=("bootstrap", "recover", "purge-login-limits"))
+    parser.add_argument("--username", help="Cuenta administrativa; necesaria sólo para bootstrap/recover")
+    parser.add_argument("--limit", type=int, default=500, help="Límite 1..1000 de retención")
     args = parser.parse_args(argv)
+    if args.action != "purge-login-limits" and not args.username:
+        parser.error("--username requerido para bootstrap/recover")
     # Rechazar fallback visible, pipes o terminal no interactivo. Los secretos
     # se escriben sólo en prompt getpass, no argv, historial ni stdout.
     if not sys.stdin.isatty():
         print("Se requiere terminal interactivo autorizado", file=sys.stderr)
         return 2
     try:
+        if args.action == "purge-login-limits":
+            count = purge_login_limits(args.limit, raw_url=os.environ.get("ADMIN_DATABASE_URL"),
+                                       mode=os.environ.get("ATELIER_ADMIN_ENV", "local"))
+            print(f"Retención completada y auditada: {count} contadores antiguos")
+            return 0
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
             password = getpass.getpass("Nueva contraseña: ")

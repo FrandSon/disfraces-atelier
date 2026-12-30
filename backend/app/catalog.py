@@ -350,6 +350,7 @@ async def list_customers(request: Request, principal: User, cursor: Cursor = Non
     filters = {}
     last = cursor_read(request, cursor, "customers", filters, principal)
     async with transaction(request) as conn:
+        await lock_principal(conn, principal)
         rows = await many(conn, """SELECT id,name,phone FROM atelier.customers
            WHERE active AND (CAST(:last AS uuid) IS NULL OR id>CAST(:last AS uuid))
            ORDER BY id LIMIT :count""", {"last": last, "count": limit+1})
@@ -360,6 +361,7 @@ async def list_customers(request: Request, principal: User, cursor: Cursor = Non
 @router.get("/customers/{id}", operation_id="getCustomer")
 async def get_customer(request: Request, id: UUID4, principal: User):
     async with transaction(request) as conn:
+        await lock_principal(conn, principal)
         row = await required(conn, "SELECT id,name,phone,email FROM atelier.customers WHERE id=:id AND active", {"id": id})
     return dict(row)
 
@@ -371,6 +373,7 @@ async def list_models(request: Request, principal: User, category: Annotated[str
     filters = {"category": category}
     last = cursor_read(request, cursor, "models", filters, principal)
     async with transaction(request) as conn:
+        await lock_principal(conn, principal)
         rows = await many(conn, """SELECT id,name,category,description,active,version FROM atelier.models
             WHERE (CAST(:category AS text) IS NULL OR category=:category)
               AND (CAST(:last AS uuid) IS NULL OR id>CAST(:last AS uuid))
@@ -475,6 +478,7 @@ async def list_units(request: Request, principal: User,
     filters = {"sku": sku, "size": size, "category": category, "state": state, "from": str(first), "to": str(final)}
     last = cursor_read(request, cursor, "units", filters, principal)
     async with transaction(request) as conn:
+        await lock_principal(conn, principal)
         rows = await many(conn, UNIT_READ,
              unit_args(sku=sku,size=size,category=category,state=state,last=last,count=limit+1,
                        start=first,end=final,current=current))
@@ -515,6 +519,7 @@ async def create_unit(request: Request, dto: CreateUnit, principal: User):
 @router.get("/units/{id}", operation_id="getUnit")
 async def get_unit(request: Request, id: UUID4, principal: User):
     async with transaction(request) as conn:
+        await lock_principal(conn, principal)
         unit = await unit_state(conn, id)
         components = await many(conn, """SELECT id,name,expected_qty,condition::text AS condition,replacement_cost,active
             FROM atelier.components WHERE unit_id=:id ORDER BY id LIMIT 100""", {"id":id})
@@ -610,6 +615,7 @@ async def list_tariffs(request: Request, model_id: UUID4, principal: User, curso
     filters = {"model_id":str(model_id)}
     last = cursor_read(request, cursor, "tariffs", filters, principal)
     async with transaction(request) as conn:
+        await lock_principal(conn, principal)
         await required(conn, "SELECT id FROM atelier.models WHERE id=:id", {"id":model_id})
         rows = await many(conn, """SELECT id,model_id,valid_from,base_days,base_price,extra_day,late_day,cleaning,repair,advance_pct,deposit
          FROM atelier.tariff_versions WHERE model_id=:model_id

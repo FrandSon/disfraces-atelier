@@ -19,6 +19,9 @@ info:
     requisitos de implementación, no ejecutan controles. Paginación límite 1..100 (25 por defecto), cursor opaco
     ligado a filtros y orden estable; tuplas de orden verificadas por servidor. Importes USD como cadenas decimales.
     Todos los ejemplos son sintéticos, no secretos utilizables.'
+x-web-session-context: Cabecera opcional X-Atelier-Session-Context de UUID web devuelto al consultar sesión o iniciar sesión.
+  La aplicación web la envía en todas las peticiones autenticadas y en refresh CSRF; si la cookie pertenece a otra sesión
+  el servidor rechaza con 401 session_changed. La cabecera solo vincula contexto y no autentica ni autoriza.
 servers:
 - url: /api/v1
   description: Prefijo relativo al origen HTTPS aprobado; no especificar host externo antes de autorización.
@@ -162,6 +165,10 @@ paths:
         '200':
           description: Operación completada.
           headers:
+            X-Atelier-Session-Context:
+              description: Identificador no secreto de sesión web; no autentica. Enviar en peticiones de la misma pestaña; no persistir.
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
             X-Request-ID:
               schema:
                 $ref: '#/components/schemas/UUIDv4'
@@ -304,6 +311,10 @@ paths:
         '200':
           description: Operación completada.
           headers:
+            X-Atelier-Session-Context:
+              description: Identificador no secreto de sesión web; no autentica. Enviar en peticiones de la misma pestaña; no persistir.
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
             X-Request-ID:
               schema:
                 $ref: '#/components/schemas/UUIDv4'
@@ -3822,6 +3833,7 @@ components:
       enum:
       - invalid_request
       - unauthenticated
+      - session_changed
       - forbidden
       - not_found
       - conflict
@@ -3831,6 +3843,7 @@ components:
       - internal_error
       - unavailable
       - session_reset_required
+      - csrf_invalid
       - reauthentication_required
       - version_conflict
       - quote_changed

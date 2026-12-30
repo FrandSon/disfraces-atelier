@@ -16,7 +16,7 @@ it('consulta disponibilidad real y permite iniciar ticket solo para unidad apta'
   const api={request} as unknown as ApiClient;
   render(<CatalogScreen api={api} role={employeeRole} onTicket={onTicket}/>);
   expect(await screen.findByText('SKU-001')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'Seleccionar SKU-001 para ticket'}));
+  fireEvent.click(screen.getByRole('button',{name:'Añadir a ticket: SKU-001'}));
   expect(onTicket).toHaveBeenCalledWith('unit-1');
   fireEvent.change(screen.getByLabelText('SKU'),{target:{value:'SKU-001'}});
   fireEvent.click(screen.getByRole('button',{name:'Consultar disponibilidad'}));

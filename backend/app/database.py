@@ -5,7 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from sqlalchemy.pool import NullPool
+from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from .settings import Settings
 
@@ -28,11 +28,22 @@ class DatabaseHealth:
                 return None
             # En producción no se degrada a require/prefer. Laboratorio privado
             # admite TCP sin TLS; jamás ejecutar tests contra servicios externos.
-            if settings.production and url.query.get("sslmode") != "verify-full":
-                return None
+            if settings.production:
+                if (url.username != "app_runtime" or not url.host or not url.database
+                    or url.query.get("sslmode") != "verify-full"
+                    or set(url.query) - {"sslmode", "sslrootcert"}):
+                    return None
             return create_async_engine(
                 url.set(drivername="postgresql+psycopg"),
-                poolclass=NullPool,
+                # Cinco conexiones como máximo por proceso. SQLAlchemy
+                # devuelve la conexión al pool con rollback del estado de tx.
+                # Pre-ping/recycle evitan reutilizar conexiones rotas o antiguas.
+                poolclass=AsyncAdaptedQueuePool,
+                pool_size=5,
+                max_overflow=0,
+                pool_timeout=2,
+                pool_pre_ping=True,
+                pool_recycle=300,
                 hide_parameters=True,
                 connect_args={"connect_timeout": 2, "options": "-c statement_timeout=1000"},
             )

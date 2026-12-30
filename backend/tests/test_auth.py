@@ -311,9 +311,126 @@ def test_concurrent_same_session_touches_are_monotonic():
 
 def test_password_policy_common_list_and_exact_username():
     from app.security import common_password_hashes, password_policy
-    assert len(common_password_hashes())==298
+    assert len(common_password_hashes())==3798
     assert not password_policy("operador.demo","abc123456789")  # corpus MIT; no lista inicial
     assert not password_policy("operador.demo","OPERADOR.DEMO")  # igualdad casefold
     assert not password_policy("operador.demo","xxxxxx")
     assert password_policy("operador.demo","Operador.demo en la luna!")  # no prohibición por subcadena
     assert password_policy("operador.demo"," espacio con unicode á ")
+
+
+def test_locked_ip_does_not_allocate_unbounded_unknown_account_rows():
+    from app.security import key_digest
+    async def exercise():
+        cfg=settings_real()
+        app=create_app(cfg)
+        names=["unknown-"+secrets.token_hex(8) for _ in range(30)]
+        async with app.router.lifespan_context(app):
+            async with client_for(app,"127.0.0.35") as client:
+                for i,name in enumerate(names):
+                    r=await client.post("/api/v1/auth/android/login",json=payload(name,"Clave ficticia incorrecta"))
+                    assert r.status_code==(401 if i<4 else 429),r.text
+            async with app.state.database.engine.begin() as conn:
+                keys=[key_digest(cfg.auth_secret,"account",name) for name in names]
+                count=(await conn.execute(text("""SELECT count(*) FROM atelier.login_limits
+                    WHERE scope='account' AND key_hash::text=ANY(CAST(:keys AS text[]))"""),
+                    {"keys":keys})).scalar_one()
+                assert count==5
+    asyncio.run(exercise())
+
+
+def test_anonymous_audit_budget_coalesces_without_per_origin_state():
+    from app.auth import AnonymousAuditBudget
+    now=[1000.0]
+    budget=AnonymousAuditBudget(clock=lambda:now[0])
+    assert [budget.reserve() for _ in range(20)]==[0]*20
+    assert [budget.reserve() for _ in range(7)]==[None]*7
+    now[0]+=600
+    assert budget.reserve()==7
+    assert budget.reserve()==0
+
+
+def test_anonymous_denial_budget_preserves_successful_authenticated_events():
+    async def exercise():
+        app=create_app(settings_real())
+        async with app.router.lifespan_context(app):
+            name,_=await seed(app)
+            denied_ids=[]
+            async with client_for(app,"127.0.0.36") as client:
+                for _ in range(30):
+                    r=await client.get("/api/v1/auth/csrf",headers={"Origin":"https://external.invalid"})
+                    assert r.status_code==403,r.text
+                    denied_ids.append(UUID(r.headers["x-request-id"]))
+                login_response=await client.post("/api/v1/auth/android/login",json=payload(name))
+                assert login_response.status_code==200
+                raw=login_response.json()["access_token"]
+                success_id=UUID(login_response.headers["x-request-id"])
+                logout=await client.post("/api/v1/auth/logout",headers=auth_header(raw))
+                assert logout.status_code==204
+                logout_id=UUID(logout.headers["x-request-id"])
+            async with app.state.database.engine.begin() as conn:
+                count=(await conn.execute(text("""SELECT count(*) FROM atelier.audit_summary
+                    WHERE request_id=ANY(CAST(:ids AS uuid[]))"""),{"ids":denied_ids})).scalar_one()
+                assert count==20
+                success=(await conn.execute(text("""SELECT count(*) FROM atelier.audit_summary
+                    WHERE request_id=ANY(CAST(:ids AS uuid[])) AND result='success'"""),
+                    {"ids":[success_id,logout_id]})).scalar_one()
+                assert success==2
+    asyncio.run(exercise())
+
+
+def test_web_cross_tab_csrf_invalid_is_recoverable_but_origin_generic():
+    async def exercise():
+        app=create_app(settings_real())
+        async with app.router.lifespan_context(app):
+            name,_=await seed(app)
+            async with client_for(app,"127.0.0.37") as first, client_for(app,"127.0.0.37") as second:
+                csrf=await first.get("/api/v1/auth/csrf")
+                log=await first.post("/api/v1/auth/login",json=payload(name),headers={
+                    "Origin":ORIGIN,"X-CSRF-Token":csrf.json()["csrf"]})
+                assert log.status_code==200,log.text
+                old=log.json()["csrf"]
+                second.cookies.set("__Host-atelier_session",first.cookies["__Host-atelier_session"],
+                                   domain="atelier.test",path="/")
+                fresh=await second.get("/api/v1/auth/csrf")
+                assert fresh.status_code==200,fresh.text
+                assert fresh.json()["csrf"]!=old
+                stale=await first.post("/api/v1/auth/logout",headers={"Origin":ORIGIN,"X-CSRF-Token":old})
+                assert stale.status_code==403 and stale.json()["code"]=="csrf_invalid",stale.text
+                assert (await first.get("/api/v1/auth/me")).status_code==200
+                cross=await first.post("/api/v1/auth/logout",headers={
+                    "Origin":"https://external.invalid","X-CSRF-Token":fresh.json()["csrf"]})
+                assert cross.status_code==403 and cross.json()["code"]=="forbidden",cross.text
+                rotated=await first.get("/api/v1/auth/csrf")
+                final=await first.post("/api/v1/auth/logout",headers={"Origin":ORIGIN,"X-CSRF-Token":rotated.json()["csrf"]})
+                assert final.status_code==204
+    asyncio.run(exercise())
+
+
+def test_web_tab_context_rejects_new_cookie_before_read_or_csrf_rotation():
+    async def exercise():
+        app=create_app(settings_real())
+        async with app.router.lifespan_context(app):
+            first,_=await seed(app)
+            second,_=await seed(app)
+            async with client_for(app,"127.0.0.71") as web:
+                async def login_web(name):
+                    csrf=(await web.get("/api/v1/auth/csrf")).json()["csrf"]
+                    response=await web.post("/api/v1/auth/login",json=payload(name),
+                                            headers={"Origin":ORIGIN,"X-CSRF-Token":csrf})
+                    assert response.status_code==200,response.text
+                    return response
+                a=await login_web(first)
+                context=a.headers["x-atelier-session-context"]
+                signed={"Origin":ORIGIN,"X-CSRF-Token":a.json()["csrf"],"X-Atelier-Session-Context":context}
+                assert (await web.post("/api/v1/auth/logout",headers=signed)).status_code==204
+                b=await login_web(second)
+                assert b.headers["x-atelier-session-context"]!=context
+                assert (await web.get("/api/v1/auth/me",headers=signed)).json()["code"]=="session_changed"
+                stale=await web.get("/api/v1/auth/csrf",headers=signed)
+                assert stale.status_code==401 and stale.json()["code"]=="session_changed"
+                assert not stale.headers.get_list("set-cookie")
+                stale=await web.post("/api/v1/auth/logout",headers={**signed,"X-CSRF-Token":b.json()["csrf"]})
+                assert stale.status_code==401 and stale.json()["code"]=="session_changed"
+                assert (await web.get("/api/v1/auth/me")).json()["username"]==second
+    asyncio.run(exercise())

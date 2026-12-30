@@ -145,7 +145,7 @@ function Inventory({api,role,online,onTicket}:{api:ApiClient;role:Role;online:bo
         <p>{models.data.items.find(m=>m.id===u.model_id)?.name??'Unidad de inventario'} · Talla {u.size}</p>
         <dl><div><dt>Agenda</dt><dd>{states[u.state]??u.state}</dd></div><div><dt>Condición física</dt><dd>{states[u.physical_state]??u.physical_state}</dd></div></dl>
         <div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-label={`Ver detalles de ${u.sku}`} onClick={e=>{detailTrigger.current=e.currentTarget;setSelected(u.id);}}>Ver detalles</button>
-        {onTicket&&<button type="button" disabled={!online||!u.available} aria-label={`Seleccionar ${u.sku} para ticket`} onClick={()=>onTicket(u.id)}>Añadir a ticket</button>}</div>
+        {onTicket&&<button type="button" disabled={!online||!u.available} aria-label={`Añadir a ticket: ${u.sku}`} onClick={()=>onTicket(u.id)}>Añadir a ticket</button>}</div>
       </li>)}</ul><PageStatus page={page} online={online} empty="No hay unidades que coincidan con estos filtros."/>
     </article>
     {selected&&<UnitEditor key={selected} id={selected} api={api} role={role} online={online} onClose={()=>{setSelected(null);detailTrigger.current?.focus();}} onSaved={onSaved}/>}

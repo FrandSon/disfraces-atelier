@@ -235,7 +235,10 @@ async def receive_return(id: UUID4, payload: Receive, request: Request, principa
         seen=set()
         missing_notes={}
         for i in payload.incidents:
-            key=(i.unit_id,i.ticket_component_id,i.kind)
+            # Tariffs for cleaning/repair are model-wide, so charge once per
+            # unit and kind, not once per selected component. Missing pieces
+            # retain their individually snapshotted replacement cost.
+            key=(i.unit_id,i.ticket_component_id if i.kind=="missing" else None,i.kind)
             piece=pieces.get(i.ticket_component_id)
             if key in seen or i.unit_id not in by_unit or (i.ticket_component_id and (not piece or piece["unit_id"]!=i.unit_id)) or i.kind=="late":
                 raise HTTPException(422)

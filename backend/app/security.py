@@ -35,9 +35,9 @@ def password_hasher() -> PasswordHasher:
 
 @lru_cache(maxsize=1)
 def common_password_hashes() -> frozenset[str]:
-    """Artefacto MIT reducido a digests de entradas elegibles; no datos de usuarios."""
+    """Artefacto MIT combinado, reducido a digests elegibles sin cuentas ni PII asociada."""
     raw = (Path(__file__).parent / "data" / "common_password_hashes.txt").read_bytes()
-    if hashlib.sha256(raw).hexdigest() != "da51da9a23503ea3c0ca3d3fa1906650b68e59d9360a04d373a38fab34ec84ed":
+    if hashlib.sha256(raw).hexdigest() != "bda50159bd22943d1b29a31ada1562bf2ec46c44f321381a876811885d94049a":
         raise RuntimeError("Lista de contraseñas no verificable.")
     return frozenset(raw.decode("ascii").splitlines())
 

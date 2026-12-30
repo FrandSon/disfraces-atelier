@@ -18,3 +18,8 @@
 | A-14 | Prórroga ordinaria solo antes o durante el último día pactado; no borrar días de mora ya devengados. | V05 y reglas de devolución; excepciones requieren decisión administrativa auditada. |
 | A-15 | Una referencia manual de recibo es única por operación; múltiples movimientos del mismo recibo comparten la cabecera. | T03–T05/T11, verificar asiento y compensación, impedir duplicados aunque expire clave de idempotencia. |
 | A-16 | Los límites de cantidad de unidades y componentes por ticket deben comprobarse conjuntamente en cotización, confirmación y reasignación. | No permitir reservas imposibles de entregar/retornar según contrato; controles API y pruebas frontera. |
+
+### F7 — Cobro de incidencias y revocación
+
+- Las tarifas de limpieza y reparación pertenecen al modelo y se cobran **como máximo una vez por unidad y tipo** en una recepción; indicar una pieza documenta el alcance del daño, no multiplica el precio. Los faltantes mantienen el costo por pieza y cantidad conservado al entregar. Se rechazan duplicados (422) antes del commit de recepción. Alternativa por componente exige precios de reparación por componente, no definidos en SRS 3.2.
+- Las lecturas HTTP protegidas de catálogo y personal vuelven a verificar la sesión/rol dentro de la transacción, evitando acceso admitido con rol obsoleto durante revocación. Las solicitudes ya admitidas y linealizadas antes de revocar pueden finalizar; no se promete retirada retroactiva de datos.

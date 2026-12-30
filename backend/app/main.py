@@ -38,8 +38,10 @@ SAFE_ERRORS = {
 
 
 SAFE_DETAILS = {
+    401: {"session_changed": "La sesión del navegador ha cambiado."},
     403: {
         "session_reset_required": "Debe cambiar su contraseña.",
+        "csrf_invalid": "La protección de sesión ha cambiado.",
         "reauthentication_required": "Debe volver a autenticarse.",
     },
     409: {
@@ -93,12 +95,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return
         from .auth import audit
         principal = getattr(request.state, "principal", None)
+        reservation = app.state.auth.reserve_anonymous_audit() if principal is None else 0
+        if reservation is None:
+            return
         try:
             async with asyncio.timeout(1):
                 async with database.engine.begin() as conn:
                     await audit(conn, request, action=action, actor_id=getattr(principal, "user_id", None),
                                 entity_type="api", result="denied",
-                                safe_details={"reason_code": reason_code})
+                                safe_details={"reason_code": reason_code},
+                                budget_reserved=True, suppressed_count=reservation)
         except Exception:
             logger.warning("denial_audit_unavailable request_id=%s", request.state.request_id)
 
@@ -114,6 +120,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if response.status_code == 413 and request.url.path.startswith("/api/"):
             await audit_rejection(request, "api.payload_denied", "payload_too_large")
         response.headers["X-Request-ID"] = request.state.request_id
+        principal = getattr(request.state, "principal", None)
+        if principal is not None and principal.client=="web" and request.url.path=="/api/v1/auth/me" and response.status_code==200:
+            response.headers["X-Atelier-Session-Context"] = str(principal.session_id)
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = CSP
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -123,7 +132,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         )
         if request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000"
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
     @app.exception_handler(HTTPException)

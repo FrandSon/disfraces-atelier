@@ -424,7 +424,7 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
         <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong><p>{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
           <p>{t.pickup_date} a {t.due_date} · {t.units.length} unidad(es) · {money(t.total)}</p>
           {t.affected&&<p className="notice">Reserva afectada: {t.affected_reasons.map(r=>affectedText[r]??'Revisar disponibilidad').join('; ')}</p>}</div>
-          <button type="button" className="ticket-secondary" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
+          <button type="button" className="ticket-secondary" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
       {next&&<button type="button" disabled={locked} onClick={()=>void task(()=>list(next))}>Cargar más tickets</button>}
     </>}
     {view==='new'&&<>

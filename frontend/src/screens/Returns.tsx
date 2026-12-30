@@ -17,7 +17,7 @@ type Charge={unit_id:string;ticket_component_id:string|null;kind:string;amount:s
 type ReturnResult={return_id:string;ticket_id:string;version:number;charges:Charge[];retained:string;refund:string;outstanding:string};
 type ReturnDetail=ReturnResult&{status:'en_inspeccion'|'liquidado';settlement:{id:string;retained:string;refunded:string;outstanding:string}|null;inspections:Item[]};
 type Operation={status:'completed';resource_id:string;return_id:string|null};
-type Intent={key:string;path:string;operation:'receiveReturn'|'settleReturn'|'reversePayment';body:unknown;reauthPurpose?:string};
+type Intent={key:string;path:string;operation:'receiveReturn'|'settleReturn'|'reversePayment';body:unknown;reauthPurpose?:string;confirmed?:boolean};
 const uuidPattern='[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}';
 const conditionLabels:Record<Condition,string>={bueno:'Buena',manchado:'Manchada',danado:'Dañada',faltante:'Faltante'};
 const physicalLabels:Record<Physical,string>={disponible:'Disponible',en_lavanderia:'Lavandería',en_reparacion:'Reparación',danado:'Dañada',dado_de_baja:'Baja definitiva'};
@@ -65,22 +65,22 @@ export function ReturnsScreen({api,role,initialTicketId}:{api:ApiClient;role:Rol
    try{const next=await api.request<Ticket>('/tickets/'+ticket.id+'?payments_cursor='+encodeURIComponent(ticket.payments_next_cursor));setTicket({...ticket,payments:[...ticket.payments,...next.payments],payments_next_cursor:next.payments_next_cursor});}
    catch(e){fail(e);}finally{leave();}
  }
- async function reloadAfter(successNotice:string){
+ async function reloadAfter(successNotice:string,intent:Intent){
    const tid=ticket?.id??id;
-   setPending(null);setNotice(successNotice);
-   try{await loadTicket(tid);}catch(e){fail(e);setNotice(successNotice+' Vuelve a consultar el ticket para verificar sus datos.');}
+   setNotice(successNotice);
+   try{await loadTicket(tid);setPending(null);}catch(e){setPending({...intent,confirmed:true});fail(e);setNotice(successNotice+' Vuelve a consultar el resultado para recuperar el detalle sin repetir el cobro.');}
  }
  async function send(intent:Intent){
-   try{await api.request<unknown>(intent.path,{method:'POST',body:intent.body,idempotencyKey:intent.key,...(intent.reauthPurpose?{reauthPurpose:intent.reauthPurpose}:{})});await reloadAfter('Operación confirmada por el servidor.');}
-   catch(e){const x=errorInfo(e);if(x.code!=='cancelled'&&x.code!=='offline'&&(!x.status||x.status>=500)){setPending(intent);setNotice('No se recibió confirmación. Consulta el resultado antes de volver a intentar.');setError('No se pudo confirmar el resultado.');}else{setPending(null);fail(e);}}
+   try{await api.request<unknown>(intent.path,{method:'POST',body:intent.body,idempotencyKey:intent.key,...(intent.reauthPurpose?{reauthPurpose:intent.reauthPurpose}:{})});await reloadAfter('Operación confirmada por el servidor.',intent);}
+   catch(e){const x=errorInfo(e);if(x.code==='idempotency_conflict'||(x.code!=='cancelled'&&x.code!=='offline'&&(!x.status||x.status>=500))||pending!==null){setPending(intent);setNotice('No se recibió confirmación. Consulta el resultado antes de volver a intentar.');setError('No se pudo confirmar el resultado.');}else{setPending(null);fail(e);}}
  }
  async function execute(intent:Omit<Intent,'key'>){if(!enter())return;try{await send({...intent,key:crypto.randomUUID()});}finally{leave();}}
  async function recover(retry:boolean){
    if(!pending||!enter())return;
    try{
      await api.request<Operation>('/operations/'+pending.key+'?operation='+pending.operation);
-     await reloadAfter('El servidor confirmó que la operación ya se completó.');
-   }catch(e){const x=errorInfo(e);if(x.status===404){if(retry)await send(pending);else setNotice('Todavía no hay un resultado confirmado. Puedes reintentar con la misma clave y datos.');}else{setNotice('No se pudo consultar la operación. Conserva la intención y vuelve a consultar.');setError(x.message);}}
+     await reloadAfter('El servidor confirmó que la operación ya se completó.',pending);
+   }catch(e){const x=errorInfo(e);if(x.status===404){if(pending.confirmed){setNotice('La operación fue confirmada. No se repetirá; consulta el registro con el administrador.');}else if(retry)await send(pending);else setNotice('Todavía no hay un resultado confirmado. Puedes reintentar con la misma clave y datos.');}else{setNotice('No se pudo consultar la operación. Conserva la intención y vuelve a consultar.');setError(x.message);}}
    finally{leave();}
  }
  function receive(e:FormEvent){e.preventDefault();if(!ticket)return;void execute({path:'/tickets/'+ticket.id+'/return',operation:'receiveReturn',body:{version:ticket.version,items,incidents}});}
@@ -102,6 +102,7 @@ export function ReturnsScreen({api,role,initialTicketId}:{api:ApiClient;role:Rol
  <h3>Términos de piezas pactados</h3>{ticket.component_terms.length?<ul>{ticket.component_terms.map(t=><li key={t.id}>{t.name} · unidad {t.unit_id} · {t.expected_qty} piezas · reposición USD {t.replacement_cost}</li>)}</ul>:<p>No hay piezas pactadas.</p>}
  <h3>Piezas entregadas</h3>{ticket.components.length?<ul>{ticket.components.map(c=><li key={c.id}>{c.name} · unidad {c.unit_id} · {c.delivered_qty} entregadas · {conditionLabels[c.condition_out]} · reposición USD {c.replacement_cost}</li>)}</ul>:<p>Sin piezas registradas.</p>}
  {ticket.status==='alquilado'&&<form onSubmit={receive}><fieldset disabled={disabled}><legend>Inspeccionar la devolución completa</legend>
+ <p>La limpieza y reparación se cobran una vez por unidad y tipo; los faltantes se calculan por pieza.</p>
  {ticket.components.map(c=>{const i=items.findIndex(item=>item.ticket_component_id===c.id);const item=items[i];if(!item)return null;return <fieldset key={c.id}><legend>{c.name} · unidad {c.unit_id}</legend><label className="field">Cantidad devuelta<input {...fieldState("qty")} type="number" min={0} max={c.delivered_qty} step={1} value={item.qty} required onChange={e=>setItems(old=>old.map((x,n)=>n===i?{...x,qty:Number(e.target.value)}:x))}/></label><label className="field">Condición de la pieza<select {...fieldState("condition")} value={item.condition} onChange={e=>setItems(old=>old.map((x,n)=>n===i?{...x,condition:e.target.value as Condition}:x))}>{Object.entries(conditionLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></fieldset>;})}
  <p>Faltantes y mora se calculan automáticamente. Añade únicamente limpieza o reparación si corresponde.</p>
  {incidents.map((incident,i)=><fieldset key={i}><legend>Incidencia {i+1}</legend><label className="field">Unidad<select required value={incident.unit_id} onChange={e=>setIncidents(old=>old.map((x,n)=>n===i?{...x,unit_id:e.target.value,ticket_component_id:undefined}:x))}>{ticket.units.map(u=><option key={u.unit_id} value={u.unit_id}>{u.unit_id}</option>)}</select></label><label className="field">Pieza (opcional)<select value={incident.ticket_component_id??''} onChange={e=>setIncidents(old=>old.map((x,n)=>n===i?{...x,ticket_component_id:e.target.value||undefined}:x))}><option value="">Unidad completa</option>{ticket.components.filter(c=>c.unit_id===incident.unit_id).map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label><label className="field">Tipo<select value={incident.kind} onChange={e=>setIncidents(old=>old.map((x,n)=>n===i?{...x,kind:e.target.value as Incident['kind']}:x))}><option value="cleaning">Limpieza especial</option><option value="repair">Reparación</option></select></label><label className="field">Detalle (sin datos personales)<textarea required minLength={3} maxLength={500} value={incident.detail} onChange={e=>setIncidents(old=>old.map((x,n)=>n===i?{...x,detail:e.target.value}:x))}/></label><button type="button" onClick={()=>setIncidents(old=>old.filter((_,n)=>n!==i))}>Eliminar incidencia {i+1}</button></fieldset>)}

@@ -24,6 +24,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.Call;
 import okhttp3.ConnectionSpec;
 import okhttp3.CookieJar;
 import okhttp3.MediaType;
@@ -49,7 +50,7 @@ public final class AtelierNativePlugin extends Plugin {
     private final Object mutex = new Object();
     private final SecureRandom random = new SecureRandom();
     private String bearer;
-    private long generation;
+    private final SessionEpoch epochs = new SessionEpoch();
     private final Map<String, Reauth> reauth = new HashMap<>();
     private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
         2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16), new ThreadPoolExecutor.AbortPolicy());
@@ -67,6 +68,10 @@ public final class AtelierNativePlugin extends Plugin {
     private static final class Reauth {
         final String marker, secret;
         Reauth(String marker, String secret) { this.marker = marker; this.secret = secret; }
+    }
+
+    private static final class StaleSessionException extends IOException {
+        StaleSessionException() { super("session changed"); }
     }
 
     private static final class Result {
@@ -108,7 +113,7 @@ public final class AtelierNativePlugin extends Plugin {
     private long clearLocked() {
         bearer = null;
         reauth.clear();
-        return ++generation;
+        return epochs.invalidate();
     }
 
     private void clearSession() {
@@ -145,7 +150,7 @@ public final class AtelierNativePlugin extends Plugin {
         enqueue(call, () -> {
             try {
                 Result response = exchange("POST", ApiPolicy.BASE + "/auth/android/login", json.toString(),
-                    null, null, null);
+                    null, null, null, attempt);
                 if (response.status != 200) {
                     resolve(call, response.status, response.body);
                     return;
@@ -163,7 +168,7 @@ public final class AtelierNativePlugin extends Plugin {
                     return;
                 }
                 synchronized (mutex) {
-                    if (generation != attempt) { error(call, 401, "unauthenticated"); return; }
+                    if (epochs.current() != attempt) { error(call, 0, "cancelled"); return; }
                     bearer = raw;
                     // Respuesta construida por lista explícita: no token, no cookie.
                     JSObject safe = new JSObject();
@@ -174,6 +179,8 @@ public final class AtelierNativePlugin extends Plugin {
                     safe.put("idle_seconds", 1800);
                     resolve(call, 200, safe);
                 }
+            } catch (StaleSessionException ignored) {
+                error(call, 0, "cancelled");
             } catch (IOException | JSONException | RuntimeException ignored) {
                 error(call, 0, "unavailable");
             }
@@ -231,7 +238,7 @@ public final class AtelierNativePlugin extends Plugin {
                 // Purga aun sin red, credencial remota se usa solo en ESTA petición.
                 clearLocked();
             }
-            session = generation;
+            session = epochs.current();
             if (!route.publicRoute && secret == null) { error(call, 401, "unauthenticated"); return; }
             if (reauthMarker != null) {
                 Reauth slot = reauth.get(route.reauthPurpose);
@@ -246,14 +253,18 @@ public final class AtelierNativePlugin extends Plugin {
         final String key = idem, markerUsed = reauthMarker;
         enqueue(call, () -> {
             try {
-                Result response = exchange(method, target, body, secret, key, reauthSecret);
+                // Logout conserva únicamente su llamada de revocación, aun si
+                // empieza una nueva sesión; el resto se invalida antes de red.
+                Long expected = logout || (route.publicRoute && !reset) ? null : session;
+                Result response = exchange(method, target, body, secret, key, reauthSecret, expected);
                 synchronized (mutex) {
                     // No entregar datos privados a una sesión nueva o cerrada.
-                    if (!logout && !route.publicRoute && generation != session) {
-                        error(call, 401, "unauthenticated"); return;
+                    if (!logout && (!route.publicRoute || reset) && epochs.current() != session) {
+                        // Ya ejecutada: no afirmar cancelación/rollback del efecto remoto.
+                        error(call, 0, "network_error"); return;
                     }
-                    if (!route.publicRoute && !logout && response.status == 401 && generation == session) clearLocked();
-                    if ("/api/v1/auth/password".equals(target) && response.status == 204 && generation == session) clearLocked();
+                    if (!route.publicRoute && !logout && response.status == 401 && epochs.current() == session) clearLocked();
+                    if ("/api/v1/auth/password".equals(target) && response.status == 204 && epochs.current() == session) clearLocked();
                     if (markerUsed != null && response.status >= 200 && response.status < 300) {
                         Reauth slot = reauth.get(route.reauthPurpose);
                         if (slot != null && slot.marker.equals(markerUsed)) reauth.remove(route.reauthPurpose);
@@ -278,14 +289,18 @@ public final class AtelierNativePlugin extends Plugin {
                         (response.status >= 200 && response.status < 300 ? scrub(response.body) : response.body);
                     resolve(call, response.status, safe);
                 }
+            } catch (StaleSessionException ignored) {
+                error(call, 0, "cancelled");
             } catch (IOException | JSONException | RuntimeException ignored) {
-                error(call, 0, "unavailable");
+                // Una llamada en vuelo cancelada quizá ya llegó al servidor;
+                // no afirmar rollback, el cliente consulta idempotencia.
+                error(call, 0, "network_error");
             }
         });
     }
 
     private Result exchange(String method, String target, String json, String access,
-                            String idem, String reauthToken) throws IOException, JSONException {
+                            String idem, String reauthToken, Long expectedEpoch) throws IOException, JSONException {
         // target ya validado por ApiPolicy o login dedicado constante.
         Request.Builder request = new Request.Builder()
             .url(origin + target)
@@ -296,7 +311,12 @@ public final class AtelierNativePlugin extends Plugin {
         if (reauthToken != null) request.header("X-Reauth-Token", reauthToken);
         RequestBody data = "GET".equals(method) ? null : RequestBody.create(json == null ? "" : json, JSON);
         request.method(method, data);
-        try (Response response = http.newCall(request.build()).execute()) {
+        Call networkCall = http.newCall(request.build());
+        Runnable cancel = networkCall::cancel;
+        if (expectedEpoch != null && !epochs.register(expectedEpoch, cancel)) {
+            throw new StaleSessionException();
+        }
+        try (Response response = networkCall.execute()) {
             int status = response.code();
             if (status >= 300 && status < 400) return new Result(502, errorBody("invalid_response"));
             if (status == 204) return new Result(status, null);
@@ -319,6 +339,8 @@ public final class AtelierNativePlugin extends Plugin {
             }
             JSONObject content = new JSONObject(raw);
             return new Result(status, status >= 400 ? safeError(content, status) : content);
+        } finally {
+            if (expectedEpoch != null) epochs.finish(cancel);
         }
     }
 
