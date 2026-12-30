@@ -68,6 +68,29 @@ jobs:
           printf '%s  %s\n' "$expected" gradle/wrapper/gradle-wrapper.jar | sha256sum --check
           ./gradlew --no-daemon --version
           ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+      - name: Compilar dos APK release sin firmar para prueba de continuidad
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation'
+        working-directory: frontend/android
+        run: |
+          set -euo pipefail
+          mkdir -p ../../build-evidence/unsigned
+          for code in 5 6; do
+            ./gradlew --no-daemon --stacktrace :app:assembleRelease -PatelierVersionCode="$code"
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+            test -s "$apk"
+            test "$(stat -c%s "$apk")" -le 10485760
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -E "^package: name='com.atelier.academic' versionCode='$code'"
+            if "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk" >/dev/null 2>&1; then
+              echo 'Se esperaba APK release sin firmar'; exit 1
+            fi
+            if "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -q '^application-debuggable'; then
+              echo 'El APK release no debe ser depurable'; exit 1
+            fi
+            cp "$apk" "../../build-evidence/unsigned/atelier-rc3-code${code}-unsigned.apk"
+          done
+          (cd ../../build-evidence/unsigned && sha256sum *.apk > SHA256SUMS)
+          git rev-parse HEAD > ../../build-evidence/unsigned/commit.txt
+          echo "PASS: releases sin firma, ID y códigos 5/6; no equivale a actualización verificada." | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verificar firma y huella del APK
         run: |
           apk="android/app/build/outputs/apk/debug/app-debug.apk"
@@ -199,3 +222,29 @@ jobs:
             build-evidence/commit.txt
           if-no-files-found: error
           retention-days: 1
+
+      - name: Validar APK release sin firma para almacenamiento temporal
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_UNSIGNED_ARTIFACT_SHA == github.event.pull_request.head.sha && vars.ATELIER_APK_ARTIFACT_OK == 'true'
+        working-directory: .
+        run: |
+          set -euo pipefail
+          (cd build-evidence/unsigned && sha256sum -c SHA256SUMS)
+          python - <<'PYAPK'
+          import pathlib, re, zipfile
+          paths=list(pathlib.Path('build-evidence/unsigned').glob('*.apk'))
+          assert len(paths)==2
+          assert sum(p.stat().st_size for p in paths)<=20*1024*1024
+          for p in paths:
+              with zipfile.ZipFile(p) as z:
+                  for name in z.namelist():
+                      if name.startswith('assets/public/') or name.endswith('.dex'):
+                          assert not re.search(rb'npg_[A-Za-z0-9]{12,}|postgres(?:ql)?://[^\s]+:[^\s]+@|@proton\.me|dotmail\.com|BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{40}',z.read(name)), 'Posible dato sensible en APK'
+          print('Dos APK sin firma, tamaño <=20MiB total, assets/Dex sin patrones sensibles')
+          PYAPK
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_UNSIGNED_ARTIFACT_SHA == github.event.pull_request.head.sha && vars.ATELIER_APK_ARTIFACT_OK == 'true'
+        with:
+          name: atelier-rc3-unsigned-continuity
+          path: build-evidence/unsigned/
+          retention-days: 1
+          if-no-files-found: error

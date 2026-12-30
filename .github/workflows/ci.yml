@@ -140,6 +140,19 @@ jobs:
           createdb -T atelier_lab atelier_lab_admin
           psql -X -v ON_ERROR_STOP=1 -d atelier_lab_admin -c 'REVOKE CREATE, TEMPORARY ON DATABASE atelier_lab_admin FROM PUBLIC, app_runtime'
           python -m pytest -q
+      - name: Respaldo cifrado y recuperación con rol lector (laboratorio)
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/16/bin/initdb ]]; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-contrib
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl -fsSL --max-time 90 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o "$tmp/age.tar.gz"
+          printf '%s  %s\n' 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd "$tmp/age.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/age.tar.gz" -C "$tmp"
+          ATELIER_RUN_BACKUP_REHEARSAL=1 PG_BIN=/usr/lib/postgresql/16/bin AGE_BIN_DIR="$tmp/age" PYTHON="$(command -v python)" bash scripts/backup-rehearse.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.24.0'

@@ -19,6 +19,13 @@ if (!rawApiOrigin.isEmpty()) {
     }
 }
 
+// Construcciones de comprobación de continuidad firmada: el valor por defecto
+// sigue siendo el del candidato; la propiedad explícita se valida y sólo la
+// usa CI para dos versionCode consecutivos. No almacena secretos.
+def rawVersionCode = (project.findProperty('atelierVersionCode') ?: '5').toString()
+if (!(rawVersionCode ==~ /[1-9][0-9]{0,8}/) || rawVersionCode.toInteger() < 5) {
+    throw new GradleException('atelierVersionCode inválido.')
+}
 android {
     namespace = "com.atelier.academic"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -28,7 +35,7 @@ android {
         buildConfigField "String", "ATELIER_API_ORIGIN", '"' + apiOrigin + '"'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
+        versionCode rawVersionCode.toInteger()
         versionName "0.8.0-rc.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

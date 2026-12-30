@@ -5,7 +5,7 @@ umask 077
 source "$(dirname -- "${BASH_SOURCE[0]}")/backup-common.sh"
 [[ $# = 2 ]] || backup_fail 'Uso: backup-create.sh DIRECTORIO_PRIVADO ARCHIVO_RECIPIENTES_PUBLICOS'
 for tool in pg_dump psql age sha256sum realpath stat; do command -v "$tool" >/dev/null || backup_fail "Falta herramienta: $tool"; done
-backup_check_pg_env
+backup_check_pg_env atelier_backup_reader
 case ${ATELIER_BACKUP_MODE:-local} in
   local) backup_local_target ;;
   approved-remote)
@@ -23,7 +23,7 @@ recipients=$(backup_outside_repo "$2")
 [[ -f "$recipients" ]] || backup_fail 'Archivo de destinatarios inválido'
 # Sólo identidad pública age nativa: nunca claves privadas/plugins en runner de copia.
 awk 'BEGIN{n=0} /^[[:space:]]*($|#)/{next} /^age1[0-9a-z]+$/{n++;next} {exit 1} END{if(n==0) exit 1}' "$recipients" || backup_fail 'Usar destinatario público age nativo X25519/híbrido explícito'
-backup_check_role
+backup_check_reader_role
 schema_ok=$(psql -X --no-password -v ON_ERROR_STOP=1 -qAt -c "SELECT pg_get_userbyid(nspowner)='migraciones' AND to_regclass('atelier.alembic_version') IS NOT NULL FROM pg_namespace WHERE nspname='atelier'" 2>/dev/null) || backup_fail 'El origen no parece esquema Atelier migrado'
 [[ $schema_ok = t ]] || backup_fail 'El origen no tiene esquema Atelier migrado/propietario esperado'
 partial=$(mktemp -- "$out/.atelier-encrypted.XXXXXX")

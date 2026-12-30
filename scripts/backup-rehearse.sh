@@ -64,8 +64,44 @@ source_version=$(PGUSER=migraciones psql -X -qAt -c 'SELECT version_num FROM ate
 age-keygen -o "$work/identity.txt" > /dev/null 2> "$work/keygen.log"
 age-keygen -y "$work/identity.txt" > "$work/public.txt" 2>/dev/null
 # RPO aproximado conservador: inicio dump (snapshot no posterior) a incidente simulado.
+# El proceso de respaldo diario no debe tener rol de migraciones. Comprobar el
+# seam público (CLI de copia y restauración) con un login separado y ACL real.
+psql -X -q -v ON_ERROR_STOP=1 -c 'CREATE ROLE atelier_backup_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS'
+# PostgreSQL 16 gestionado puede dar al creador sólo ADMIN OPTION (sin SET
+# ni INHERIT), que permite gestionar la identidad pero no leer mediante ella.
+psql -X -q -v ON_ERROR_STOP=1 -c 'CREATE ROLE atelier_role_admin_fixture NOLOGIN NOCREATEROLE NOINHERIT'
+psql -X -q -v ON_ERROR_STOP=1 -c 'GRANT atelier_backup_reader TO atelier_role_admin_fixture WITH ADMIN TRUE, INHERIT FALSE, SET FALSE'
+if psql -X -q -v ON_ERROR_STOP=1 -v expected_db=wrong_database -v expected_revision="$source_version" -f "$root/sql/05_backup_reader_grants.sql" >"$work/reader-wrong-db.log" 2>&1; then backup_fail 'ERROR: se configuró rol en base no aprobada'; fi
+grep -q 'Base o revisión de Atelier no autorizada' "$work/reader-wrong-db.log" || backup_fail 'Error inesperado al rechazar base no aprobada'
+[[ $(psql -X -qAt -c "SELECT NOT has_schema_privilege('atelier_backup_reader','atelier','USAGE')") = t ]] || backup_fail 'Se concedió ACL al fallar guard base'
+psql -X -q -v ON_ERROR_STOP=1 -v expected_db="$PGDATABASE" -v expected_revision="$source_version" -f "$root/sql/05_backup_reader_grants.sql"
+psql -X -q -v ON_ERROR_STOP=1 -c 'ALTER ROLE atelier_backup_reader LOGIN'
+[[ $(PGUSER=atelier_backup_reader psql -X -qAt -c 'SELECT count(*) FROM atelier.tickets') = 1 ]] || backup_fail 'El rol copia no puede leer los datos de ensayo'
+if PGUSER=atelier_backup_reader psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -c "BEGIN; DELETE FROM atelier.tickets; ROLLBACK;" >"$work/reader-write.log" 2>&1; then backup_fail 'El rol copia pudo borrar datos'; fi
+grep -q 42501 "$work/reader-write.log" || backup_fail 'Negativa DELETE no fue de permisos'
+if PGUSER=atelier_backup_reader psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -c "BEGIN; CREATE TABLE atelier.unexpected(id integer); ROLLBACK;" >"$work/reader-ddl.log" 2>&1; then backup_fail 'El rol copia pudo crear tabla'; fi
+grep -q 42501 "$work/reader-ddl.log" || backup_fail 'Negativa DDL no fue de permisos'
+# Una cuenta llamada correctamente pero excesiva/incompleta no es un rol de copia válido.
+reject_reader_backup() {
+  if PGUSER=atelier_backup_reader "$root/scripts/backup-create.sh" "$work/backups" "$work/public.txt" >"$work/unsafe-role.log" 2>&1; then backup_fail 'ERROR: se aceptó rol incorrecto'; fi
+  grep -q 'El rol de copia debe ser lectura completa' "$work/unsafe-role.log" || backup_fail 'Razón inesperada al rechazar rol de copia'
+  [[ -z $(find "$work/backups" -maxdepth 1 -type f -print -quit) ]] || backup_fail 'Rol incorrecto dejó archivo'
+}
+psql -X -q -v ON_ERROR_STOP=1 -c 'GRANT UPDATE ON atelier.tickets TO atelier_backup_reader'
+reject_reader_backup
+psql -X -q -v ON_ERROR_STOP=1 -c 'REVOKE UPDATE ON atelier.tickets FROM atelier_backup_reader'
+psql -X -q -v ON_ERROR_STOP=1 -c 'REVOKE SELECT ON atelier.tickets FROM atelier_backup_reader'
+reject_reader_backup
+psql -X -q -v ON_ERROR_STOP=1 -c 'GRANT SELECT ON atelier.tickets TO atelier_backup_reader'
+psql -X -q -v ON_ERROR_STOP=1 -c 'GRANT app_runtime TO atelier_backup_reader'
+reject_reader_backup
+psql -X -q -v ON_ERROR_STOP=1 -c 'REVOKE app_runtime FROM atelier_backup_reader'
+psql -X -q -v ON_ERROR_STOP=1 -c 'GRANT atelier_backup_reader TO atelier_role_admin_fixture WITH SET TRUE'
+reject_reader_backup
+psql -X -q -v ON_ERROR_STOP=1 -c 'GRANT atelier_backup_reader TO atelier_role_admin_fixture WITH SET FALSE'
+printf '%s\n' 'BACKUP READER NEGATIVE PASS: escrituras, DDL, privilegio excesivo, lectura incompleta y membresía rechazados.'
 snapshot_start=$(date +%s)
-backup=$(PGUSER=migraciones "$root/scripts/backup-create.sh" "$work/backups" "$work/public.txt")
+backup=$(PGUSER=atelier_backup_reader "$root/scripts/backup-create.sh" "$work/backups" "$work/public.txt")
 copy_bytes=$(stat -c %s -- "$backup")
 # Un último evento pos-snapshot simula pérdida esperable de cambios posteriores.
 PGUSER=app_runtime psql -X -q -v ON_ERROR_STOP=1 -c "INSERT INTO atelier.audit_logs(action,entity_type,result,request_id,safe_details) VALUES('fixture.after_backup','ticket','success',gen_random_uuid(),'{\"synthetic\":true}')"
@@ -83,6 +119,12 @@ CREATE EXTENSION btree_gist WITH SCHEMA public;
 ALTER DEFAULT PRIVILEGES FOR ROLE migraciones REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES FOR ROLE migraciones REVOKE USAGE ON TYPES FROM PUBLIC;
 SQL
+# El dump conserva ACL del lector: una cuenta de copia activa no debe
+# recuperar acceso por el mero restore de esas ACL a una base descartable.
+if PGUSER=migraciones "$root/scripts/backup-restore-lab.sh" "$backup" "$backup.sha256" "$work/identity.txt" >"$work/reader-active-restore.log" 2>&1; then backup_fail 'ERROR: restore aceptó rol copia LOGIN activo'; fi
+grep -q 'Destino no vacío o permisos/preparación incorrectos' "$work/reader-active-restore.log" || backup_fail 'Razón inesperada al rechazar restore con rol copia activo'
+[[ $(PGUSER=migraciones psql -X -qAt -c "SELECT to_regnamespace('atelier') IS NULL") = t ]] || backup_fail 'Se modificó destino durante rechazo de lector activo'
+psql -X -q -v ON_ERROR_STOP=1 -c 'ALTER ROLE atelier_backup_reader NOLOGIN PASSWORD NULL'
 # Negativos: ciphertext alterado y checksum falsificado; destino nunca se toca.
 cp -- "$backup" "$backup.sha256" "$work/tamper/"
 altered="$work/tamper/${backup##*/}"
