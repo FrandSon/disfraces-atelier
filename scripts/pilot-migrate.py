@@ -34,6 +34,7 @@ def validate_url(raw: str):
 def main():
     if os.environ.get('ATELIER_SYNTHETIC_PILOT') != '1':
         raise RuntimeError('Gate piloto no habilitado')
+    print("PILOT stage: validate configuration", flush=True)
     raw = os.environ['MIGRATION_DATABASE_URL']
     url = validate_url(raw)
     os.environ['ATELIER_MIGRATION_ENV'] = 'production'
@@ -42,12 +43,17 @@ def main():
                            connect_args={'connect_timeout': 12})
     try:
         with engine.connect() as conn:
-            good = conn.scalar(text("""SELECT session_user='migraciones' AND current_database()='atelier_pilot'
-                AND NOT pg_has_role(current_user,'neon_superuser','MEMBER')
-                AND (SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid())"""))
-            if good is not True:
+            # Neon termina TLS en su proxy. Verificar libpq del cliente, no
+            # pg_stat_ssl del backend detrás del proxy. URL exige verify-full.
+            identity, database, limited = conn.execute(text("""SELECT session_user='migraciones', current_database()='atelier_pilot',
+                NOT pg_has_role(current_user,'neon_superuser','MEMBER')""")).one()
+            tls = bool(conn.connection.driver_connection.pgconn.ssl_in_use)
+            print(f'PILOT stage: preflight identity={identity} db={database} limited={limited} TLS={tls}', flush=True)
+            if not (identity and database and limited and tls):
                 raise RuntimeError('TLS o identidad piloto inválida')
+        print('PILOT stage: Alembic', flush=True)
         command.upgrade(Config('alembic.ini'), 'head')
+        print("PILOT stage: ACL and revision", flush=True)
         with engine.connect() as conn:
             version = conn.scalar(text('SELECT version_num FROM atelier.alembic_version'))
             if version != '0004_login_limit_retention':
@@ -63,6 +69,7 @@ def main():
             users = conn.scalar(text('SELECT count(*) FROM atelier.users'))
             if users != 0:
                 raise RuntimeError('Base no vacía; no crear cuenta ni tocar datos existentes')
+        print('PILOT stage: bootstrap synthetic user', flush=True)
         run_action('bootstrap', 'pilot-admin', os.environ['ATELIER_PILOT_ADMIN_PASSWORD'], raw_url=raw, mode='production')
         print('PILOT MIGRATION PASS: TLS, revision 0004, ACL, administrador sintetico')
     finally:

@@ -28,7 +28,7 @@ jobs:
       - name: Migrar exclusivamente base sintética autorizada
         env:
           ATELIER_SYNTHETIC_PILOT: '1'
-          ATELIER_PILOT_HOST: ${{ vars.ATELIER_PILOT_HOST }}
+          ATELIER_PILOT_HOST: ${{ secrets.PILOT_ALLOWED_HOST }}
           MIGRATION_DATABASE_URL: ${{ secrets.PILOT_MIGRATION_DATABASE_URL }}
           ATELIER_PILOT_ADMIN_PASSWORD: ${{ secrets.PILOT_ADMIN_PASSWORD }}
         run: python scripts/pilot-migrate.py
