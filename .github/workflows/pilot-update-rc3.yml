@@ -2,7 +2,7 @@ name: Atelier RC3 synthetic pilot update
 # Una ejecución push excepcional autorizada específicamente para RC3, en rama
 # técnica: sólo el cambio de este workflow dispara. La credencial de entorno
 # y el gate específico se retiran en cuanto termine; jamás auto-deploy.
-# Reintento autorizado: diagnóstico de causa acotado a categorías, no mensajes sensibles.
+# Reintento autorizado: diagnóstico TLS y CA instalada explícita, verify-full intacto.
 on:
   push:
     branches: [work/atelier-foundation]

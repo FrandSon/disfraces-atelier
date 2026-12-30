@@ -33,6 +33,14 @@ def main():
     if os.environ.get("ATELIER_PILOT_UPDATE_APPROVAL") != "rc3-0005":
         raise RuntimeError("Gate específico actualización piloto no habilitado")
     url = init.validate_url(os.environ["MIGRATION_DATABASE_URL"])
+    # Psycopg binary/libpq/OpenSSL may resolve the special "system" root to
+    # its bundled path instead of Ubuntu's trusted CA bundle. Keep hostname
+    # and CA validation at verify-full, explicitly selecting the runner store.
+    ca_bundle = Path("/etc/ssl/certs/ca-certificates.crt")
+    if not ca_bundle.is_file() or ca_bundle.stat().st_size < 1024:
+        raise RuntimeError("Trusted runner CA bundle unavailable")
+    url = url.set(query={"sslmode": "verify-full", "sslrootcert": str(ca_bundle)})
+    os.environ["MIGRATION_DATABASE_URL"] = url.render_as_string(hide_password=False)
     os.environ["ATELIER_MIGRATION_ENV"] = "production"
     os.chdir(ROOT / "backend")
     engine = create_engine(url, poolclass=NullPool, hide_parameters=True,
