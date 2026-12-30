@@ -1,7 +1,7 @@
 # Atelier
 Aplicación universitaria de gestión de alquileres de disfraces: web HTTPS instalable (PWA compatible) y APK Android independiente mediante React + Capacitor, API FastAPI y PostgreSQL.
 
-**Estado:** candidato técnico `0.8.0-rc.1`, aún en desarrollo/verificación y PR de revisión. F2/F3 diseño verificado; F4 build y contenedores comprobados en CI; F5 backend y F6 UI integrada con PostgreSQL; F7 auditoría CAPA y F8 ensayo local de recuperación. Quedan pendientes gates finales, APK físico/descarga y piloto HTTPS autorizado. No se declara versión estable, conformidad integral ISO/WCAG/OWASP ni despliegue. Presupuesto $0 y datos ficticios.
+**Estado:** candidato técnico `0.8.0-rc.2`, aún en desarrollo/verificación y PR de revisión. F2/F3 diseño verificado; F4 build y contenedores comprobados en CI; F5 backend y F6 UI integrada con PostgreSQL; F7 auditoría CAPA y F8 ensayo local de recuperación. Quedan pendientes gates finales, APK físico/descarga y piloto HTTPS autorizado. No se declara versión estable, conformidad integral ISO/WCAG/OWASP ni despliegue. Presupuesto $0 y datos ficticios.
 
 - [SRS 3.2](docs/requirements/Atelier_SRS_3.2.md), [glosario](GLOSSARY.md), [arquitectura](docs/architecture/overview.md), [ADR](docs/adr/)
 - [STRIDE](docs/security/stride.md), [modelo PostgreSQL y permisos](docs/db/model.md), [SQL](sql/), [contrato OpenAPI](docs/api/openapi.yaml)

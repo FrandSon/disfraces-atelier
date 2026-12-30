@@ -69,7 +69,7 @@ export default function App(){
  const [notice,setNotice]=useState('');const [view,setView]=useState<View>('inventory');const [unit,setUnit]=useState<string|undefined>();const [ticket,setTicket]=useState<string|undefined>();const [changing,setChanging]=useState(false);
  const [checking,setChecking]=useState(false);const [idleWarning,setIdleWarning]=useState(false);
  const lastActivity=useRef(Date.now());const [activityTick,setActivityTick]=useState(0);
- const sessionEpoch=useRef(0);const privateArea=useRef<HTMLDivElement>(null);const invoker=useRef<HTMLElement|null>(null);
+ const sessionEpoch=useRef(0);const concealEpoch=useRef(0);const privateArea=useRef<HTMLDivElement>(null);const invoker=useRef<HTMLElement|null>(null);
  const [reauthPurpose,setReauthPurpose]=useState<string|null>(null);const prompt=useRef<((s:string|null)=>void)|null>(null);const dialog=useRef<HTMLDialogElement>(null);
  const clear=useCallback((msg:string)=>{
    // No typed reauthentication password or pending promise survives a session loss.
@@ -88,13 +88,14 @@ export default function App(){
    if(!session)return;
    if(isLocallySignedOut()||Date.now()>=Math.min(Date.parse(session.expires_at),lastActivity.current+session.idle_seconds*1000)){clear('Tu sesión ha expirado.');return}
    setChecking(true);
-   if(!navigator.onLine)return;
-   const epoch=sessionEpoch.current;
-   try{const current=await api.request<Session>('/auth/me');if(epoch===sessionEpoch.current){if(isLocallySignedOut()){clear('Tu sesión ha expirado.');return}setSession(current);if(current.role!==session.role)setView(current.role==='administrador'?'dashboard':'inventory');setChecking(false)}}
+   if(document.visibilityState!=='visible'||!navigator.onLine)return;
+   const epoch=sessionEpoch.current;const conceal=concealEpoch.current;
+   try{const current=await api.request<Session>('/auth/me');if(epoch===sessionEpoch.current&&conceal===concealEpoch.current&&document.visibilityState==='visible'){if(isLocallySignedOut()){clear('Tu sesión ha expirado.');return}setSession(current);if(current.role!==session.role)setView(current.role==='administrador'?'dashboard':'inventory');setChecking(false)}}
    catch(e){if(epoch!==sessionEpoch.current)return;if(e instanceof ApiError&&e.status===401)clear('Tu sesión ha expirado.');else setNotice('No se pudo verificar la sesión. Comprueba la conexión.')}
  },[api,clear,session]);
  useEffect(()=>{if(!session)return;
    const hide=()=>{
+     concealEpoch.current++;
      if(privateArea.current)privateArea.current.hidden=true;
      document.querySelectorAll<HTMLElement>('[data-private-pass]').forEach(el=>{el.hidden=true;el.querySelector('form')?.reset()});
      // Close top-layer dialogs synchronously before a possible BFCache snapshot.
@@ -104,7 +105,7 @@ export default function App(){
    };
    const visible=()=>{if(document.visibilityState==='visible')void revalidate();else hide()};
    const restored=(event:PageTransitionEvent)=>{if(event.persisted)void revalidate()};
-   const reconnect=()=>void revalidate();
+   const reconnect=()=>{if(document.visibilityState==='visible')void revalidate()};
    window.addEventListener('online',reconnect);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',restored);document.addEventListener('visibilitychange',visible);
    return()=>{window.removeEventListener('online',reconnect);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',restored);document.removeEventListener('visibilitychange',visible)};
  },[session,revalidate]);
@@ -124,7 +125,7 @@ export default function App(){
   <header className="brand-bar"><span className="brand">Atelier</span>{session&&<div className="actions"><span className="badge">{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline}>Cambiar contraseña</button><button type="button" onClick={()=>void logout()}>Cerrar sesión</button></div>}</header>
   {offline&&<p className="global-banner" role="status">Sin conexión. No puedes registrar cambios.</p>}
   {notice&&<p className="global-banner" role="status">{notice}</p>}
-  {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}
+  {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. El plazo máximo no se amplía. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}
   {loading?<main id="main"><p role="status">Verificando sesión…</p></main>:!session?<main id="main"><Login api={api} offline={offline} onLogin={accept}/></main>:<main id="main" className="workspace">
     {checking&&<section className="panel" role="status"><h1>Sesión protegida</h1><p>Confirma la conexión antes de volver a mostrar datos privados.</p><button type="button" disabled={offline} onClick={()=>void revalidate()}>Verificar sesión</button></section>}
     {!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" onClick={()=>setChanging(false)}>Cancelar</button>}</div>}

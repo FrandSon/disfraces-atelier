@@ -7,3 +7,5 @@
 - F5 en desarrollo: migraciones, seguridad de API y flujos de negocio; no se declara listo hasta cerrar criterios y pruebas. No hay release ni despliegue.
 - F6: interfaz real híbrida, autenticación web, offline/PWA, puente Android restringido y pantalla por rol. 26 pruebas de interfaz y 10 pruebas E2E reales localmente. Android bridge pendiente de CI y dispositivo; sin release.
 - F7 CAPA: límites de autenticación y auditoría anónima, limpieza restringida SQL, expiración local, protección de restauración, sincronización CSRF, generación de sesión Android, reflujo y etiquetas accesibles, revisión de lectura y cobro por unidad/tipo. Ver informe y regresiones reales; gate Android actualizado pendiente.
+
+- 0.8.0-rc.2 (candidato debug, no release): CAPA carrera de verificación de sesión durante ocultación, regresión reproducida y corregida. Incremento versionCode 4 para distinguir binario de diagnóstico anterior.

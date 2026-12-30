@@ -102,7 +102,7 @@ jobs:
           sdkmanager "emulator" "system-images;android-35;default;x86_64" >/tmp/atelier-sdk.log 2>&1
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           printf 'no\n' | avdmanager create avd --force --name atelier-ci --package "system-images;android-35;default;x86_64"
-          ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" | grep "not found" && exit 1 || true
+          # Use SDK launcher (sets bundled Qt/protobuf library search paths), not direct qemu ldd.
           emulator -version
           if ! emulator -accel-check; then
             echo "NE: hipervisor KVM no utilizable según preflight del SDK." | tee -a "$GITHUB_STEP_SUMMARY"

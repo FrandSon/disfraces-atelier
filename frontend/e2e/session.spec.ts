@@ -125,3 +125,32 @@ test('a tab cannot use a different account session created in another tab',async
   await expect(page.getByRole('navigation')).toHaveCount(0);
   await other.close();
 });
+
+test('an in-flight session check cannot reveal a newer concealed page',async({page},info)=>{
+  test.skip(info.project.name!=='desktop-1280','Race regression exercised once');
+  const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
+  test.skip(!username||!password,'Only disposable seeded lab');
+  await page.goto('/');
+  await page.getByLabel('Usuario').fill(username!);
+  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
+  let release!:()=>void,started!:()=>void;
+  const delayed=new Promise<void>(resolve=>{release=resolve});
+  const requested=new Promise<void>(resolve=>{started=resolve});
+  await page.route('**/api/v1/auth/me',async route=>{
+    const response=await route.fetch();started();await delayed;await route.fulfill({response});
+  });
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await requested;
+  await expect(page.getByRole('heading',{name:'Sesión protegida'})).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/auth/me'));
+  release();await response;
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await expect(page.getByRole('navigation')).not.toBeVisible();
+  await page.unrouteAll({behavior:'wait'});
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await expect(page.getByRole('navigation')).toBeVisible();
+  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+});
