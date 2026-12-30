@@ -1,13 +1,15 @@
 name: Atelier RC3 synthetic pilot update
-# Una ejecución push excepcional autorizada específicamente para RC3, en rama
-# técnica: sólo el cambio de este workflow dispara. La credencial de entorno
-# y el gate específico se retiran en cuanto termine; jamás auto-deploy.
-# Reintento autorizado: diagnóstico TLS y CA instalada explícita, verify-full intacto.
+# Actualización sintética excepcional ya ejecutada. Deshabilitar trigger push.
+# Cualquier nueva ejecución requiere nueva autorización, confirmación manual,
+# credencial limitada temporal y un esquema exacto 0004; jamás auto-deploy.
 on:
-  push:
-    branches: [work/atelier-foundation]
-    paths:
-      - '.github/workflows/pilot-update-rc3.yml'
+  workflow_dispatch:
+    inputs:
+      confirm_rc3_update:
+        description: 'Autorizar actualización síntetica previa copia/restauración; 0004 a 0005'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -15,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update-pilot-rc3:
-    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-foundation' && github.event_name == 'push' && vars.ATELIER_RC3_MIGRATION_OK == 'true'
+    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-foundation' && github.event_name == 'workflow_dispatch' && inputs.confirm_rc3_update == true && vars.ATELIER_RC3_MIGRATION_OK == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment: atelier-synthetic-pilot
