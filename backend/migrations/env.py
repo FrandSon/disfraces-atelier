@@ -59,6 +59,7 @@ def assert_owner_and_acl(connection):
         SELECT NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
             AND NOT rolreplication AND NOT rolbypassrls AND NOT rolinherit
             AND NOT pg_has_role(rolname, 'migraciones', 'MEMBER')
+            AND has_schema_privilege(rolname, 'atelier', 'USAGE')
             AND NOT has_schema_privilege(rolname, 'atelier', 'CREATE')
             AND NOT has_schema_privilege(rolname, 'public', 'CREATE')
             AND NOT has_database_privilege(rolname, current_database(), 'CREATE')

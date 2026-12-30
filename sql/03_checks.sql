@@ -78,6 +78,7 @@ BEGIN
  BEGIN PERFORM atelier.purge_expired_auth(); RAISE EXCEPTION 'DB08 limpieza runtime'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF pg_has_role(current_user,'migraciones','MEMBER') THEN RAISE EXCEPTION 'DB06 membresía'; END IF;
  IF EXISTS(SELECT 1 FROM pg_class o JOIN pg_namespace n ON n.oid=o.relnamespace WHERE n.nspname='atelier' AND pg_get_userbyid(o.relowner)='app_runtime') THEN RAISE EXCEPTION 'DB06 propiedad no autorizada'; END IF;
+ IF NOT has_schema_privilege(current_user,'atelier','USAGE') THEN RAISE EXCEPTION 'DB06 falta USAGE de atelier'; END IF;
  IF has_schema_privilege(current_user,'public','CREATE') OR has_schema_privilege(current_user,'atelier','CREATE') OR has_database_privilege(current_user,current_database(),'CREATE') OR has_database_privilege(current_user,current_database(),'TEMP') THEN RAISE EXCEPTION 'DB06 creación heredada PUBLIC'; END IF;
  -- DB06: ACL append-only; bitácora de proyección mínima, nunca detalle bruto.
  INSERT INTO atelier.audit_logs(actor_id,action,entity_type,entity_id,result,request_id,safe_details) VALUES(u,'fixture','ticket',ticket,'success',gen_random_uuid(),'{"event":"test"}');
