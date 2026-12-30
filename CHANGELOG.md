@@ -9,3 +9,5 @@
 - F7 CAPA: límites de autenticación y auditoría anónima, limpieza restringida SQL, expiración local, protección de restauración, sincronización CSRF, generación de sesión Android, reflujo y etiquetas accesibles, revisión de lectura y cobro por unidad/tipo. Ver informe y regresiones reales; gate Android actualizado pendiente.
 
 - 0.8.0-rc.2 (candidato debug, no release): CAPA carrera de verificación de sesión durante ocultación, regresión reproducida y corregida. Incremento versionCode 4 para distinguir binario de diagnóstico anterior.
+
+- 0.8.0-rc.3 (candidato técnico, versionCode 5): CAPA de devoluciones, conflictos, errores por campo, autenticación, idempotencia y bitácora; migración aditiva 0005. Reutiliza la marca PWA en recursos Android y tokens semánticos. Evidencia y pendientes en docs/quality/ux-rc3.md; no release, merge ni actualización del piloto.

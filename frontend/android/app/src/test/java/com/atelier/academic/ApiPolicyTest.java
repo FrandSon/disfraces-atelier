@@ -22,6 +22,8 @@ public class ApiPolicyTest {
         assertNull(ApiPolicy.find("POST","/api/v1/auth/login"));
         assertNull(ApiPolicy.find("GET","/api/v1/auth/csrf"));
         assertTrue(ApiPolicy.find("POST","/api/v1/tickets").idempotent);
+        assertTrue(ApiPolicy.find("POST","/api/v1/customers").idempotent);
+        assertNotNull(ApiPolicy.find("GET","/api/v1/operations/"+id+"?operation=createCustomer"));
         assertEquals("reversePayment",ApiPolicy.find("POST","/api/v1/payments/"+id+"/reverse").reauthPurpose);
         assertTrue(ApiPolicy.find("POST","/api/v1/users").reauthRequired);
         assertFalse(ApiPolicy.find("PATCH","/api/v1/units/"+id).reauthRequired);

@@ -60,7 +60,7 @@ final class ApiPolicy {
         write("PATCH", "/users/{id}", false, "updateUser", true),
         write("POST", "/users/{id}/unlock", false, "unlockUser", true),
         write("POST", "/users/{id}/reset", false, "resetUser", true),
-        write("POST", "/customers", false, null, false),
+        write("POST", "/customers", true, null, false),
         get("/customers", "cursor,limit"),
         get("/customers/{id}", ""),
         get("/models", "category,cursor,limit"),

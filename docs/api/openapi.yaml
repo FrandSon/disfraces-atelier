@@ -416,6 +416,7 @@ paths:
       summary: Cambiar contraseña
       description: Verifica contraseña actual, política, reemplaza hash, revoca todas las sesiones y limpia must_reset;
         exige nueva autenticación. Disponible incluso si must_reset.
+        La prueba incorrecta de contraseña actual con sesión todavía válida devuelve 403 proof_failed; 401 indica sesión inválida. La política de nueva contraseña devuelve 422 password_policy sin revelar información sensible.
       tags:
       - Acceso
       security:
@@ -480,6 +481,7 @@ paths:
       description: Web con pre-sesión CSRF y origen exacto. Token de un uso con digest y expiración de 15 minutos;
         no en URL, logs ni cache. Consumir de forma atómica, invalidar sesiones y tokens previos, respuesta genérica
         ante token inválido; nuevo login.
+        La política pública de la nueva contraseña devuelve 422 password_policy; código inválido sigue mensaje genérico 401.
       tags:
       - Acceso
       security:
@@ -542,6 +544,7 @@ paths:
       description: Canal nativo no ambient cookie, sin CORS externo. Token de un uso con digest y expiración de
         15 minutos; no en URL, logs ni cache. Consumir de forma atómica, invalidar sesiones y tokens previos, respuesta
         genérica ante token inválido; nuevo login.
+        La política pública de la nueva contraseña devuelve 422 password_policy; código inválido sigue mensaje genérico 401.
       tags:
       - Acceso
       security: []
@@ -602,6 +605,7 @@ paths:
       description: Contraseña actual + límites por cuenta y origen; token de un uso de 5 min ligado a sesión y purpose
         (operationId específico), almacenado como digest, no modifica rol. Consumir en transacción junto a mutación.
         No disponible si must_reset.
+        La prueba incorrecta de contraseña actual con sesión válida devuelve 403 proof_failed, no 401; el límite defensivo 429 permanece. No se emite token ni se ejecuta la mutación.
       tags:
       - Acceso
       security:
@@ -1066,7 +1070,7 @@ paths:
     post:
       operationId: createCustomer
       summary: Registrar cliente
-      description: 'Minimización: nombre y teléfono, correo opcional; sin identificación, archivos ni tarjetas.'
+      description: 'Minimización: nombre y teléfono, correo opcional; sin identificación, archivos ni tarjetas. Con clave idempotente, repetición exacta devuelve el mismo CreatedId; cliente anterior sin clave conserva comportamiento previo.'
       tags:
       - Clientes
       security:
@@ -1081,6 +1085,13 @@ paths:
       - RS-06
       - RS-07
       x-reject-unknown-query: true
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 por intención de alta. Reutilizar la misma clave y DTO sin cambios al resolver resultado incierto; snapshot solo contiene ID y el digest de solicitud es HMAC.
       requestBody:
         required: true
         content:
@@ -3487,6 +3498,12 @@ paths:
       summary: Consultar bitácora saneada
       description: Rango máximo 31 días, vista SQL de proyección permitida. No secretos, cuerpo de petición, teléfonos
         o SQL. Consultas administrativas auditadas. No mutación de logs.
+        La respuesta incorpora actividad de seguridad agregada en el intervalo seleccionado independientemente de los filtros de detalle;
+        los totales son señales acotadas, no un conteo forense exhaustivo, y no hay backfill anterior al inicio de cobertura.
+        Eventos ordenados por occurred_at descendente, con id ascendente para empates, y corte exclusivo events_before
+        de la primera consulta. El cursor firmado está vinculado al administrador y filtros; uno antiguo o alterado devuelve 422.
+        El corte temporal evita eventos posteriores y los generados por la propia consulta; no es un snapshot MVCC exportado.
+        Una transacción anterior al corte que confirme tarde puede aparecer si su posición todavía no se recorrió.
       tags:
       - Administración
       security:
@@ -3536,7 +3553,7 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/Cursor'
-        description: Cursor opaco vinculado a filtros y orden; no autorización.
+        description: Cursor firmado de la bitácora vinculado a filtros, usuario y corte. Si resulta inválido, volver a consultar desde la primera página. No autorización.
       - name: limit
         in: query
         required: false
@@ -3571,6 +3588,12 @@ paths:
                   request_id: 55555555-5555-4555-8555-555555555555
                   occurred_at: '2027-01-12T14:00:00Z'
                 next_cursor: null
+                events_before: '2027-01-12T14:01:00Z'
+                security_activity:
+                  blocked_requests: 2
+                  suppressed_events: 1
+                  covered_from: '2027-01-12'
+                  covered_to: '2027-01-12'
         '400':
           $ref: '#/components/responses/E400'
         '401':
@@ -3593,7 +3616,7 @@ paths:
       summary: Consultar resultado de operación idempotente
       description: Solo mismo usuario activo y permiso vigente sobre operación/objeto. Si clave no confirmada devuelve
         404 y todavía se puede reenviar cuerpo original con misma clave. No revelar resultados de otros usuarios
-        ni contenido privado. ticket_id y return_id permiten consultar ticket y devolución por sus rutas autorizadas.
+        ni contenido privado. ticket_id y return_id permiten consultar ticket y devolución por sus rutas autorizadas. En createCustomer resource_id es UUID del cliente y ambos campos son nulos.
         Ante operación aún en curso devolver 409; cliente espera y consulta. Nunca emitir una nueva intención financiera
         solo por timeout.
       tags:
@@ -3845,6 +3868,8 @@ components:
       - session_reset_required
       - csrf_invalid
       - reauthentication_required
+      - proof_failed
+      - password_policy
       - version_conflict
       - quote_changed
       - unit_unavailable
@@ -5527,12 +5552,48 @@ components:
           oneOf:
           - $ref: '#/components/schemas/Cursor'
           - type: 'null'
+        events_before:
+          $ref: '#/components/schemas/Instant'
+          description: Corte temporal exclusivo de los eventos del recorrido (UTC).
+        security_activity:
+          $ref: '#/components/schemas/SecurityActivity'
       required:
       - items
       - next_cursor
+      - events_before
+      - security_activity
+    SecurityActivity:
+      type: object
+      additionalProperties: false
+      description: Actividad de seguridad agregada y limitada; no identifica cuentas, orígenes o credenciales. La pérdida temporal de telemetría puede subestimar el resultado.
+      properties:
+        blocked_requests:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Solicitudes rechazadas por un límite que ya estaba activo.
+        suppressed_events:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Eventos individuales omitidos por el presupuesto defensivo, no necesariamente solicitudes distintas.
+        covered_from:
+          oneOf:
+          - $ref: '#/components/schemas/BusinessDate'
+          - type: 'null'
+        covered_to:
+          oneOf:
+          - $ref: '#/components/schemas/BusinessDate'
+          - type: 'null'
+      required:
+      - blocked_requests
+      - suppressed_events
+      - covered_from
+      - covered_to
     IdempotentOperation:
       type: string
       enum:
+      - createCustomer
       - createTicket
       - cancelTicket
       - deliverTicket
@@ -5553,6 +5614,7 @@ components:
         resource_type:
           type: string
           enum:
+          - customer
           - ticket
           - return
           - settlement
@@ -5564,7 +5626,9 @@ components:
           minimum: 200
           maximum: 201
         ticket_id:
-          $ref: '#/components/schemas/UUIDv4'
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
         return_id:
           oneOf:
           - $ref: '#/components/schemas/UUIDv4'
@@ -5577,6 +5641,26 @@ components:
       - response_code
       - ticket_id
       - return_id
+      allOf:
+      - if:
+          properties:
+            operation:
+              const: createCustomer
+          required: [operation]
+        then:
+          properties:
+            resource_type:
+              const: customer
+            ticket_id:
+              type: 'null'
+            return_id:
+              type: 'null'
+        else:
+          properties:
+            resource_type:
+              enum: [ticket, return, settlement, payment]
+            ticket_id:
+              $ref: '#/components/schemas/UUIDv4'
   responses:
     E400:
       description: Solicitud inválida.

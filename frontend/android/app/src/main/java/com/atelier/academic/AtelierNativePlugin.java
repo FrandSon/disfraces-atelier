@@ -64,6 +64,11 @@ public final class AtelierNativePlugin extends Plugin {
         .readTimeout(10, TimeUnit.SECONDS)
         .callTimeout(15, TimeUnit.SECONDS)
         .build();
+    // El diagnóstico de solo lectura tolera el arranque en frío; mutaciones no.
+    private final OkHttpClient healthHttp = http.newBuilder()
+        .readTimeout(55, TimeUnit.SECONDS)
+        .callTimeout(60, TimeUnit.SECONDS)
+        .build();
 
     private static final class Reauth {
         final String marker, secret;
@@ -83,7 +88,7 @@ public final class AtelierNativePlugin extends Plugin {
     private static final Set<String> ERROR_CODES = new HashSet<>(java.util.Arrays.asList(
         "invalid_request", "unauthenticated", "forbidden", "not_found", "conflict",
         "payload_too_large", "validation_error", "rate_limited", "internal_error",
-        "unavailable", "session_reset_required", "reauthentication_required",
+        "unavailable", "session_reset_required", "reauthentication_required", "proof_failed", "password_policy",
         "version_conflict", "quote_changed", "unit_unavailable", "idempotency_conflict",
         "payment_reference_conflict", "invalid_transition"
     ));
@@ -311,7 +316,8 @@ public final class AtelierNativePlugin extends Plugin {
         if (reauthToken != null) request.header("X-Reauth-Token", reauthToken);
         RequestBody data = "GET".equals(method) ? null : RequestBody.create(json == null ? "" : json, JSON);
         request.method(method, data);
-        Call networkCall = http.newCall(request.build());
+        OkHttpClient selected = "GET".equals(method) && (ApiPolicy.BASE + "/health").equals(target) ? healthHttp : http;
+        Call networkCall = selected.newCall(request.build());
         Runnable cancel = networkCall::cancel;
         if (expectedEpoch != null && !epochs.register(expectedEpoch, cancel)) {
             throw new StaleSessionException();
@@ -338,16 +344,21 @@ public final class AtelierNativePlugin extends Plugin {
                 raw = output.toString(StandardCharsets.UTF_8.name());
             }
             JSONObject content = new JSONObject(raw);
-            return new Result(status, status >= 400 ? safeError(content, status) : content);
+            return new Result(status, status >= 400 ? safeError(content, status, response.header("Retry-After")) : content);
         } finally {
             if (expectedEpoch != null) epochs.finish(cancel);
         }
     }
 
-    private static JSONObject safeError(JSONObject value, int status) {
+    private static JSONObject safeError(JSONObject value, int status, String retryAfter) {
         String code = value.optString("code");
         if (!ERROR_CODES.contains(code)) code = status == 401 ? "unauthenticated" : "unavailable";
         JSObject safe = errorBody(code);
+        // Solo segundos numéricos acotados aportados por una respuesta HTTPS 429.
+        if (status == 429 && retryAfter != null && retryAfter.matches("[0-9]{1,6}")) {
+            int seconds = Integer.parseInt(retryAfter);
+            if (seconds > 0) safe.put("retry_after", seconds);
+        }
         String requestId = value.optString("request_id");
         if (ApiPolicy.UUID_PATTERN.matcher(requestId).matches()) safe.put("request_id", requestId);
         JSONArray fields = value.optJSONArray("fields");

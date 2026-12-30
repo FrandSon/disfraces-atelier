@@ -1,24 +1,24 @@
 .tickets-screen{min-width:0;overflow-wrap:anywhere}
 .tickets-screen .ticket-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.8rem}
-.tickets-screen .ticket-form{margin-block:1.2rem;padding-block:.9rem;border-top:1px solid #77616b}
+.tickets-screen .ticket-form{margin-block:1.2rem;padding-block:.9rem;border-top:1px solid var(--at-border)}
 .tickets-screen label{display:flex;flex-direction:column;gap:.25rem;min-width:0;font-weight:600;margin-block:.6rem}
-.tickets-screen input:not([type=checkbox]),.tickets-screen select,.tickets-screen textarea{min-height:44px;width:100%;max-width:100%;min-width:0;font:inherit;padding:.5rem;border:1px solid #77616b;border-radius:6px;background:white;color:#241b20}
+.tickets-screen input:not([type=checkbox]),.tickets-screen select,.tickets-screen textarea{min-height:var(--at-control-min);width:100%;max-width:100%;min-width:0;font:inherit;padding:.5rem;border:1px solid var(--at-border);border-radius:6px;background:white;color:var(--at-ink)}
 .tickets-screen textarea{min-height:88px;resize:vertical}
-.tickets-screen .ticket-check{flex-direction:row;align-items:center;gap:.65rem;min-height:44px;padding:.25rem .2rem;font-weight:500}
-.tickets-screen input[type=checkbox]{appearance:auto;flex:none;width:24px;height:24px;accent-color:#702040;margin:0}
-.tickets-screen .ticket-fieldset{min-width:0;border:1px solid #77616b;border-radius:8px;padding:.75rem;margin-block:1rem}
+.tickets-screen .ticket-check{flex-direction:row;align-items:center;gap:.65rem;min-height:var(--at-control-min);padding:.25rem .2rem;font-weight:500}
+.tickets-screen input[type=checkbox]{appearance:auto;flex:none;width:24px;height:24px;accent-color:var(--at-primary);margin:0}
+.tickets-screen .ticket-fieldset{min-width:0;border:1px solid var(--at-border);border-radius:8px;padding:.75rem;margin-block:1rem}
 .tickets-screen legend{font-weight:700;max-width:100%;padding-inline:.25rem}
-.ticket-piece+.ticket-piece{border-top:1px solid #77616b;padding-top:.5rem}
+.ticket-piece+.ticket-piece{border-top:1px solid var(--at-border);padding-top:.5rem}
 .tickets-screen .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:.75rem;align-items:center}
 .tickets-screen .ticket-list,.tickets-screen .ticket-selected{display:flex;flex-direction:column;gap:.6rem;list-style:none;padding:0;margin-block:1rem}
-.ticket-list>li,.ticket-selected>li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;border-bottom:1px solid #c6b6ad;padding-block:.65rem}
+.ticket-list>li,.ticket-selected>li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;border-bottom:1px solid var(--at-separator-warm);padding-block:.65rem}
 .ticket-list p{margin:.15rem 0}
-.tickets-screen .ticket-money{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.2rem .8rem;margin-block:1rem;padding:1rem;background:#fff8ef;border:1px solid #77616b;border-radius:8px}
+.tickets-screen .ticket-money{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.2rem .8rem;margin-block:1rem;padding:1rem;background:var(--at-canvas);border:1px solid var(--at-border);border-radius:8px}
 .ticket-money dd{margin:0;text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
-.tickets-screen .ticket-secondary{background:white;color:#702040;border:1px solid #702040}
-.tickets-screen .ticket-secondary:disabled{background:#e5dad3;color:#4b3d43;border-color:#77616b}
+.tickets-screen .ticket-secondary{background:white;color:var(--at-primary);border:1px solid var(--at-primary)}
+.tickets-screen .ticket-secondary:disabled{background:var(--at-disabled-bg);color:var(--at-disabled-text);border-color:var(--at-border)}
 .tickets-screen .ticket-id{font-size:.9rem;overflow-wrap:anywhere}
-.tickets-screen .ticket-dialog{width:min(calc(100% - 1.5rem),34rem);max-height:calc(100% - 2rem);overflow:auto;padding:1rem;background:#fff8ef;border:1px solid #77616b;border-radius:12px;color:#241b20}
+.tickets-screen .ticket-dialog{width:min(calc(100% - 1.5rem),34rem);max-height:calc(100% - 2rem);overflow:auto;padding:1rem;background:var(--at-canvas);border:1px solid var(--at-border);border-radius:12px;color:var(--at-ink)}
 .ticket-dialog::backdrop{background:rgba(36,27,32,.65)}
-.tickets-screen input:focus-visible,.tickets-screen textarea:focus-visible,.tickets-screen select:focus-visible,.tickets-screen [tabindex="-1"]:focus-visible{outline:3px solid #241b20;outline-offset:3px}
+.tickets-screen input:focus-visible,.tickets-screen textarea:focus-visible,.tickets-screen select:focus-visible,.tickets-screen [tabindex="-1"]:focus-visible{outline:var(--at-focus-width) solid var(--at-ink);outline-offset:var(--at-focus-offset)}
 @media(max-width:420px){.tickets-screen .actions>button{width:100%}.tickets-screen .ticket-money{grid-template-columns:minmax(0,1fr);gap:0}.ticket-money dd{text-align:start;margin-block-end:.5rem}}

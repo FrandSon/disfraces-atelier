@@ -169,3 +169,6 @@ Esta tabla permite ir de riesgo a requisito y volver desde un requisito a su rie
 ## Mantenimiento
 
 Al superar una fase, revisar esta matriz y `quality/verification.md` contra artefactos y resultados. Una fila P requiere prueba satisfactoria con entorno, SHA, método, fecha y evidencia; un fallo abre CAPA, conserva evidencia anterior y exige regresión. Un bloqueo real se documenta, no se convierte en aprobación. Los cambios de alcance tienen propuesta, riesgo, alternativas, decisión y pruebas afectadas. La publicación de issues y cualquier despliegue siguen el límite de autorización del propietario.
+
+## Incremento RC3
+Se conserva la matriz original de 53 requisitos. Ver [adenda RC3](requirements/RC3-addendum.md), [CAPA UX RC3](quality/ux-rc3.md), [ADR 0006](adr/0006-operaciones-ambiguas-y-observabilidad.md) y tickets 01–07 de `backlog/ux-revision`. Estas referencias complementan (no reemplazan) evidencia de F2–F8; RC3 requiere nuevos gates y retest físico.

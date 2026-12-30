@@ -38,6 +38,8 @@ const messages: Record<string,string> = {
   rate_limited: 'Demasiados intentos. Intenta más tarde.',
   conflict: 'No se pudo completar. Actualiza y vuelve a confirmar.',
   reauthentication_required: 'Confirma nuevamente tu contraseña.',
+  proof_failed: 'No se pudo confirmar tu contraseña actual.',
+  password_policy: 'La nueva contraseña no cumple las reglas indicadas.',
 };
 
 export class NativeTransportError extends Error {
@@ -45,13 +47,15 @@ export class NativeTransportError extends Error {
   readonly code: string;
   readonly request_id?: string;
   readonly fields: ErrorField[];
-  constructor(status: number, code: string, requestId?: string, fields: ErrorField[] = []) {
+  readonly retry_after?: number;
+  constructor(status: number, code: string, requestId?: string, fields: ErrorField[] = [], retryAfter?:number) {
     super(messages[code] ?? (status === 409 ? messages.conflict : messages.unavailable));
     this.name = 'NativeTransportError';
     this.status = status;
     this.code = code;
     this.request_id = requestId;
     this.fields = fields;
+    this.retry_after = retryAfter;
   }
 }
 
@@ -72,7 +76,8 @@ function errorFrom(result: Envelope): NativeTransportError {
     return [];
   }).slice(0,50) : [];
   return new NativeTransportError(result.status, safeCode(body.code),
-    typeof body.request_id === 'string' ? body.request_id : undefined, fields);
+    typeof body.request_id === 'string' ? body.request_id : undefined, fields,
+    result.status===429 && typeof body.retry_after==='number' && Number.isSafeInteger(body.retry_after) && body.retry_after>0 && body.retry_after<=999999 ? body.retry_after : undefined);
 }
 
 function normalizePath(path: string): string {

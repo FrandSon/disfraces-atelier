@@ -43,7 +43,9 @@ SAFE_DETAILS = {
         "session_reset_required": "Debe cambiar su contraseña.",
         "csrf_invalid": "La protección de sesión ha cambiado.",
         "reauthentication_required": "Debe volver a autenticarse.",
+        "proof_failed": "No se pudo confirmar la contraseña actual.",
     },
+    422: {"password_policy": "La contraseña nueva no cumple las reglas indicadas."},
     409: {
         "version_conflict": "Los datos han cambiado. Actualice y vuelva a intentar.",
         "quote_changed": "La cotización ha cambiado. Revísela.",
@@ -74,10 +76,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        stopped = asyncio.Event()
+        batch = app.state.auth.suppressed_batch
+        flush_task = asyncio.create_task(batch.run(database.engine, stopped))
         try:
             yield
         finally:
-            await database.close()
+            stopped.set()
+            try:
+                await flush_task
+                await batch.flush(database.engine)
+            finally:
+                await database.close()
 
     app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan, redirect_slashes=False)

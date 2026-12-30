@@ -1,7 +1,11 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type ApiClient,type Role} from '../api';
 import './Tickets.css';
+import {businessToday,dollars as money,businessDateLabel} from './catalogShared';
+import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
 
+export type TicketEntryContext={unitId:string;sku:string;modelId:string;size:string;pickupDate?:string;dueDate?:string};
+type UnitIdentity=Pick<Unit,'id'|'sku'|'model_id'|'size'>;
 type State='reservado'|'alquilado'|'en_inspeccion'|'liquidado'|'cancelado'|'expirado';
 type Mode='reservation'|'immediate';
 type Condition='bueno'|'manchado'|'danado'|'faltante';
@@ -21,7 +25,7 @@ type TicketDetail=Ticket&{component_terms:Term[];components:Piece[];payments:Pay
 type Tariff={id:string;model_id:string;base_days:number;extra_day:string};
 type Quote={total:string;advance:string;deposit:string;balance:string;quote_hash:string;expires_at:string};
 type Delivery={component_id:string;qty:number;condition:Condition};
-type Intent={key:string;operation:Operation;path:string;body:Record<string,unknown>};
+type Intent={key:string;operation:Operation;path:string;body:Record<string,unknown>;confirmedTicketId?:string};
 type Confirmation={intent:Intent;title:string;summary:string};
 type Problem={message:string;fields:string[]};
 
@@ -32,16 +36,10 @@ const paymentText:Record<string,string>={advance:'Anticipo',rent:'Alquiler',depo
 const labels:Record<string,string>={customer_id:'Cliente',unit_ids:'Unidades',pickup_date:'Fecha de retiro',due_date:'Fecha límite',components:'Piezas',payment_reference:'Referencia del recibo',version:'Versión del ticket',new_due:'Nueva fecha límite',consent_note:'Consentimiento',reason:'Motivo',old_unit_id:'Unidad anterior',new_unit_id:'Unidad de reemplazo',phone:'Teléfono',name:'Nombre',email:'Correo'};
 const receiptPattern='[A-Za-z0-9][A-Za-z0-9._\\/\\-]{0,63}';
 const positive=(value:string)=>value!=='0.00';
-const money=(value:string)=>'USD '+value;
 function sumMoney(a:string,b:string){
   const cents=BigInt(a.replace('.',''))+BigInt(b.replace('.',''));
   const v=cents.toString().padStart(3,'0');
   return v.slice(0,-2)+'.'+v.slice(-2);
-}
-function businessToday(){
-  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-  const part=(type:string)=>parts.find(p=>p.type===type)?.value??'';
-  return part('year')+'-'+part('month')+'-'+part('day');
 }
 function query(path:string,params:Record<string,string|undefined|null>){
   const q=new URLSearchParams();
@@ -50,7 +48,7 @@ function query(path:string,params:Record<string,string|undefined|null>){
 }
 function problem(error:unknown):Problem{
   if(error instanceof ApiError){
-    const fields=(Array.isArray(error.fields)?error.fields:[]).map(x=>typeof x==='object'&&x!==null&&'field' in x?String(x.field).split('.')[0]??'':'').filter(Boolean);
+    const fields=(Array.isArray(error.fields)?error.fields:[]).map(x=>typeof x==='object'&&x!==null&&'field' in x?String(x.field):'').filter(Boolean);
     const message=error.status===409?'El servidor encontró un conflicto. Conservamos los datos; actualiza o cotiza de nuevo tras comprobar el resultado.':
       error.status===401?'La sesión ya no está activa. Vuelve a ingresar.':
       error.status===403?'Tu cuenta no tiene permiso para esta operación.':
@@ -94,17 +92,22 @@ function ConfirmationDialog({confirmation,onCancel,onConfirm}:{confirmation:Conf
   </dialog>;
 }
 
-function PiecesEditor({terms,values,onChange,disabled}:{terms:Term[];values:Record<string,Delivery>;onChange:(value:Delivery)=>void;disabled:boolean}){
+function PiecesEditor({terms,values,onChange,disabled,error,unitTitle}:{terms:Term[];values:Record<string,Delivery>;onChange:(value:Delivery,field:string)=>void;disabled:boolean;error:Problem|null;unitTitle:(id:string)=>string}){
+  const id=useId();
   return <fieldset className="ticket-fieldset" disabled={disabled}><legend>Inventario de piezas entregadas</legend>
-    {!terms.length?<p>Estas unidades no tienen piezas previstas.</p>:terms.map(t=>{
+    {!terms.length?<p>Estas unidades no tienen piezas previstas.</p>:terms.map((t,index)=>{
+      const prefix='components.'+index;
+      const field=(name:string)=>prefix+'.'+name;
+      const invalid=(name:string)=>error?.fields.includes(field(name));
+      const qtyError=id+'-'+index+'-qty',conditionError=id+'-'+index+'-condition';
       const value=values[t.component_id]??{component_id:t.component_id,qty:t.expected_qty,condition:'bueno' as const};
       return <div key={t.component_id} className="ticket-piece">
-        <p><strong>{t.name}</strong> · Unidad {t.unit_id.slice(0,8)} · Previstos: {t.expected_qty}</p>
+        <p><strong>{t.name}</strong> · {unitTitle(t.unit_id)} · Previstos: {t.expected_qty}</p>
         <div className="grid ticket-grid"><label>Cantidad entregada
-          <input type="number" min={0} max={t.expected_qty} step={1} required value={Number.isNaN(value.qty)?'':value.qty}
-            onChange={e=>onChange({...value,qty:e.currentTarget.valueAsNumber})}/></label>
-          <label>Condición en entrega<select value={value.condition} onChange={e=>onChange({...value,condition:e.currentTarget.value as Condition})}>
-            {Object.entries(conditionText).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
+          <input type="number" min={0} max={Math.min(t.expected_qty,1000)} step={1} required value={Number.isNaN(value.qty)?'':value.qty} aria-invalid={invalid('qty')||undefined} aria-describedby={invalid('qty')?qtyError:undefined}
+            onChange={e=>onChange({...value,qty:e.currentTarget.valueAsNumber},field('qty'))}/>{invalid('qty')&&<span className="error" id={qtyError}>{t.name}: indica una cantidad entera entre 0 y {Math.min(t.expected_qty,1000)}.</span>}</label>
+          <label>Condición en entrega<select value={value.condition} aria-invalid={invalid('condition')||undefined} aria-describedby={invalid('condition')?conditionError:undefined} onChange={e=>onChange({...value,condition:e.currentTarget.value as Condition},field('condition'))}>
+            {Object.entries(conditionText).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>{invalid('condition')&&<span className="error" id={conditionError}>{t.name}: comprueba la condición; no marques faltante si entregas piezas.</span>}</label></div>
       </div>;
     })}
   </fieldset>;
@@ -112,23 +115,33 @@ function PiecesEditor({terms,values,onChange,disabled}:{terms:Term[];values:Reco
 function defaultPieces(terms:Term[]):Record<string,Delivery>{
   return Object.fromEntries(terms.map(t=>[t.component_id,{component_id:t.component_id,qty:t.expected_qty,condition:'bueno'}]));
 }
+function invalidDeliveryFields(terms:Term[],values:Record<string,Delivery>){
+  return terms.flatMap((term,index)=>{const value=values[term.component_id],prefix='components.'+index;
+    return [...(!value||!Number.isInteger(value.qty)||value.qty<0||value.qty>Math.min(term.expected_qty,1000)?[prefix+'.qty']:[]),...(!value||(value.qty>0&&value.condition==='faltante')?[prefix+'.condition']:[])];
+  });
+}
 function deliveryValues(terms:Term[],values:Record<string,Delivery>){
-  const result=terms.map(t=>values[t.component_id]).filter((x):x is Delivery=>!!x);
-  if(result.length!==terms.length||result.some(x=>{
-    const term=terms.find(t=>t.component_id===x.component_id);
-    return !term||!Number.isInteger(x.qty)||x.qty<0||x.qty>term.expected_qty||(x.qty>0&&x.condition==='faltante');
-  }))return null;
-  return result;
+  if(invalidDeliveryFields(terms,values).length)return null;
+  return terms.map(term=>values[term.component_id]!);
 }
 
-export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;role:Role;initialUnitId?:string;onReturn?:(ticketId:string)=>void}){
-  const [view,setView]=useState<'list'|'new'|'detail'>(initialUnitId?'new':'list');
+export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest,onReturn}:{api:ApiClient;role:Role;initialUnitId?:string;entryContext?:TicketEntryContext;detailRequest?:{ticketId:string};onReturn?:(ticketId:string)=>void}){
+  const initialEntry=useRef(entryContext);
+  const seenEntry=useRef(entryContext);
+  const [entryRequest,setEntryRequest]=useState<TicketEntryContext|null>(null);
+  const seenDetail=useRef<{ticketId:string}|undefined>(undefined);
+  const [detailCandidate,setDetailCandidate]=useState<{ticketId:string}|null>(null);
+  const [discardToList,setDiscardToList]=useState(false);
+  const startDates=(entry?:TicketEntryContext)=>entry?.pickupDate&&entry?.dueDate?[entry.pickupDate,entry.dueDate] as const:[businessToday(),businessToday()] as const;
+  const [view,setView]=useState<'list'|'new'|'detail'>(initialUnitId||entryContext?'new':'list');
   const [online,setOnline]=useState(()=>navigator.onLine);
   const [busy,setBusy]=useState(false);
   const busyRef=useRef(false);
   const [error,setError]=useState<Problem|null>(null);
   const [message,setMessage]=useState('');
   const errorRef=useRef<HTMLDivElement>(null);
+  const clearOnEdit=useRef(false);
+  const screenRef=useRef<HTMLElement>(null);
   const headingRef=useRef<HTMLHeadingElement>(null);
   const [tickets,setTickets]=useState<Ticket[]>([]);
   const [next,setNext]=useState<string|null>(null);
@@ -137,17 +150,26 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
   const [customers,setCustomers]=useState<Customer[]>([]);
   const [customerCursor,setCustomerCursor]=useState<string|null>(null);
   const [customer,setCustomer]=useState('');
+  const [customerPending,setCustomerPending]=useState<CustomerIntent|null>(null);
   const [addCustomer,setAddCustomer]=useState(false);
   const [customerName,setCustomerName]=useState('');
   const [phone,setPhone]=useState('');
   const [email,setEmail]=useState('');
   const [mode,setMode]=useState<Mode>('reservation');
-  const [pickup,setPickup]=useState(businessToday);
-  const [due,setDue]=useState(businessToday);
+  const [pickup,setPickup]=useState(()=>startDates(entryContext)[0]);
+  const [due,setDue]=useState(()=>startDates(entryContext)[1]);
   const [sku,setSku]=useState('');
   const [units,setUnits]=useState<Unit[]>([]);
   const [unitCursor,setUnitCursor]=useState<string|null>(null);
-  const [selected,setSelected]=useState<string[]>(initialUnitId?[initialUnitId]:[]);
+  const [selected,setSelected]=useState<string[]>(entryContext?[entryContext.unitId]:initialUnitId?[initialUnitId]:[]);
+  const [unitInfo,setUnitInfo]=useState<Record<string,UnitIdentity>>(()=>entryContext?{[entryContext.unitId]:{id:entryContext.unitId,sku:entryContext.sku,size:entryContext.size,model_id:entryContext.modelId}}:{});
+  const unitTitle=(id:string)=>unitInfo[id]?.sku??units.find(u=>u.id===id)?.sku??'Unidad '+id.slice(0,8);
+  const [recoverySource,setRecoverySource]=useState('');
+  const [recoveryOptions,setRecoveryOptions]=useState<Unit[]>([]);
+  const [recoveryCursor,setRecoveryCursor]=useState<string|null>(null);
+  const [conflictRecovery,setConflictRecovery]=useState(false);
+  const [appliedTicketFilters,setAppliedTicketFilters]=useState({status:'' as State|'',affectedOnly:false});
+  const [appliedUnitSearch,setAppliedUnitSearch]=useState('');
   const [quoted,setQuoted]=useState<Quote|null>(null);
   const [terms,setTerms]=useState<Term[]>([]);
   const [pieces,setPieces]=useState<Record<string,Delivery>>({});
@@ -164,14 +186,22 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
   const [alternativeCursor,setAlternativeCursor]=useState<string|null>(null);
   const [confirmation,setConfirmation]=useState<Confirmation|null>(null);
   const [pending,setPending]=useState<Intent|null>(null);
-  const locked=busy||!online||!!pending||!!confirmation;
+  const locked=busy||!online||!!pending||!!customerPending||!!confirmation||!!entryRequest||!!detailCandidate||discardToList;
+  const draftExists=view==='new'&&Boolean(customer||customerName||phone||email||selected.length||receipt||quoted||sku||pickup!==businessToday()||due!==businessToday());
   const editing=role==='empleado'||role==='administrador';
   useEffect(()=>{
     const update=()=>setOnline(navigator.onLine);
     window.addEventListener('online',update);window.addEventListener('offline',update);
     return ()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)};
   },[]);
-  useEffect(()=>{if(error)errorRef.current?.focus()},[error]);
+  useEffect(()=>{
+    if(clearOnEdit.current){clearOnEdit.current=false;return}
+    if(error&&!busy){const timer=requestAnimationFrame(()=>{if(screenRef.current?.closest('[hidden]'))return;const target=screenRef.current?.querySelector<HTMLElement>('input[aria-invalid="true"]:not(:disabled), select[aria-invalid="true"]:not(:disabled), textarea[aria-invalid="true"]:not(:disabled)');(target??errorRef.current)?.focus()});return ()=>cancelAnimationFrame(timer)}
+  },[error,busy]);
+  function editPiece(value:Delivery,field:string){
+    setPieces(before=>({...before,[value.component_id]:value}));
+    if(error?.fields.includes(field)){clearOnEdit.current=true;const remaining=error.fields.filter(f=>f!==field);setError(remaining.length?{...error,fields:remaining}:null)}
+  }
   useEffect(()=>{headingRef.current?.focus()},[view]);
   async function task(fn:()=>Promise<void>){
     if(busyRef.current)return;
@@ -180,7 +210,9 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     try{await fn()}catch(e){setError(problem(e))}finally{busyRef.current=false;setBusy(false)}
   }
   async function list(cursor?:string|null){
-    const data=await api.request<Page<Ticket>>(query('/tickets',{status:statusFilter,affected:affectedOnly?'true':undefined,cursor,limit:'25'}));
+    const filters=cursor?appliedTicketFilters:{status:statusFilter,affectedOnly};
+    const data=await api.request<Page<Ticket>>(query('/tickets',{status:filters.status,affected:filters.affectedOnly?'true':undefined,cursor,limit:'25'}));
+    if(!cursor)setAppliedTicketFilters(filters);
     setTickets(before=>cursor?[...before,...data.items]:data.items);setNext(data.next_cursor);
   }
   async function loadCustomers(cursor?:string|null){
@@ -189,7 +221,10 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
   }
   async function loadUnits(cursor?:string|null){
     if(!isDateRange(pickup,due)||pickup<businessToday()){setError({message:'Selecciona fechas válidas, con un máximo de 366 días.',fields:['pickup_date','due_date']});return}
-    const data=await api.request<Page<Unit>>(query('/units',{from:pickup,to:due,sku:sku.trim().toUpperCase()||undefined,cursor,limit:'50'}));
+    const search=cursor?appliedUnitSearch:sku.trim().toUpperCase();
+    const data=await api.request<Page<Unit>>(query('/units',{from:pickup,to:due,sku:search||undefined,cursor,limit:'50'}));
+    if(!cursor)setAppliedUnitSearch(search);
+    setUnitInfo(before=>({...before,...Object.fromEntries(data.items.map(u=>[u.id,u]))}));
     setUnits(before=>cursor?[...before,...data.items]:data.items);setUnitCursor(data.next_cursor);
   }
   async function openDetail(id:string){
@@ -206,37 +241,81 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
       setView('new');setSelected([initialUnitId]);setQuoted(null);setTerms([]);setPieces({});setReceipt('');
     }
     setBusy(true);busyRef.current=true;
-    const request=initialUnitId?api.request<Page<Customer>>('/customers?limit=50'):api.request<Page<Ticket>>('/tickets?limit=25');
+    const fromInventory=Boolean(initialUnitId||initialEntry.current);
+    const request=fromInventory?api.request<Page<Customer>>('/customers?limit=50'):api.request<Page<Ticket>>('/tickets?limit=25');
     void request.then(data=>{
       if(!alive)return;
-      if(initialUnitId){setCustomers(data.items as Customer[]);setCustomerCursor(data.next_cursor)}
+      if(fromInventory){setCustomers(data.items as Customer[]);setCustomerCursor(data.next_cursor)}
       else{setTickets(data.items as Ticket[]);setNext(data.next_cursor)}
     }).catch(e=>{if(alive)setError(problem(e))}).finally(()=>{if(alive){setBusy(false);busyRef.current=false}});
     return ()=>{alive=false;busyRef.current=false};
   },[api,initialUnitId]);
-  function invalidate(){setQuoted(null);setTerms([]);setPieces({})}
+  // Una cotización se invalida al cambiar su intención; los datos de piezas no se
+  // pierden por recotizar. Se reconcilian con componentes vigentes en la nueva cotización.
+  function invalidate(){setQuoted(null)}
+  function resetRecovery(){setConflictRecovery(false);setRecoverySource('');setRecoveryOptions([]);setRecoveryCursor(null)}
+  function invalidateSelection(){invalidate();setRecoverySource('');setRecoveryOptions([]);setRecoveryCursor(null)}
+  function recoverAvailability(){
+    invalidate();setConflictRecovery(true);setRecoverySource('');setRecoveryOptions([]);setRecoveryCursor(null);
+    setError({message:'Una unidad dejó de estar disponible. Conservamos tu borrador. Busca reemplazos compatibles, elige una alternativa y obtén una nueva cotización antes de confirmar.',fields:['unit_ids']});
+  }
+  function applyEntry(entry:TicketEntryContext){
+    resetNew();const [from,to]=startDates(entry);
+    setPickup(from);setDue(to);setSelected([entry.unitId]);
+    setUnitInfo({[entry.unitId]:{id:entry.unitId,sku:entry.sku,size:entry.size,model_id:entry.modelId}});
+    setView('new');setEntryRequest(null);setDetailCandidate(null);setDiscardToList(false);void task(()=>loadCustomers());
+  }
+  useEffect(()=>{
+    if(!entryContext||seenEntry.current===entryContext)return;
+    seenEntry.current=entryContext;setDetailCandidate(null);setDiscardToList(false);
+    if(draftExists||pending||customerPending||confirmation||busyRef.current||!online||action)setEntryRequest(entryContext);
+    else applyEntry(entryContext);
+  },[entryContext]);
+  function acceptDetail(request:{ticketId:string}){
+    setEntryRequest(null);setDetailCandidate(null);setDiscardToList(false);
+    void task(()=>openDetail(request.ticketId));
+  }
+  useEffect(()=>{
+    if(!detailRequest||seenDetail.current===detailRequest)return;
+    seenDetail.current=detailRequest;setEntryRequest(null);setDiscardToList(false);
+    if(draftExists||pending||customerPending||confirmation||busyRef.current||!online||action)setDetailCandidate(detailRequest);
+    else acceptDetail(detailRequest);
+  },[detailRequest]);
   function resetNew(){
     setCustomer('');setCustomerName('');setPhone('');setEmail('');setAddCustomer(false);setSelected([]);
     setMode('reservation');setPickup(businessToday());setDue(businessToday());setSku('');setUnits([]);setUnitCursor(null);
-    setReceipt('');setAction(null);invalidate();setError(null);setMessage('');
+    setReceipt('');setAction(null);setTerms([]);setPieces({});setUnitInfo({});setAppliedUnitSearch('');resetRecovery();invalidate();setError(null);setMessage('');
   }
   function newTicket(){
     if(locked)return;
     resetNew();setView('new');void task(()=>loadCustomers());
   }
+  function leaveDraft(){setDiscardToList(false);resetNew();setView('list');setDetail(null);setAction(null);setError(null);void task(()=>list());}
   function showList(){
     if(locked)return;
-    setView('list');setDetail(null);setAction(null);setError(null);void task(()=>list());
+    if(draftExists){setDiscardToList(true);return}
+    leaveDraft();
   }
   function addNewCustomer(event:FormEvent){
     event.preventDefault();
     if(locked||!editing)return;
-    void task(async()=>{
-      const body={name:customerName.trim(),phone:phone.trim(),...(email.trim()?{email:email.trim()}:{})};
-      const result=await api.request<{id:string}>('/customers',{method:'POST',body});
-      setCustomers(before=>[...before,{id:result.id,name:body.name,masked_phone:'***'+body.phone.replace(/\D/g,'').slice(-3)}]);
-      setCustomer(result.id);setCustomerName('');setPhone('');setEmail('');setAddCustomer(false);setMessage('Cliente registrado y seleccionado.');
-    });
+    const payload=customerPayload({name:customerName,phone,email});
+    if(payload.error){setError({message:payload.error.message,fields:payload.error.fields.map(f=>f.field)});return}
+    const intent=customerIntent(payload.body);
+    void task(()=>finishCustomer(intent,false));
+  }
+  async function finishCustomer(intent:CustomerIntent,recovery:boolean){
+    setCustomerPending(intent);
+    try{
+      const result=await (recovery?recoverCustomer(api,intent):postCustomer(api,intent));
+      const body=intent.body;
+      setCustomers(before=>before.some(c=>c.id===result.id)?before:[...before,{id:result.id,name:body.name,masked_phone:'***'+body.phone.replace(/\D/g,'').slice(-3)}]);
+      setCustomer(result.id);setCustomerPending(null);setCustomerName('');setPhone('');setEmail('');setAddCustomer(false);setMessage('Cliente registrado y seleccionado.');
+    }catch(e){
+      if(recovery||customerUncertain(e)){
+        setError({message:'No se pudo confirmar el registro del cliente. Comprueba el resultado antes de repetirlo. Conservamos los datos y la misma clave de operación.',fields:[]});
+      }else{setCustomerPending(null);throw e}
+    }
   }
   function quoteTicket(event:FormEvent){
     event.preventDefault();
@@ -246,13 +325,19 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     if(!isDateRange(pickup,due)||pickup<businessToday()||(mode==='immediate'&&pickup!==businessToday())){setError({message:'Comprueba las fechas y el modo de alquiler.',fields:['pickup_date','due_date']});return}
     invalidate();
     void task(async()=>{
-      const data=await api.request<Quote>('/quotes',{method:'POST',body:{unit_ids:selected,pickup_date:pickup,due_date:due,mode}});
+      let data:Quote;
+      try{data=await api.request<Quote>('/quotes',{method:'POST',body:{unit_ids:selected,pickup_date:pickup,due_date:due,mode}})}
+      catch(e){if(e instanceof ApiError&&e.status===409&&e.code==='unit_unavailable'){recoverAvailability();return}throw e}
       if(mode==='immediate'){
         const details=await Promise.all(selected.map(id=>api.request<UnitDetail>('/units/'+encodeURIComponent(id))));
         const t=details.flatMap(unit=>unit.components.filter(c=>c.active).map(c=>({id:c.id,component_id:c.id,unit_id:unit.id,name:c.name,expected_qty:c.expected_qty,replacement_cost:c.replacement_cost})));
-        setTerms(t);setPieces(defaultPieces(t));
+        setTerms(t);setPieces(before=>Object.fromEntries(t.map(term=>{
+          const previous=before[term.component_id];
+          const valid=previous&&Number.isInteger(previous.qty)&&previous.qty>=0&&previous.qty<=term.expected_qty;
+          return [term.component_id,valid?previous:{component_id:term.component_id,qty:previous?Number.NaN:term.expected_qty,condition:previous?.condition??'bueno'}];
+        })));
       }
-      setQuoted(data);setMessage('Cotización obtenida del servidor. Revisa el importe antes de confirmar.');
+      setQuoted(data);resetRecovery();setMessage('Cotización obtenida del servidor. Revisa el importe antes de confirmar.');
     });
   }
   function requestConfirmation(operation:Operation,path:string,body:Record<string,unknown>,title:string,summary:string){
@@ -268,7 +353,7 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     const payNow=mode==='immediate'?sumMoney(quoted.total,quoted.deposit):quoted.advance;
     if(positive(payNow)&&!receipt.trim()){setError({message:'La referencia del recibo es obligatoria si hay un pago.',fields:['payment_reference']});return}
     const parts=mode==='immediate'?deliveryValues(terms,pieces):null;
-    if(mode==='immediate'&&!parts){setError({message:'Completa cantidades y condiciones de todas las piezas previstas.',fields:['components']});return}
+    if(mode==='immediate'&&!parts){setError({message:'Completa cantidades y condiciones de todas las piezas previstas.',fields:invalidDeliveryFields(terms,pieces)});return}
     const body={unit_ids:[...selected],pickup_date:pickup,due_date:due,mode,customer_id:customer,quote_hash:quoted.quote_hash,
       ...(positive(payNow)?{payment_reference:receipt.trim()}:{}),...(mode==='immediate'?{components:parts}:{})};
     requestConfirmation('createTicket','/tickets',body,mode==='immediate'?'Confirmar alquiler directo':'Confirmar reserva',
@@ -286,15 +371,28 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     }catch(e){
       if(!uncertain(e)){
         setPending(null);
-        if(e instanceof ApiError&&e.status===409&&intent.operation==='createTicket')invalidate();
+        if(e instanceof ApiError&&e.status===409&&intent.operation==='createTicket'){
+          if(e.code==='unit_unavailable'){
+            recoverAvailability();return;
+          }
+          if(e.code==='quote_changed'||e.code==='conflict'){
+            invalidate();setError({message:'La disponibilidad o el importe cambiaron. Conservamos el borrador; obtén una nueva cotización y revisa los importes antes de confirmar.',fields:[]});return;
+          }
+        }
       }else{
         setError({message:'No sabemos si la operación se confirmó. No registres otro cobro. Consulta el estado con la misma clave.',fields:[]});
         return;
       }
       throw e;
     }
-    try{await completeIntent(result.id)}catch{
-      setError({message:'El servidor confirmó la operación, pero no pudimos abrir el detalle. Consulta el estado; no repitas el cobro.',fields:[]});
+    // Un 2xx confirma la mutación aunque falle la siguiente lectura. No se
+    // reenvía una intención cuyo ticket confirmado ya conocemos.
+    await openCommitted(intent,result.id);
+  }
+  async function openCommitted(intent:Intent,ticketId:string){
+    setPending({...intent,confirmedTicketId:ticketId});
+    try{await completeIntent(ticketId)}catch{
+      setError({message:'El servidor confirmó la operación, pero no pudimos abrir el detalle. Vuelve a consultar únicamente el ticket; no repitas el cobro.',fields:[]});
     }
   }
   function confirm(){
@@ -306,18 +404,46 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     if(!pending||busyRef.current||!online)return;
     const intent=pending;
     void task(async()=>{
+      if(intent.confirmedTicketId){await openCommitted(intent,intent.confirmedTicketId);return}
+      let status:{ticket_id:string};
       try{
-        const status=await api.request<{ticket_id:string}>(query('/operations/'+encodeURIComponent(intent.key),{operation:intent.operation}));
-        await completeIntent(status.ticket_id);
+        status=await api.request<{ticket_id:string}>(query('/operations/'+encodeURIComponent(intent.key),{operation:intent.operation}));
       }catch(e){
         if(e instanceof ApiError&&e.status===404){
-          // El servidor no registra esta intención: se permite exactamente el cuerpo original.
+          // Solo el 404 de la consulta de intención permite reenviar exactamente el cuerpo original.
           await sendIntent(intent);
         }else{
           setError({message:'La operación todavía no se pudo verificar. Espera y consulta de nuevo con la misma clave; no registres otro cobro.',fields:[]});
         }
+        return;
       }
+      await openCommitted(intent,status.ticket_id);
+
     });
+  }
+  function findCompatible(sourceId:string,cursor?:string|null){
+    if(locked||!sourceId||!selected.includes(sourceId))return;
+    if(!isDateRange(pickup,due)||pickup<businessToday()){setError({message:'Comprueba las fechas antes de buscar reemplazos.',fields:['pickup_date','due_date']});return}
+    setRecoverySource(sourceId);
+    if(!cursor){setRecoveryOptions([]);setRecoveryCursor(null)}
+    void task(async()=>{
+      const source=unitInfo[sourceId]??await api.request<UnitDetail>('/units/'+encodeURIComponent(sourceId));
+      const result=await api.request<Page<Unit>>(query('/units',{from:pickup,to:due,size:source.size,limit:'100',cursor}));
+      const options=result.items.filter(u=>u.model_id===source.model_id&&u.size===source.size&&u.available&&!selected.includes(u.id));
+      setUnitInfo(before=>({...before,[source.id]:source,...Object.fromEntries(options.map(u=>[u.id,u]))}));
+      setRecoveryOptions(before=>cursor?[...before,...options]:options);setRecoveryCursor(result.next_cursor);
+      setMessage('Alternativas de la misma talla y modelo consultadas para las fechas elegidas. El servidor comprueba la disponibilidad al confirmar.');
+    });
+  }
+  function replaceSelected(replacement:Unit){
+    if(locked||!selected.includes(recoverySource)||selected.includes(replacement.id)||!replacement.available)return;
+    const source=unitInfo[recoverySource];
+    if(!source||source.model_id!==replacement.model_id||source.size!==replacement.size)return;
+    setSelected(before=>before.map(id=>id===recoverySource?replacement.id:id));setUnitInfo(before=>({...before,[replacement.id]:replacement}));
+    const removed=terms.filter(t=>t.unit_id===recoverySource).map(t=>t.component_id);
+    setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))));
+    invalidateSelection();setError(null);
+    setMessage('Unidad reemplazada en el borrador. Revisa las unidades y obtén una nueva cotización antes de confirmar.');
   }
   function chooseAction(op:Operation){
     if(locked||!detail)return;
@@ -329,6 +455,7 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     if(!detail||!oldUnit||locked)return;
     void task(async()=>{
       const source=await api.request<UnitDetail>('/units/'+encodeURIComponent(oldUnit));
+      setUnitInfo(before=>({...before,[source.id]:source}));
       const page=await api.request<Page<Unit>>(query('/units',{from:detail.pickup_date,to:detail.due_date,size:source.size,limit:'100',cursor}));
       const matched=page.items.filter(u=>u.model_id===source.model_id&&u.available&&!detail.units.some(x=>x.unit_id===u.id));
       setAlternatives(before=>cursor?[...before,...matched]:matched);setAlternativeCursor(page.next_cursor);
@@ -375,7 +502,7 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     }else if(action==='deliverTicket'){
       const amount=sumMoney(detail.balance,detail.deposit);
       const delivered=deliveryValues(terms,pieces);
-      if(!delivered){setError({message:'Completa todas las piezas previstas con cantidades válidas.',fields:['components']});return}
+      if(!delivered){setError({message:'Completa todas las piezas previstas con cantidades válidas.',fields:invalidDeliveryFields(terms,pieces)});return}
       if(positive(amount)&&!ref){setError({message:'Introduce la referencia del recibo para registrar los importes.',fields:['payment_reference']});return}
       requestConfirmation(action,path+'/deliver',{version:detail.version,components:delivered,...(positive(amount)?{payment_reference:ref}:{})},
         'Confirmar entrega','Se registra el saldo pendiente y la garantía: '+money(amount)+'.');
@@ -401,16 +528,24 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
     });
   }
   const invalid=(name:string)=>({ 'aria-invalid':error?.fields.includes(name)||undefined,'aria-describedby':error?.fields.includes(name)?'ticket-errors':undefined });
-  return <section aria-labelledby="ticket-heading" className="panel tickets-screen">
+  return <section ref={screenRef} aria-labelledby="ticket-heading" className="panel tickets-screen">
     <h1 id="ticket-heading" ref={headingRef} tabIndex={-1}>{view==='list'?'Tickets de alquiler':view==='new'?'Nuevo ticket':'Detalle del ticket'}</h1>
     {!online&&<p className="notice" role="status">Sin conexión. Las consultas nuevas y las operaciones quedan bloqueadas hasta volver a conectarse.</p>}
     {busy&&<p role="status">Consultando el servidor…</p>}
     {message&&<p role="status" className="notice">{message}</p>}
     {error&&<div className="error" id="ticket-errors" role="alert" ref={errorRef} tabIndex={-1}><p>{error.message}</p>
-      {!!error.fields.length&&<ul>{error.fields.map((f,i)=><li key={f+i}>{labels[f]??'Datos de la solicitud'}: comprueba este campo.</li>)}</ul>}</div>}
+      {!!error.fields.length&&<ul>{error.fields.map((f,i)=><li key={f+i}>{labels[f]??(f.startsWith('components.')?(terms[Number(f.split('.')[1])]?.name??'Pieza')+' · '+(f.endsWith('.qty')?'Cantidad entregada':f.endsWith('.condition')?'Condición en entrega':'Datos de pieza'):'Datos de la solicitud')}: comprueba este campo.</li>)}</ul>}</div>}
+    {customerPending&&<div className="notice" role="status"><p>Registro de cliente pendiente de comprobar. No lo crees por segunda vez. Consultaremos su resultado antes de enviar la intención original.</p><button type="button" disabled={busy||!online} onClick={()=>void task(()=>finishCustomer(customerPending,true))}>Comprobar registro de cliente</button></div>}
     {pending&&<div className="notice" role="status"><strong>Operación pendiente de comprobar</strong>
-      <p>La respuesta aún no es segura. No crees otro ticket ni repitas el cobro. Se consulta el resultado antes de reenviar la misma intención.</p>
+      <p>{pending.confirmedTicketId?'La operación está confirmada. Solo falta recuperar el detalle del ticket; no se reenviará el cobro.':'La respuesta aún no es segura. No crees otro ticket ni repitas el cobro. Se consulta el resultado antes de reenviar la misma intención.'}</p>
       <button type="button" disabled={busy||!online} onClick={retryIntent}>Comprobar resultado y recuperar operación</button></div>}
+    {entryRequest&&<div className="notice" role="status"><p>Existe un borrador sin confirmar o una operación en curso. Abrir {entryRequest.sku} puede sustituir el contexto actual.</p>
+      <div className="actions"><button type="button" className="ticket-secondary" onClick={()=>setEntryRequest(null)}>Conservar borrador</button>
+      <button type="button" disabled={busy||!online||!!pending||!!customerPending||!!confirmation} onClick={()=>applyEntry(entryRequest)}>Descartar borrador y continuar</button></div></div>}
+    {detailCandidate&&<div className="notice" role="status"><p>Existe un borrador sin confirmar o una operación en curso. Abrir el ticket solicitado puede sustituir el contexto actual.</p>
+      <div className="actions"><button type="button" className="ticket-secondary" onClick={()=>setDetailCandidate(null)}>Conservar borrador</button>
+      <button type="button" disabled={busy||!online||!!pending||!!customerPending||!!confirmation} onClick={()=>acceptDetail(detailCandidate)}>Descartar borrador y abrir ticket</button></div></div>}
+    {discardToList&&<div className="notice" role="status"><p>Existe un borrador sin confirmar. Volver a tickets descarta los cambios sin guardar.</p><div className="actions"><button type="button" className="ticket-secondary" onClick={()=>setDiscardToList(false)}>Conservar borrador</button><button type="button" disabled={busy||!online||!!pending||!!customerPending} onClick={leaveDraft}>Descartar borrador y volver</button></div></div>}
     {view==='list'&&<>
       <div className="actions"><button type="button" onClick={newTicket} disabled={locked||!editing}>Nuevo ticket</button>
         <button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>list())}>Actualizar tickets</button></div>
@@ -420,6 +555,8 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
           <label className="ticket-check"><input type="checkbox" checked={affectedOnly} onChange={e=>setAffectedOnly(e.currentTarget.checked)} disabled={locked}/> Solo reservas afectadas</label></div>
         <button disabled={locked}>Aplicar filtros</button>
       </form>
+      <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}.</p>
+      {(statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
       {!tickets.length&&!busy?<p>No se encontraron tickets con estos criterios. Consulta otros estados o crea uno nuevo.</p>:
         <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong><p>{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
           <p>{t.pickup_date} a {t.due_date} · {t.units.length} unidad(es) · {money(t.total)}</p>
@@ -434,37 +571,44 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
       <div className="actions">{customerCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>loadCustomers(customerCursor))}>Más clientes</button>}
         <button type="button" className="ticket-secondary" disabled={locked} onClick={()=>setAddCustomer(!addCustomer)}>{addCustomer?'Ocultar nuevo cliente':'Registrar cliente'}</button></div>
       {addCustomer&&<form className="ticket-form" onSubmit={addNewCustomer}><div className="grid ticket-grid">
-        <label>Nombre<input value={customerName} required maxLength={160} onChange={e=>setCustomerName(e.currentTarget.value)} disabled={locked} {...invalid('name')}/></label>
-        <label>Teléfono<input type="tel" required pattern="[+0-9][0-9 ()+\\-]{6,23}" maxLength={24} value={phone} onChange={e=>setPhone(e.currentTarget.value)} disabled={locked} {...invalid('phone')}/></label>
-        <label>Correo electrónico (opcional)<input type="email" maxLength={254} value={email} onChange={e=>setEmail(e.currentTarget.value)} disabled={locked} {...invalid('email')}/></label>
+        <CustomerFields values={{name:customerName,phone,email}} update={(field,value)=>{if(field==='name')setCustomerName(value);else if(field==='phone')setPhone(value);else setEmail(value)}} error={error?{message:error.message,fields:error.fields.map(field=>({field,code:'invalid'}))}:null} disabled={locked}/>
       </div><button disabled={locked||!editing}>Guardar cliente</button></form>}
       <form className="ticket-form" onSubmit={quoteTicket}>
         <h2>2. Modalidad y fechas</h2><div className="grid ticket-grid">
-          <label>Modalidad<select value={mode} onChange={e=>{const m=e.currentTarget.value as Mode;setMode(m);if(m==='immediate'){const now=businessToday();setPickup(now);if(due<now)setDue(now)}invalidate()}} disabled={locked}>
+          <label>Modalidad<select value={mode} onChange={e=>{const m=e.currentTarget.value as Mode;setMode(m);if(m==='immediate'){const now=businessToday();setPickup(now);if(due<now)setDue(now);setUnits([]);setUnitCursor(null)}invalidateSelection()}} disabled={locked}>
             <option value="reservation">Reserva anticipada</option><option value="immediate">Alquiler directo (entregar hoy)</option></select></label>
-          <label>Fecha de retiro<input type="date" required min={businessToday()} value={pickup} disabled={locked||mode==='immediate'} onChange={e=>{setPickup(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidate()}} {...invalid('pickup_date')}/></label>
-          <label>Fecha límite de devolución<input type="date" required min={pickup} value={due} disabled={locked} onChange={e=>{setDue(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidate()}} {...invalid('due_date')}/></label></div>
+          <label>Fecha de retiro<input type="date" required min={businessToday()} value={pickup} disabled={locked||mode==='immediate'} onChange={e=>{setPickup(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('pickup_date')}/></label>
+          <label>Fecha límite de devolución<input type="date" required min={pickup} value={due} disabled={locked} onChange={e=>{setDue(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('due_date')}/></label></div>
         <p>Ambas fechas están incluidas en el período del alquiler. Horario del negocio: Ecuador continental.</p>
+        {(!isDateRange(pickup,due)||pickup<businessToday())&&<p role="status" className="notice">Las fechas del contexto ya no son válidas. Conservamos el rango seleccionado; corrige las fechas antes de cotizar.</p>}
         <h2>3. Unidades</h2>
         <label>Buscar por SKU (opcional)<input value={sku} maxLength={40} onChange={e=>setSku(e.currentTarget.value)} disabled={locked}/></label>
         <div className="actions"><button type="button" disabled={locked} onClick={()=>void task(()=>loadUnits())}>Consultar disponibilidad</button>
-          <button type="button" className="ticket-secondary" disabled={locked||!selected.length} onClick={()=>{setSelected([]);invalidate()}}>Quitar selección</button></div>
+          <button type="button" className="ticket-secondary" disabled={locked||!selected.length} onClick={()=>{setSelected([]);setPieces({});invalidateSelection()}}>Quitar selección</button></div>
         <fieldset className="ticket-fieldset" disabled={locked} {...invalid('unit_ids')}><legend>Seleccionar unidades disponibles ({selected.length} seleccionadas)</legend>
           {!units.length&&<p>Consulta el calendario para ver las unidades. Si llegaste desde inventario, tu selección se conserva.</p>}
           {units.map(u=><label key={u.id} className="ticket-check"><input type="checkbox" checked={selected.includes(u.id)} disabled={!u.available&&!selected.includes(u.id)} onChange={e=>{
             const checked=e.currentTarget.checked;if(checked&&selected.length===50){setError({message:'El máximo es de 50 unidades.',fields:['unit_ids']});return}
-            setSelected(before=>checked?[...before,u.id]:before.filter(id=>id!==u.id));invalidate()}}/> {u.sku} · Talla {u.size} · {u.available?'Disponible':('No disponible: '+u.state)}</label>)}
-          {!!selected.length&&<ul className="ticket-selected">{selected.map(id=><li key={id}>{units.find(u=>u.id===id)?.sku??'Unidad '+id.slice(0,8)}
-            <button type="button" className="ticket-secondary" aria-label={'Quitar unidad '+(units.find(u=>u.id===id)?.sku??id.slice(0,8))} onClick={()=>{setSelected(before=>before.filter(x=>x!==id));invalidate()}}>Quitar</button></li>)}</ul>}
+            if(checked)setUnitInfo(before=>({...before,[u.id]:u}));else {const removed=terms.filter(t=>t.unit_id===u.id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))))}setSelected(before=>checked?[...before,u.id]:before.filter(id=>id!==u.id));invalidateSelection()}}/> {u.sku} · Talla {u.size} · {u.available?'Disponible':('No disponible: '+u.state)}</label>)}
+          {!!selected.length&&<ul className="ticket-selected">{selected.map(id=><li key={id}>{unitTitle(id)}
+            <button type="button" className="ticket-secondary" aria-label={'Quitar unidad '+(unitTitle(id))} onClick={()=>{setSelected(before=>before.filter(x=>x!==id));const removed=terms.filter(t=>t.unit_id===id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))));invalidateSelection()}}>Quitar</button></li>)}</ul>}
         </fieldset>
+        {appliedUnitSearch&&<p>Resultado de búsqueda: {appliedUnitSearch}</p>}
         {unitCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>loadUnits(unitCursor))}>Más unidades</button>}
+        {conflictRecovery&&selected.length>0&&<section className="notice" aria-label="Recuperación de disponibilidad">
+          <h3>Reemplazos compatibles</h3><p>Elige una unidad seleccionada para consultar otras de su modelo y talla en las fechas del ticket. Conserva las demás unidades.</p>
+          {selected.map(id=><button key={id} type="button" disabled={locked} className="ticket-secondary" onClick={()=>findCompatible(id)}>Buscar reemplazo de {unitTitle(id)}</button>)}
+          {recoverySource&&<div><p>Alternativas para {unitTitle(recoverySource)}</p>
+            {recoveryOptions.length?<ul className="ticket-list">{recoveryOptions.map(u=><li key={u.id}>{u.sku} · Talla {u.size}<button type="button" disabled={locked} onClick={()=>replaceSelected(u)}>Elegir reemplazo {u.sku}</button></li>)}</ul>:<p>No se encontraron alternativas compatibles en esta página.</p>}
+            {recoveryCursor&&<button type="button" disabled={locked} onClick={()=>findCompatible(recoverySource,recoveryCursor)}>Más reemplazos</button>}</div>}
+        </section>}
         <button disabled={locked||!editing}>Obtener cotización</button>
       </form>
       {quoted&&<form className="ticket-form" onSubmit={createTicket}><h2>4. Confirmar cotización</h2>
         <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(quoted.total)}</dd><dt>Anticipo</dt><dd>{money(quoted.advance)}</dd><dt>Saldo de alquiler</dt><dd>{money(quoted.balance)}</dd><dt>Garantía reembolsable</dt><dd>{money(quoted.deposit)}</dd>
           <dt><strong>A registrar ahora</strong></dt><dd><strong>{money(mode==='immediate'?sumMoney(quoted.total,quoted.deposit):quoted.advance)}</strong></dd></dl>
         <p>Válida hasta {new Date(quoted.expires_at).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil'})}. Una cotización no reserva una unidad.</p>
-        {mode==='immediate'&&<PiecesEditor terms={terms} values={pieces} disabled={locked} onChange={v=>setPieces(prev=>({...prev,[v.component_id]:v}))}/>}
+        {mode==='immediate'&&<PiecesEditor terms={terms} values={pieces} disabled={locked} onChange={editPiece} error={error} unitTitle={unitTitle}/>}
         {positive(mode==='immediate'?sumMoney(quoted.total,quoted.deposit):quoted.advance)&&<label>Referencia del recibo (sin datos de tarjeta)
           <input value={receipt} required pattern={receiptPattern} maxLength={64} onChange={e=>setReceipt(e.currentTarget.value)} disabled={locked} {...invalid('payment_reference')}/></label>}
         <button disabled={locked||!editing}>{mode==='immediate'?'Revisar alquiler directo':'Revisar reserva'}</button>
@@ -475,12 +619,12 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
         <button type="button" disabled={locked} onClick={()=>void task(()=>openDetail(detail.id))}>Actualizar detalle</button></div>
       <p className="ticket-id"><strong>Identificador:</strong> {detail.id}</p>
       <p><strong>{stateText[detail.status]}</strong>{detail.overdue?' · Vencido':''} · Versión {detail.version}</p>
-      <p>Retiro {detail.pickup_date} · Devolución {detail.due_date}</p>
+      <p>Retiro {businessDateLabel(detail.pickup_date)} · Devolución {businessDateLabel(detail.due_date)}</p>
       {detail.affected&&<p className="notice">Reserva afectada: {detail.affected_reasons.map(x=>affectedText[x]??'Revisar unidades').join('; ')}</p>}
       <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(detail.total)}</dd><dt>Anticipo</dt><dd>{money(detail.advance)}</dd><dt>Saldo</dt><dd>{money(detail.balance)}</dd><dt>Garantía</dt><dd>{money(detail.deposit)}</dd></dl>
-      <h2>Unidades y piezas</h2><ul className="ticket-list">{detail.units.map(u=><li key={u.unit_id}>Unidad {u.unit_id.slice(0,8)} · {money(u.price)} · Garantía {money(u.deposit)}</li>)}</ul>
-      {detail.components.length>0?<ul>{detail.components.map(p=><li key={p.id}>{p.name}: {p.delivered_qty} entregadas · {conditionText[p.condition_out]} · Unidad {p.unit_id.slice(0,8)}</li>)}</ul>:
-        detail.component_terms.length>0?<ul>{detail.component_terms.map(p=><li key={p.id}>{p.name}: {p.expected_qty} previstas · Unidad {p.unit_id.slice(0,8)}</li>)}</ul>:<p>Sin piezas registradas.</p>}
+      <h2>Unidades y piezas</h2><ul className="ticket-list">{detail.units.map(u=><li key={u.unit_id}>{unitTitle(u.unit_id)} · {money(u.price)} · Garantía {money(u.deposit)}</li>)}</ul>
+      {detail.components.length>0?<ul>{detail.components.map(p=><li key={p.id}>{p.name}: {p.delivered_qty} entregadas · {conditionText[p.condition_out]} · {unitTitle(p.unit_id)}</li>)}</ul>:
+        detail.component_terms.length>0?<ul>{detail.component_terms.map(p=><li key={p.id}>{p.name}: {p.expected_qty} previstas · {unitTitle(p.unit_id)}</li>)}</ul>:<p>Sin piezas registradas.</p>}
       <h2>Movimientos y recibos</h2>{detail.payments.length===0?<p>No hay cobros registrados.</p>:<ul className="ticket-list">{detail.payments.map(p=>
         <li key={p.id}><span>{paymentText[p.kind]??p.kind}: {money(p.amount)} · Ref. {p.receipt_reference}</span></li>)}</ul>}
       {detail.payments_next_cursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={morePayments}>Más movimientos</button>}
@@ -497,7 +641,7 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
       {action&&<form className="ticket-form" onSubmit={lifecycle}>
         <h3>{action==='cancelTicket'?'Cancelar la reserva':action==='deliverTicket'?'Confirmar piezas de entrega':action==='extendTicket'?'Acordar una prórroga':'Reasignar una unidad'}</h3>
         {action==='deliverTicket'&&<>
-          <PiecesEditor terms={terms} values={pieces} disabled={locked} onChange={v=>setPieces(prev=>({...prev,[v.component_id]:v}))}/>
+          <PiecesEditor terms={terms} values={pieces} disabled={locked} onChange={editPiece} error={error} unitTitle={unitTitle}/>
           <p>Saldo más garantía: <strong>{money(sumMoney(detail.balance,detail.deposit))}</strong></p>
           {positive(sumMoney(detail.balance,detail.deposit))&&<label>Referencia del recibo (sin datos de tarjeta)
             <input required value={receipt} pattern={receiptPattern} maxLength={64} disabled={locked} onChange={e=>setReceipt(e.currentTarget.value)} {...invalid('payment_reference')}/></label>}
@@ -513,7 +657,7 @@ export function TicketsScreen({api,role,initialUnitId,onReturn}:{api:ApiClient;r
         </>}
         {action==='reassignUnit'&&<>
           <label>Unidad de la reserva<select required value={oldUnit} disabled={locked} onChange={e=>{setOldUnit(e.currentTarget.value);setNewUnit('');setAlternatives([]);setAlternativeCursor(null)}}>
-            {detail.units.map(u=><option key={u.unit_id} value={u.unit_id}>{u.unit_id.slice(0,8)}</option>)}</select></label>
+            {detail.units.map(u=><option key={u.unit_id} value={u.unit_id}>{unitTitle(u.unit_id)}</option>)}</select></label>
           <button type="button" disabled={locked} className="ticket-secondary" onClick={()=>loadAlternatives()}>Buscar reemplazos compatibles</button>
           <label>Unidad de reemplazo<select required disabled={locked} value={newUnit} onChange={e=>setNewUnit(e.currentTarget.value)} {...invalid('new_unit_id')}><option value="">Selecciona un reemplazo</option>
             {alternatives.map(u=><option key={u.id} value={u.id}>{u.sku} · {u.size}</option>)}</select></label>

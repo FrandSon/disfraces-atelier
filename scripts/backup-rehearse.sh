@@ -48,6 +48,7 @@ INSERT INTO atelier.reauth_tokens(session_id,digest,expires_at,purpose) VALUES(:
 INSERT INTO atelier.preauth_nonces(nonce_digest,expires_at) VALUES(repeat('0',64),now()+interval '10 minutes');
 INSERT INTO atelier.audit_logs(actor_id,action,entity_type,entity_id,result,request_id,safe_details)
 VALUES(:'u','fixture.before_backup','ticket',:'ticket','success',gen_random_uuid(),'{"synthetic":true}');
+SELECT atelier.add_audit_security_counts((clock_timestamp() AT TIME ZONE 'America/Guayaquil')::date,0,3,2);
 COMMIT;
 SQL
 # Counts pre snapshot to compare every domain/security table (audit has intentional +1 restore event).
@@ -106,6 +107,10 @@ diff -u "$work/source.counts" "$work/target.counts" || backup_fail 'Conteos no c
 [[ $(PGUSER=migraciones psql -X -qAt -c 'SELECT count(*) FROM atelier.audit_logs') = $((source_audit+1)) ]] || backup_fail 'Bitácora restaurada inesperada'
 [[ $(PGUSER=migraciones psql -X -qAt -c "SELECT NOT EXISTS(SELECT 1 FROM atelier.audit_logs WHERE action='fixture.after_backup') AND EXISTS(SELECT 1 FROM atelier.audit_logs WHERE action='recovery.restore_lab')") = t ]] || backup_fail 'Marcador RPO/restore incorrecto'
 [[ $(PGUSER=app_runtime psql -X -qAt -c "SELECT NOT EXISTS(SELECT 1 FROM atelier.sessions WHERE revoked_at IS NULL) AND NOT EXISTS(SELECT 1 FROM atelier.reset_tokens WHERE used_at IS NULL AND expires_at>now()) AND NOT EXISTS(SELECT 1 FROM atelier.reauth_tokens WHERE used_at IS NULL AND expires_at>now()) AND NOT EXISTS(SELECT 1 FROM atelier.preauth_nonces WHERE used_at IS NULL AND expires_at>now()) AND NOT has_function_privilege(current_user,'atelier.purge_stale_login_limits(integer)','EXECUTE') AND NOT has_table_privilege(current_user,'atelier.alembic_version','SELECT')") = t ]] || backup_fail 'Credenciales/ACL restaurados incorrectamente'
+# La revisión 0005 debe restaurar señales y mantener acceso solamente a proyecciones/función.
+[[ $(PGUSER=app_runtime psql -X -qAt -c "SELECT sum(blocked_requests)=3 AND sum(suppressed_events)=2 FROM atelier.audit_security_daily") = t ]] || backup_fail 'Agregado restaurado incorrecto'
+[[ $(PGUSER=app_runtime psql -X -qAt -c "SELECT has_function_privilege(current_user,'atelier.add_audit_security_counts(date,integer,integer,integer)','EXECUTE') AND NOT has_table_privilege(current_user,'atelier.audit_security_counts','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege(current_user,'atelier.audit_security_tracking','SELECT,INSERT,UPDATE,DELETE')") = t ]] || backup_fail 'ACL de agregado restaurado incorrecta'
+printf '%s\n' 'AGGREGATE RESTORE PASS: valores y permisos mínimos preservados.'
 # Regresión real de restricciones y ACL como runtime, fixture rollback.
 PGUSER=app_runtime psql -X -q -v ON_ERROR_STOP=1 -f "$root/sql/03_checks.sql"
 count_tables=$(wc -l < "$work/source.counts")

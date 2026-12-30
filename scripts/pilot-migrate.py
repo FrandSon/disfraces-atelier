@@ -56,7 +56,7 @@ def main():
         print("PILOT stage: ACL and revision", flush=True)
         with engine.connect() as conn:
             version = conn.scalar(text('SELECT version_num FROM atelier.alembic_version'))
-            if version != '0004_login_limit_retention':
+            if version != '0005_audit_observability':
                 raise RuntimeError('Revisión inesperada')
             safe = conn.scalar(text("""SELECT NOT pg_has_role('app_runtime','neon_superuser','MEMBER')
               AND NOT pg_has_role('app_runtime','migraciones','MEMBER')
@@ -71,7 +71,7 @@ def main():
                 raise RuntimeError('Base no vacía; no crear cuenta ni tocar datos existentes')
         print('PILOT stage: bootstrap synthetic user', flush=True)
         run_action('bootstrap', 'pilot-admin', os.environ['ATELIER_PILOT_ADMIN_PASSWORD'], raw_url=raw, mode='production')
-        print('PILOT MIGRATION PASS: TLS, revision 0004, ACL, administrador sintetico')
+        print('PILOT MIGRATION PASS: TLS, revision 0005, ACL, administrador sintetico')
     finally:
         engine.dispose()
 

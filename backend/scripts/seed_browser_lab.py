@@ -38,5 +38,25 @@ try:
             unit=uuid4()
             connection.execute(text("INSERT INTO atelier.units(id,model_id,sku,size) VALUES(:id,:m,:sku,'M')"),{"id":unit,"m":model,"sku":username.upper()+"-"+suffix})
             connection.execute(text("INSERT INTO atelier.components(unit_id,name,expected_qty,condition,replacement_cost) VALUES(:u,'Pieza E2E',1,'bueno',35)"),{"u":unit})
+        # T11: unidades independientes con anticipo positivo, para probar respuesta
+        # perdida sin alterar tarifas/fixtures de los demás recorridos.
+        t11_model=uuid4()
+        connection.execute(text("INSERT INTO atelier.models(id,name,category) VALUES(:m,:n,'Prueba')"),
+                           {"m":t11_model,"n":"Modelo T11 "+username})
+        connection.execute(text("""INSERT INTO atelier.tariff_versions(model_id,valid_from,base_days,base_price,extra_day,late_day,cleaning,repair,advance_pct,deposit,author_id)
+            VALUES(:m,(now() AT TIME ZONE 'America/Guayaquil')::date,1,15,5,5,10,10,30,30,:u)"""),{"m":t11_model,"u":uid})
+        for suffix in ("T11-M","T11-D"):
+            connection.execute(text("INSERT INTO atelier.units(id,model_id,sku,size) VALUES(:id,:m,:sku,'M')"),
+                               {"id":uuid4(),"m":t11_model,"sku":username.upper()+"-"+suffix})
+        # Conflicto UX-04: pares del mismo modelo y talla por viewport, aislados de T11.
+        for device in ("M","D"):
+            conflict_model=uuid4()
+            connection.execute(text("INSERT INTO atelier.models(id,name,category) VALUES(:m,:n,'Prueba')"),
+                               {"m":conflict_model,"n":"Conflicto E2E "+device+" "+username})
+            connection.execute(text("""INSERT INTO atelier.tariff_versions(model_id,valid_from,base_days,base_price,extra_day,late_day,cleaning,repair,advance_pct,deposit,author_id)
+                VALUES(:m,(now() AT TIME ZONE 'America/Guayaquil')::date,1,15,5,5,10,10,30,30,:u)"""),{"m":conflict_model,"u":uid})
+            for alternative in ("A","B","C"):
+                connection.execute(text("INSERT INTO atelier.units(id,model_id,sku,size) VALUES(:id,:m,:sku,'M')"),
+                                   {"id":uuid4(),"m":conflict_model,"sku":username.upper()+"-CF-"+device+"-"+alternative})
 finally:
     engine.dispose()

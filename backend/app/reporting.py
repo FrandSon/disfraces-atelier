@@ -1,12 +1,18 @@
 """Indicadores de operación y proyección saneada de auditoría, solo administrador."""
 from typing import Annotated, Literal
+from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import UUID4
 
 from .auth import Principal, require_admin, audit, lock_principal
-from .catalog import Cursor, Limit, cursor_read, page, parse_business_date, forbid_extra_query
+from .catalog import Cursor, Limit, cursor_read, page, parse_business_date, forbid_extra_query, _b64, _unb64, _cursor_key
 from .returns import transaction, one, rows, money
+from .audit_observability import security_activity
 
 router=APIRouter(prefix="/api/v1")
 Admin=Annotated[Principal,Depends(require_admin)]
@@ -57,22 +63,82 @@ async def dashboard(request: Request, principal: Admin, start: From, end: To, cu
                 "incidents_by_unit":pagination["items"],"next_cursor":pagination["next_cursor"]}
 
 
+def _instant(value):
+    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _audit_scope(filters, principal):
+    # Only a digest of scope is embedded, never usernames or input filter text.
+    data = json.dumps({"route": "audit", "user": str(principal.user_id),
+                       "filters": filters, "order": "time-desc-id-asc"},
+                      sort_keys=True, default=str, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def _audit_key(request):
+    return hmac.digest(_cursor_key(request), b"atelier-audit-cursor-v1", "sha256")
+
+
+def _audit_cursor_encode(request, scope, cutoff, last):
+    payload = json.dumps({"f": scope, "b": cutoff.isoformat(),
+                          "t": last["occurred_at"].isoformat(), "i": str(last["id"])},
+                         separators=(",", ":")).encode()
+    return _b64(payload + hmac.digest(_audit_key(request), payload, "sha256"))
+
+
+def _audit_cursor_read(request, cursor, scope):
+    if cursor is None:
+        return None, None, None
+    try:
+        raw = _unb64(cursor)
+        if _b64(raw) != cursor:
+            raise ValueError
+        payload, signature = raw[:-32], raw[-32:]
+        if not hmac.compare_digest(signature, hmac.digest(_audit_key(request), payload, "sha256")):
+            raise ValueError
+        data = json.loads(payload)
+        if set(data) != {"f", "b", "t", "i"} or data["f"] != scope:
+            raise ValueError
+        cutoff, timestamp = datetime.fromisoformat(data["b"]), datetime.fromisoformat(data["t"])
+        uid = UUID(data["i"])
+        if (cutoff.tzinfo is None or timestamp.tzinfo is None or
+                timestamp >= cutoff or uid.version != 4):
+            raise ValueError
+        return cutoff, timestamp, uid
+    except (ValueError, TypeError, OverflowError, KeyError):
+        raise HTTPException(422, "validation_error") from None
+
+
 @router.get("/audit",operation_id="listAudit")
 async def list_audit(request: Request, principal:Admin,start: From,end: To,actor_id: UUID4|None=None,
                     action: Annotated[str|None,Query(min_length=1,max_length=80)]=None,
                     result: Literal["success","denied","failure"]|None=None,cursor:Cursor=None,limit:Limit=25):
     forbid_extra_query(request,{"from","to","actor_id","action","result","cursor","limit"})
     filters={**range_filters(start,end,31),"actor":actor_id,"action":action,"result":result}
-    last=cursor_read(request,cursor,"audit",filters,principal)
+    scope=_audit_scope(filters,principal)
+    cutoff,last_time,last_id=_audit_cursor_read(request,cursor,scope)
     async with transaction(request) as conn:
         await lock_principal(conn,principal)
+        # Exclusive transaction start excludes this request's own audit.list
+        # and subsequent normal writes. PostgreSQL late commits from transactions
+        # begun before cutoff are not a true MVCC snapshot across HTTP calls.
+        if cutoff is None:
+            cutoff=(await one(conn,"SELECT transaction_timestamp() AS cutoff"))["cutoff"]
         records=await rows(conn,"""SELECT id,actor_id,action,entity_type,entity_id,result,request_id,occurred_at
           FROM atelier.audit_summary WHERE
-          (occurred_at AT TIME ZONE 'America/Guayaquil')::date BETWEEN :first AND :last
+          occurred_at >= (CAST(:first AS date)::timestamp AT TIME ZONE 'America/Guayaquil')
+          AND occurred_at < ((CAST(:last AS date)+1)::timestamp AT TIME ZONE 'America/Guayaquil')
+          AND occurred_at < CAST(:cutoff AS timestamptz)
           AND (CAST(:actor AS uuid) IS NULL OR actor_id=CAST(:actor AS uuid))
           AND (CAST(:action AS text) IS NULL OR action=:action)
           AND (CAST(:result AS text) IS NULL OR result=:result)
-          AND (CAST(:after AS uuid) IS NULL OR id>CAST(:after AS uuid))
-          ORDER BY id LIMIT :count""",**filters,after=last,count=limit+1)
+          AND (CAST(:last_time AS timestamptz) IS NULL OR occurred_at < CAST(:last_time AS timestamptz)
+               OR (occurred_at = CAST(:last_time AS timestamptz) AND id > CAST(:last_id AS uuid)))
+          ORDER BY occurred_at DESC,id ASC LIMIT :count""",**filters,cutoff=cutoff,
+                           last_time=last_time,last_id=last_id,count=limit+1)
+        summary=await security_activity(conn,filters["first"],filters["last"])
         await audit(conn,request,action="audit.list",actor_id=principal.user_id,entity_type="audit",entity_id=None)
-        return page(request,records,limit,"audit",filters,principal,lambda record:dict(record))
+        return {"items":[{**dict(record), "occurred_at":_instant(record["occurred_at"])} for record in records[:limit]],
+                "next_cursor":_audit_cursor_encode(request,scope,cutoff,records[limit-1]) if len(records)>limit else None,
+                "events_before":_instant(cutoff),
+                "security_activity":summary}

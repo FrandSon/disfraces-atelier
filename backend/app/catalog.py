@@ -23,6 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 
 from .auth import Principal, audit, consume_reauth, lock_principal, require_admin, require_user
+from .operations import begin_operation, finish_operation
 
 router = APIRouter(prefix="/api/v1", tags=["Catálogo"])
 BUSINESS_TZ = ZoneInfo("America/Guayaquil")
@@ -337,11 +338,20 @@ async def active_allocations(conn, unit_id):
 async def create_customer(request: Request, dto: CreateCustomer, principal: User):
     async with transaction(request) as conn:
         await lock_principal(conn, principal)
+        # Optional for older clients; any supplied header is validated and bound
+        # to the authenticated user and exact DTO by the existing operation ledger.
+        key_present = bool(request.headers.getlist("Idempotency-Key"))
+        claim = await begin_operation(conn, request, principal, "createCustomer", dto) if key_present else None
+        if claim is not None and claim.replay is not None:
+            return claim.replay[1]
         uid = uuid4()
         await conn.execute(text("INSERT INTO atelier.customers(id,name,phone,email) VALUES (:id,:name,:phone,:email)"),
                            {"id": uid, **dto.model_dump()})
         await audit(conn, request, action="customer.create", actor_id=principal.user_id, entity_type="customer", entity_id=uid)
-    return {"id": uid}
+        result = {"id": str(uid)}
+        if claim is not None:
+            await finish_operation(conn, claim, uid, 201, result)
+    return result
 
 
 @router.get("/customers", operation_id="listCustomers")

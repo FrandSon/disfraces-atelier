@@ -3,6 +3,7 @@ import {vi, expect, it, afterEach} from 'vitest';
 import {CatalogScreen} from './Catalog';
 import type {ApiClient,Role} from '../api';
 const employeeRole:Role='empleado';
+const adminRole:Role="administrador";
 afterEach(cleanup);
 
 it('consulta disponibilidad real y permite iniciar ticket solo para unidad apta', async () => {
@@ -17,10 +18,16 @@ it('consulta disponibilidad real y permite iniciar ticket solo para unidad apta'
   render(<CatalogScreen api={api} role={employeeRole} onTicket={onTicket}/>);
   expect(await screen.findByText('SKU-001')).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Añadir a ticket: SKU-001'}));
-  expect(onTicket).toHaveBeenCalledWith('unit-1');
+  expect(onTicket).toHaveBeenCalledWith({unitId:'unit-1',sku:'SKU-001',modelId:'m-1',size:'M'});
   fireEvent.change(screen.getByLabelText('SKU'),{target:{value:'SKU-001'}});
   fireEvent.click(screen.getByRole('button',{name:'Consultar disponibilidad'}));
   await waitFor(()=>expect(request.mock.calls.some(([path])=>path.includes('sku=SKU-001'))).toBe(true));
+  fireEvent.change(screen.getByLabelText('Desde (salida)'),{target:{value:'2099-01-12'}});
+  fireEvent.change(screen.getByLabelText('Hasta (devolución incluida)'),{target:{value:'2099-01-14'}});
+  fireEvent.click(screen.getByRole('button',{name:'Consultar disponibilidad'}));
+  await waitFor(()=>expect(request.mock.calls.some(([path])=>path.includes('from=2099-01-12')&&path.includes('to=2099-01-14'))).toBe(true));
+  fireEvent.click(await screen.findByRole('button',{name:'Añadir a ticket: SKU-001'}));
+  expect(onTicket).toHaveBeenLastCalledWith({unitId:'unit-1',sku:'SKU-001',modelId:'m-1',size:'M',pickupDate:'2099-01-12',dueDate:'2099-01-14'});
 });
 
 it('registra cliente mínimo sin enviar campos vacíos y mantiene errores del servidor', async () => {
@@ -36,7 +43,7 @@ it('registra cliente mínimo sin enviar campos vacíos y mantiene errores del se
   fireEvent.change(screen.getByLabelText('Teléfono'),{target:{value:'0990000012'}});
   fireEvent.click(screen.getByRole('button',{name:'Registrar cliente'}));
   await waitFor(()=>expect(request).toHaveBeenCalledWith('/customers',{
-    method:'POST',body:{name:'Persona sintética',phone:'0990000012'}
+    method:'POST',body:{name:'Persona sintética',phone:'0990000012'},idempotencyKey:expect.stringMatching(/^[0-9a-f-]{36}$/)
   }));
   expect(await screen.findByText('Cliente registrado.')).toBeTruthy();
 });
@@ -53,6 +60,7 @@ it('conserva el formulario cuando el servidor rechaza un campo', async()=>{
   fireEvent.click(screen.getByRole('button',{name:'Registrar cliente'}));
   expect(await screen.findByText('Corrige el teléfono.')).toBeTruthy();
   expect(screen.getByLabelText('Teléfono').getAttribute('aria-invalid')).toBe('true');
+  await waitFor(()=>expect(document.activeElement).toBe(screen.getByLabelText('Teléfono')));
   expect((screen.getByLabelText('Nombre del cliente') as HTMLInputElement).value).toBe('Persona de ensayo');
   expect(screen.queryByText('Cliente registrado.')).toBeNull();
 });
@@ -70,4 +78,29 @@ it('sin conexión no consulta ni habilita la creación de unidad',()=>{
     if(original)Object.defineProperty(navigator,'onLine',original);
     else Reflect.deleteProperty(navigator,'onLine');
   }
+});
+
+it('preserva el formulario de cliente entre apartados sin repetir automáticamente la consulta',async()=>{
+  const request=vi.fn(async()=>({items:[],next_cursor:null}));
+  render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Clientes'}));
+  const name=screen.getByLabelText('Nombre del cliente') as HTMLInputElement;
+  fireEvent.change(name,{target:{value:'Persona ficticia'}});
+  fireEvent.click(screen.getByRole('button',{name:'Modelos'}));
+  expect(screen.queryByRole('textbox',{name:'Nombre del cliente'})).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Clientes'}));
+  expect((screen.getByLabelText('Nombre del cliente') as HTMLInputElement).value).toBe('Persona ficticia');
+});
+
+it('revalida la confirmación de edición al cambiar un valor de modelo',async()=>{
+  const model={id:'m-1',name:'Capa',category:'Teatro',description:'',active:true,version:1};
+  const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?[model]:[],next_cursor:null}));
+  render(<CatalogScreen api={{request} as unknown as ApiClient} role={adminRole}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Modelos'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Editar modelo Capa'}));
+  const button=screen.getByRole('button',{name:'Guardar modelo'}) as HTMLButtonElement;
+  fireEvent.click(screen.getByLabelText('Confirmo estos cambios.'));
+  expect(button.disabled).toBe(false);
+  fireEvent.change(screen.getByLabelText('Nombre',{exact:true}),{target:{value:'Capa nueva'}});
+  expect(button.disabled).toBe(true);
 });

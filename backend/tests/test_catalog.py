@@ -208,3 +208,82 @@ def test_catalog_permissions_versions_and_calendar_with_real_pg():
                          json={"version":1,"active":True})).status_code == 409
 
     asyncio.run(scenario())
+
+
+def test_customer_creation_idempotency_and_recovery_real_pg():
+    url = _laboratory_url()
+    from app.security import password_hasher
+
+    prefix = uuid4().hex[:10]
+    employee, admin = "cust-e-" + prefix, "cust-a-" + prefix
+    password = uuid4().hex + "Aa!"
+    digest = password_hasher().hash(password)
+    with psycopg.connect(url) as conn:
+        employee_id = conn.execute(
+            "INSERT INTO atelier.users(username,password_hash,role,must_reset) VALUES (%s,%s,'empleado',false) RETURNING id",
+            (employee, digest),
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO atelier.users(username,password_hash,role,must_reset) VALUES (%s,%s,'administrador',false)",
+            (admin, digest),
+        )
+
+    async def scenario():
+        app = create_app(Settings(database_url=url, auth_secret=uuid4().hex + uuid4().hex,
+                                  app_origin="https://atelier.test"))
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://atelier.test") as client:
+                async def login(username):
+                    response = await client.post("/api/v1/auth/android/login", json={"username": username, "password": password})
+                    assert response.status_code == 200
+                    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+                e, a = await login(employee), await login(admin)
+                base = "/api/v1"
+                customer = {"name": "Cliente sintético " + prefix, "phone": "0990000099", "email": prefix + "@example.invalid"}
+                key = str(uuid4())
+                headers = {**e, "Idempotency-Key": key}
+                first = await client.post(base + "/customers", headers=headers, json=customer)
+                assert first.status_code == 201
+                replay = await client.post(base + "/customers", headers=headers, json=customer)
+                assert replay.status_code == 201 and replay.json() == first.json()
+                cid = first.json()["id"]
+                assert set(first.json()) == {"id"}
+                changed = await client.post(base + "/customers", headers=headers, json={**customer, "name": "Otro " + prefix})
+                assert changed.status_code == 409 and changed.json()["code"] == "idempotency_conflict"
+                result = await client.get(base + "/operations/" + key, headers=e, params={"operation": "createCustomer"})
+                assert result.status_code == 200
+                assert result.json() == {"status": "completed", "operation": "createCustomer", "resource_type": "customer", "resource_id": cid, "response_code": 201, "ticket_id": None, "return_id": None}
+                assert (await client.get(base + "/operations/" + key, headers=a, params={"operation": "createCustomer"})).status_code == 404
+                assert (await client.get(base + "/operations/" + key, params={"operation": "createCustomer"})).status_code == 401
+                assert (await client.post(base + "/customers", headers={**e, "Idempotency-Key": "invalid"}, json=customer)).status_code == 422
+                duplicate_headers = [*e.items(), ("Idempotency-Key", key), ("Idempotency-Key", key)]
+                assert (await client.post(base + "/customers", headers=duplicate_headers, json=customer)).status_code == 422
+                # HTTP list and audit are the public visibility seams, not mock SQL.
+                listing = await client.get(base + "/customers", headers=e, params={"limit": 100})
+                matching = [c for c in listing.json()["items"] if c["name"] == customer["name"]]
+                assert len(matching) == 1 and matching[0]["id"] == cid
+                today = str(datetime.now(ZoneInfo("America/Guayaquil")).date())
+                audited = await client.get(base + "/audit", headers=a, params={"from": today, "to": today, "actor_id": str(employee_id), "action": "customer.create", "limit": 100})
+                assert audited.status_code == 200
+                assert len(audited.json()["items"]) == 1 and audited.json()["items"][0]["entity_id"] == cid
+                # Persistence control: ledger uses the keyed digest and only the UUID result,
+                # never the name, phone or email in a result snapshot.
+                with psycopg.connect(url) as conn:
+                    record = conn.execute(
+                        "SELECT request_hash,result_snapshot FROM atelier.idempotency_keys WHERE user_id=%s AND operation='createCustomer' AND key=%s",
+                        (employee_id, key),
+                    ).fetchall()
+                    assert len(record) == 1 and record[0][1] == {"id": cid}
+                    from app.operations import request_digest
+                    expected = request_digest(app.state.settings.auth_secret.encode(), "POST", base + "/customers", customer)
+                    assert record[0][0] == expected
+                # Legacy client remains allowed; same key belongs to a different authenticated user.
+                legacy = await client.post(base + "/customers", headers=e, json={"name": "Legado " + prefix, "phone": "0990000011"})
+                assert legacy.status_code == 201 and legacy.json()["id"] != cid
+                independent = await client.post(base + "/customers", headers={**a, "Idempotency-Key": key}, json={"name": "Independiente " + prefix, "phone": "0990000012"})
+                assert independent.status_code == 201 and independent.json()["id"] != cid
+                own_result = await client.get(base + "/operations/" + key, headers=a, params={"operation": "createCustomer"})
+                assert own_result.json()["resource_id"] == independent.json()["id"]
+
+    asyncio.run(scenario())

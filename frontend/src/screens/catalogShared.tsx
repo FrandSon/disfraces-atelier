@@ -1,8 +1,9 @@
 import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import type {ApiClient,Role} from '../api';
+import type {TicketEntryContext} from './Tickets';
 import './catalog.css';
 
-export type ScreenProps={api:ApiClient;role:Role;onTicket?:(unitId:string)=>void};
+export type ScreenProps={api:ApiClient;role:Role;onTicket?:(context:TicketEntryContext)=>void};
 export type Page<T>={items:T[];next_cursor:string|null};
 export type Model={id:string;name:string;category:string;description:string;active:boolean;version:number};
 export type Unit={id:string;sku:string;model_id:string;size:string;state:string;physical_state:string;available:boolean;version:number};
@@ -37,7 +38,13 @@ export function moneyInput(value:string, percent=false){
   if(percent&&(Number(whole)>100||(Number(whole)===100&&Number(decimal)>0))) return null;
   return `${whole}.${decimal.padEnd(2,'0')}`;
 }
-export const dollars=(value:string)=>`$ ${value}`;
+// La API entrega decimal exacto; no convertir a punto flotante al presentar dinero.
+export const dollars=(value:string)=>`USD ${value}`;
+export function businessDateLabel(value:string){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return value;
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isNaN(date.getTime())?value:new Intl.DateTimeFormat('es-EC',{timeZone:'UTC',dateStyle:'medium'}).format(date);
+}
 export function withQuery(path:string,fields:Record<string,string|number|boolean|undefined|null>){
   const p=new URLSearchParams();
   for(const [key,value] of Object.entries(fields)) if(value!==''&&value!==undefined&&value!==null) p.set(key,String(value));
@@ -90,8 +97,19 @@ export function useMutation(){
   return {busy,error,success,run,setError,clear:()=>{setSuccess('');setError(null);}};
 }
 export function Notice({error,success}:{error?:Problem|null;success?:string}){
+  const summary=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const target=summary.current;
+    if(!error||!target||target.closest('[hidden]'))return;
+    const form=target.closest('form');
+    if(!form)return;
+    // Sólo formularios de mutación visibles: no robar foco por cargas de listas ocultas.
+    const fields=Array.from(form.querySelectorAll<HTMLElement>('[aria-invalid="true"]'));
+    const first=fields.find(el=>!el.closest('[hidden]')&&!el.matches(':disabled'));
+    (first??target).focus();
+  },[error]);
   return <>
-    {error&&<div className="atelier-error" role="alert">{error.message}{error.status===409&&<p>Consulta la versión actual antes de repetir o reconfirmar.</p>}</div>}
+    {error&&<div ref={summary} tabIndex={-1} className="atelier-error" role="alert">{error.message}{error.status===409&&<p>Consulta la versión actual antes de repetir o reconfirmar.</p>}</div>}
     {success&&<p className="atelier-success" role="status">{success}</p>}
   </>;
 }
@@ -105,12 +123,42 @@ export function PageStatus<T>({page,online,empty='No se encontraron resultados.'
     {page.data.next_cursor&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.more()}>Cargar más resultados</button>}</>;
 }
 export type FieldAttrs={id:string;'aria-invalid'?:true;'aria-describedby'?:string};
+type NativeField=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
+function fieldControl(value:EventTarget|null):NativeField|null{
+  return value instanceof HTMLInputElement||value instanceof HTMLSelectElement||value instanceof HTMLTextAreaElement?value:null;
+}
+function nativeFieldError(control:NativeField|null):string{
+  if(!control||!control.willValidate||control.validity.valid)return '';
+  const v=control.validity;
+  if(v.valueMissing)return 'Completa este campo obligatorio.';
+  if(v.typeMismatch||v.patternMismatch||v.badInput)return 'Escribe un valor con el formato indicado.';
+  if(v.tooLong)return 'Demasiado largo: reduce la cantidad de caracteres.';
+  if(v.tooShort)return 'Demasiado corto: completa la longitud mínima.';
+  if(v.rangeOverflow||v.rangeUnderflow||v.stepMismatch)return 'Usa un valor dentro del rango y las unidades indicadas.';
+  return 'Comprueba el valor y vuelve a intentarlo.';
+}
+const fieldCodeMessage:Record<string,string>={
+  required:'Completa este campo obligatorio.',
+  too_long:'Demasiado largo: reduce la cantidad de caracteres.',
+  too_short:'Demasiado corto: completa la longitud mínima.',
+  out_of_range:'Selecciona un valor dentro del rango indicado.',
+  invalid_choice:'Selecciona una de las opciones disponibles.',
+  invalid:'Escribe un valor con el formato indicado.',
+};
 export function Field({label,name,error,hint,children}:{label:string;name:string;error?:Problem|null;hint?:string;children:(attrs:FieldAttrs)=>ReactNode}){
-  const id=useId();const invalid=!!error?.fields.some(f=>f.field===name||f.field.endsWith('.'+name));
-  return <div className="atelier-field">
+  const id=useId();
+  const [local,setLocal]=useState(''),[editedError,setEditedError]=useState<Problem|null>(null);
+  const touched=useRef(false);
+  // La ruta del contrato incluye índices. No hacer match por sufijo, que señala otras filas.
+  const code=error!==editedError?error?.fields.find(f=>f.field===name)?.code:undefined;
+  const invalid=Boolean(local||code);
+  const message=local||(code?(error?.status===undefined&&error?.fields.length===1?error.message:(fieldCodeMessage[code]??'Comprueba este valor según las indicaciones.')):'');
+  return <div className="atelier-field"
+    onBlur={e=>{const control=fieldControl(e.target);if(control){touched.current=true;setLocal(nativeFieldError(control));}}}
+    onInput={e=>{const control=fieldControl(e.target);if(!control)return;if(touched.current||invalid){const next=nativeFieldError(control);setLocal(next);if(!next&&error)setEditedError(error);}}}>
     <label htmlFor={id}>{label}</label>
     {children({id,'aria-invalid':invalid?true:undefined,'aria-describedby':invalid||hint?`${id}-note`:undefined})}
-    {(invalid||hint)&&<small id={`${id}-note`} className={invalid?'atelier-field-error':undefined}>{invalid?'Revisa el valor indicado. ':''}{hint}</small>}
+    {(invalid||hint)&&<small id={`${id}-note`} className={invalid?'atelier-field-error':undefined}>{message}{message&&hint?' ':''}{hint}</small>}
   </div>;
 }
 export function ModelPicker({models,value,onChange,error,disabled=false,onlyActive=false}:{models:ReturnType<typeof usePage<Model>>;value:string;onChange:(v:string)=>void;error?:Problem|null;disabled?:boolean;onlyActive?:boolean}){

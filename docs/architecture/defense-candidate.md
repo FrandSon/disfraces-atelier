@@ -44,3 +44,13 @@ El estudiante debe poder explicar, modificar, ejecutar y defender el proyecto, s
 3. Registrar devolución con faltante USD 35 y garantía 30, verificar retención máxima 30 y excedente 5.
 4. Administrador consulta bitácora y dashboard; reautenticación y revocación.
 5. Simular pérdida de red y salida. Enseñar reportes CI, prueba de restore y matriz de evidencias; identificar pendientes de APK/TalkBack y piloto antes de declararlo listo.
+
+## RC3 · Defensa de acciones correctivas
+- **¿Por qué diferenciar vacío y cero?** Vacío es un dato transitorio sin decisión; cero significa ninguna pieza devuelta. Confundirlos puede generar un cargo indebido. El servidor valida las cantidades y calcula el cargo con valores pactados.
+- **¿Por qué confirmar una alternativa después de 409?** Una cotización no adquiere lock permanente sobre inventario. El servidor puede rechazar un conflicto tras cotizar, por lo que se mantiene contexto y se solicita elección explícita de una unidad compatible y nueva cotización.
+- **¿Por qué distinguir 403 proof_failed de 401?** Una sesión vigente puede presentar prueba equivocada sin volverse inválida; se impide la mutación pero se conserva borrador. Una sesión inválida nunca se usa y se purga acceso local.
+- **¿Cómo demuestras recuperación de cobro?** Se fuerza pérdida de respuesta tras HTTP 201 real; se consulta la clave original y el ticket confirmado. No se emite otra mutación al fallar una lectura. Idempotencia no sustituye control de concurrencia.
+- **¿Qué protege el ledger de clientes?** HMAC de carga exacta, ámbito cuenta/operación/clave; resultado sólo UUID. Cliente antiguo sin clave mantiene semántica anterior; el nuevo cliente la envía y puede recuperar.
+- **¿Qué diferencia bitácora y señales agregadas?** Detalle saneado sólo anexado y limitado; señales de mínimo observado acotadas en 248 posiciones, sin IP/cuenta y riesgo de último lote perdido. El resumen no revela identidades ni promete contar cada ataque.
+- **¿Por qué cursor firmado y corte temporal?** Mantiene filtros, usuario, límite y orden cronológico (fecha/id), evita mezclar eventos producidos después del corte o por la paginación. No es snapshot MVCC completo; puede existir una transacción tardía. No se sacrifica auditoría de consultas.
+- **¿Cómo sabes que un cambio de UX no perjudicó seguridad?** Revisión independiente de estándares/especificación, red→green, PostgreSQL real, reconocimiento de efectos, E2E y gates separados; aprobación física previa corresponde sólo a RC2.

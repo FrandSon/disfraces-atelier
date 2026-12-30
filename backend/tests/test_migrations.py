@@ -37,17 +37,26 @@ def test_migrated_head_is_immutable_and_has_owner_only_permissions(monkeypatch):
     try:
         with owner.connect() as c:
             assert c.scalar(text("SELECT session_user")) == "migraciones"
-            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0004_login_limit_retention"
+            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0005_audit_observability"
         with pytest.raises(RuntimeError, match="Downgrade"):
             command.downgrade(cfg, "-1")
         with owner.connect() as c:
-            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0004_login_limit_retention"
+            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0005_audit_observability"
         with runtime.connect() as c:
             assert c.scalar(text("SELECT session_user")) == "app_runtime"
             assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.alembic_version', 'SELECT')")) is False
             assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.alembic_version', 'UPDATE')")) is False
             assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.preauth_nonces', 'DELETE')")) is False
             assert c.scalar(text("SELECT has_function_privilege(current_user, 'atelier.purge_expired_auth()', 'EXECUTE')")) is False
+            # Agregados separados: no escritura directa, borrado ni alteración de bitácora.
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE"):
+                assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.audit_security_counts', :p)"), {"p":privilege}) is False
+                assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.audit_security_tracking', :p)"), {"p":privilege}) is False
+            assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.audit_security_daily', 'SELECT')")) is True
+            assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.audit_security_daily', 'UPDATE')")) is False
+            assert c.scalar(text("SELECT has_function_privilege(current_user, 'atelier.add_audit_security_counts(date,integer,integer,integer)', 'EXECUTE')")) is True
+            assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.audit_logs', 'UPDATE')")) is False
+            assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.audit_logs', 'DELETE')")) is False
         # No aceptar credenciales runtime como conexión de migración, ni fallback.
         monkeypatch.setenv("MIGRATION_DATABASE_URL", runtime_url.render_as_string(hide_password=False))
         with pytest.raises(RuntimeError, match="migraciones"):

@@ -3,7 +3,7 @@ import {isNative,nativeLogin,nativeRequest,nativeClear} from './nativeTransport'
 export type Role='empleado'|'administrador';
 export type FieldError={field:string;code:string};
 export class ApiError extends Error {
-  constructor(public status:number, public code:string, message:string, public fields:FieldError[]=[]) {
+  constructor(public status:number, public code:string, message:string, public fields:FieldError[]=[], public requestId?:string, public retryAfter?:number) {
     super(message); this.name='ApiError';
   }
 }
@@ -21,6 +21,8 @@ const messages:Record<string,string>={
   validation_error:'Revisa los campos indicados.',
   session_reset_required:'Cambia tu contraseña antes de continuar.',
   reauthentication_required:'Vuelve a autenticarte para confirmar.',
+  proof_failed:'No se pudo confirmar tu contraseña actual. Vuelve a intentarlo.',
+  password_policy:'La nueva contraseña no cumple las reglas indicadas. Elige otra.',
   version_conflict:'Los datos cambiaron. Actualiza y revisa.',
   quote_changed:'La cotización cambió. Solicita otra antes de confirmar.',
   unit_unavailable:'Una unidad ya no está disponible.',
@@ -37,17 +39,21 @@ const messages:Record<string,string>={
   network_error:'No se pudo confirmar la respuesta. Verifica el estado antes de reintentar.',
   cancelled:'Operación cancelada.',
 };
-type ErrorPayload={code?:unknown;fields?:unknown;message?:unknown};
+type ErrorPayload={code?:unknown;fields?:unknown;message?:unknown;request_id?:unknown;retry_after?:unknown};
 function sessionShape(value:unknown):value is Session {
   if(!value||typeof value!=='object')return false;
   const s=value as Partial<Session>;
   return typeof s.user_id==='string'&&(s.role==='empleado'||s.role==='administrador')&&typeof s.must_reset==='boolean'&&typeof s.expires_at==='string'&&Number.isFinite(Date.parse(s.expires_at))&&s.idle_seconds===1800;
 }
-function publicError(status:number,payload:unknown):ApiError {
+function publicError(status:number,payload:unknown,retryHeader?:string|null):ApiError {
   const obj=payload && typeof payload==='object'?payload as ErrorPayload:{};
   const code=typeof obj.code==='string' && Object.hasOwn(messages,obj.code)?obj.code:(status===401?'unauthenticated':status===403?'forbidden':status===404?'not_found':status===409?'conflict':status===422?'validation_error':status===429?'rate_limited':status===0?'network_error':'unavailable');
   const fields=Array.isArray(obj.fields)?obj.fields.filter((x):x is FieldError=>!!x&&typeof x==='object'&&typeof x.field==='string'&&typeof x.code==='string').slice(0,50):[];
-  return new ApiError(status,code,messages[code]??'No se pudo completar la operación.',fields);
+  const ref=typeof obj.request_id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(obj.request_id)?obj.request_id:undefined;
+  const retryValue=retryHeader??obj.retry_after;
+  const retry=typeof retryValue==='number'?retryValue:typeof retryValue==='string'&&/^[0-9]{1,6}$/.test(retryValue)?Number(retryValue):0;
+  const retryAfter=status===429&&Number.isSafeInteger(retry)&&retry>0&&retry<=999999?retry:undefined;
+  return new ApiError(status,code,messages[code]??'No se pudo completar la operación.',fields,ref,retryAfter);
 }
 const marker='atelier-local-signout';
 function rememberLocalLogout(){
@@ -91,7 +97,7 @@ export class AtelierApi implements ApiClient {
       const response=await fetch(url,{method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),body:options.body===undefined?undefined:JSON.stringify(options.body)});
       const result:unknown=response.status===204?undefined:await response.json().catch(()=>null);
       if(generation!==this.generation)throw publicError(0,{code:'cancelled'});
-      if(!response.ok)throw publicError(response.status,result);
+      if(!response.ok)throw publicError(response.status,result,response.headers.get('Retry-After'));
       if(url==='/api/v1/auth/me'||url==='/api/v1/auth/login'){
         const context=response.headers.get('X-Atelier-Session-Context');
         if(!context||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(context))throw publicError(503,null);

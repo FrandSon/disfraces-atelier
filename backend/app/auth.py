@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from .security import (Passwords, TOKEN_PATTERN, digest, key_digest, password_policy,
                        preauth_cookie, preauth_csrf, preauth_nonce, token)
 from .settings import Settings
+from .audit_observability import SuppressedBatch, safely_increment
 
 router = APIRouter(prefix="/api/v1")
 SESSION_COOKIE = "__Host-atelier_session"
@@ -132,8 +133,9 @@ async def audit(conn: AsyncConnection, request: Request, *, action: str,
         actor_id is None or action in {"auth.login_failed", "auth.login_locked", "auth.reset_failed"}
     )
     if anonymous_denial and not budget_reserved:
-        reservation = request.app.state.auth.reserve_anonymous_audit()
+        reservation = request.app.state.auth.reserve_anonymous_audit(in_transaction=True)
         if reservation is None:
+            await safely_increment(conn, suppressed=1, shard=UUID(request.state.request_id).int % 8)
             return
         suppressed_count = reservation
     safe = {k: v for k, v in (safe_details or {}).items() if k in _SAFE_KEYS and
@@ -200,9 +202,13 @@ class AuthService:
                         and (not settings.production or self.origin.startswith("https://")))
         self.passwords = Passwords() if self.enabled else None
         self._anonymous_budget = AnonymousAuditBudget()
+        self.suppressed_batch = SuppressedBatch()
 
-    def reserve_anonymous_audit(self) -> int | None:
-        return self._anonymous_budget.reserve()
+    def reserve_anonymous_audit(self, *, in_transaction: bool = False) -> int | None:
+        reservation = self._anonymous_budget.reserve()
+        if reservation is None and not in_transaction:
+            self.suppressed_batch.add()
+        return reservation
 
     def ready(self):
         if not self.enabled or self.engine is None or self.passwords is None:
@@ -319,11 +325,16 @@ async def lock_limits(conn, auth: AuthService, request: Request, account: str | 
     ip_key=key_digest(auth.secret,"ip" if context=="login" else context+"-ip",client_ip(request))
     ip,now=await lock_bucket(conn,"ip",ip_key,window=window)
     limits=[ip]
-    if retry_seconds(limits,now) or account is None:
+    if retry_seconds(limits,now):
+        await safely_increment(conn, blocked=1, shard=UUID(request.state.request_id).int % 8)
+        return limits,now
+    if account is None:
         return limits,now
     account_key=key_digest(auth.secret,"account" if context=="login" else context+"-account",account)
     item,now=await lock_bucket(conn,"account",account_key,window=window)
     limits.append(item)
+    if retry_seconds(limits,now):
+        await safely_increment(conn, blocked=1, shard=UUID(request.state.request_id).int % 8)
     return limits,now
 
 def retry_seconds(limits: list[Limit], now: datetime) -> int:
@@ -736,9 +747,9 @@ async def change_password(request: Request,body: ChangePassword,principal: Princ
     if wait:
         fail(429,retry=wait)
     if denied:
-        fail(401)
+        fail(403,"proof_failed")
     if policy_invalid:
-        fail(422)
+        fail(422,"password_policy")
     response=Response(status_code=204)
     if principal.client=="web":
         clear_cookie(response,SESSION_COOKIE)
@@ -787,7 +798,7 @@ async def reset_impl(request: Request,body: ResetPassword,client: str):
     if denied:
         fail(401)
     if invalid_policy:
-        fail(422)
+        fail(422,"password_policy")
     response=Response(status_code=204)
     if client=="web":
         clear_cookie(response,PRE_COOKIE)
@@ -842,7 +853,9 @@ async def reauthenticate(request: Request,body: Reauthenticate,principal: Princi
                             safe_details={"purpose":body.purpose})
     if wait:
         fail(429,retry=wait)
-    if denied or raw is None:
+    if denied:
+        fail(403,"proof_failed")
+    if raw is None:
         fail(401)
     return {"reauth_token":raw,"expires_at":utc(expiry)}
 

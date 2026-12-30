@@ -3,6 +3,7 @@ import {beforeEach,describe,expect,it,vi} from 'vitest';
 const calls = vi.hoisted(() => ({login:vi.fn(),request:vi.fn(),clear:vi.fn()}));
 vi.mock('@capacitor/core',()=>({Capacitor:{isNativePlatform:()=>true},registerPlugin:()=>calls}));
 import {nativeClear,nativeLogin,nativeRequest,NativeTransportError} from './nativeTransport';
+import {AtelierApi} from './api';
 
 beforeEach(()=>{vi.clearAllMocks()});
 describe('transporte nativo estrecho',()=>{
@@ -41,4 +42,19 @@ describe('transporte nativo estrecho',()=>{
     await expect(nativeRequest('/health')).rejects.toBeInstanceOf(NativeTransportError);
     try {await nativeRequest('/health')}catch(error){expect(String(error)).not.toContain('contenido privado')}
   });
+});
+
+it('transporta prueba fallida y espera segura, sin perder sesión ante 403',async()=>{
+ const api=new AtelierApi(),lost=vi.fn();api.setSessionLost(lost);api.setReauthPrompt(async()=>'Frase de prueba');
+ calls.request.mockResolvedValue({status:403,body:{code:'proof_failed'}});
+ await expect(api.request('/users',{method:'POST',body:{username:'sintetico',role:'empleado'},reauthPurpose:'createUser'})).rejects.toMatchObject({status:403,code:'proof_failed'});
+ expect(calls.request).toHaveBeenCalledTimes(1);
+ expect(calls.request.mock.calls[0]?.[0]?.path).toBe('/api/v1/auth/reauthenticate');
+ expect(lost).not.toHaveBeenCalled();expect(calls.clear).not.toHaveBeenCalled();
+ const id='11111111-1111-4111-8111-111111111111';
+ calls.request.mockResolvedValue({status:429,body:{code:'rate_limited',retry_after:17,request_id:id}});
+ await expect(api.request('/auth/password',{method:'POST',body:{}})).rejects.toMatchObject({status:429,retryAfter:17,requestId:id});
+ calls.request.mockResolvedValue({status:401,body:{code:'unauthenticated'}});
+ await expect(api.request('/auth/me')).rejects.toMatchObject({status:401});
+ expect(lost).toHaveBeenCalledOnce();expect(calls.clear).toHaveBeenCalledOnce();
 });

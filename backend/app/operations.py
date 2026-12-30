@@ -1,4 +1,4 @@
-"""Atomic exact-response idempotency for the financial mutation interface."""
+"""Atomic exact-response idempotency for confirmed mutations."""
 from dataclasses import dataclass
 import hashlib
 import hmac
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 OPERATIONS = frozenset({
     "createTicket", "cancelTicket", "deliverTicket", "extendTicket", "reassignUnit",
-    "receiveReturn", "settleReturn", "reversePayment",
+    "receiveReturn", "settleReturn", "reversePayment", "createCustomer",
 })
 # Untrusted details must not be embedded in the replay ledger.
 _FORBIDDEN = frozenset({"password","current_password","new_password","token","csrf","secret","email","phone","address","receipt_reference","payment_reference","customer_name"})
@@ -147,7 +147,10 @@ def operation_router() -> APIRouter:
             if record["result_id"] is None or record["result_status"] is None:
                 raise HTTPException(status_code=409, detail="idempotency_conflict")
             rid = record["result_id"]
-            if operation == "receiveReturn":
+            if operation == "createCustomer":
+                typ = "customer"
+                result = (await conn.execute(text("SELECT NULL::uuid AS ticket_id,NULL::uuid AS return_id FROM atelier.customers WHERE id=:id"), {"id": rid})).mappings().one_or_none()
+            elif operation == "receiveReturn":
                 typ = "return"
                 result = (await conn.execute(text("SELECT ticket_id,id AS return_id FROM atelier.returns WHERE id=:id"), {"id": rid})).mappings().one_or_none()
             elif operation == "settleReturn":
@@ -162,6 +165,6 @@ def operation_router() -> APIRouter:
             if result is None:
                 raise HTTPException(status_code=404)
             return {"status":"completed","operation":operation,"resource_type":typ,"resource_id":str(rid),
-                    "response_code":record["result_status"],"ticket_id":str(result["ticket_id"]),
+                    "response_code":record["result_status"],"ticket_id":str(result["ticket_id"]) if result["ticket_id"] else None,
                     "return_id":str(result["return_id"]) if result["return_id"] else None}
     return router

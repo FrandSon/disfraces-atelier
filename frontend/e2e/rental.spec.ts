@@ -28,9 +28,11 @@ test('real direct rental, missing piece and deposit settlement through UI',async
   await page.getByRole('button',{name:'Consultar ticket'}).click();
   await page.getByLabel('Cantidad devuelta').fill('0');
   await page.getByLabel('Condición de la pieza').selectOption('faltante');
+  await page.getByRole('checkbox',{name:/Confirmo las cantidades/}).check();
   await page.getByRole('button',{name:'Registrar recepción'}).click();
   await expect(page.getByRole('heading',{name:'Devolución registrada'})).toBeVisible();
   await expect(page.getByText('USD 5.00',{exact:true})).toBeVisible();
+  await page.getByLabel('Estado final').selectOption('danado');
   await page.getByLabel('Motivo de disposición').fill('Inspección sintética');
   await page.getByLabel('Referencia del recibo de liquidación').fill('liq-'+sku);
   await page.getByRole('checkbox',{name:/Confirmo los importes/}).check();

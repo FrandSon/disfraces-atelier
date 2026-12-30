@@ -434,3 +434,33 @@ def test_web_tab_context_rejects_new_cookie_before_read_or_csrf_rotation():
                 assert stale.status_code==401 and stale.json()["code"]=="session_changed"
                 assert (await web.get("/api/v1/auth/me")).json()["username"]==second
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize('channel',['web','android'])
+def test_mistyped_authenticated_proof_preserves_session_and_rejects_mutation(channel):
+    async def exercise():
+        app=create_app(settings_real())
+        async with app.router.lifespan_context(app):
+            name,_=await seed(app,'administrador')
+            async with client_for(app,'127.0.0.40') as client:
+                if channel=='web':
+                    csrf=await client.get('/api/v1/auth/csrf')
+                    signed=await client.post('/api/v1/auth/login',json=payload(name),headers={'Origin':ORIGIN,'X-CSRF-Token':csrf.json()['csrf']})
+                    assert signed.status_code==200
+                    auth={'Origin':ORIGIN,'X-CSRF-Token':signed.json()['csrf'],'X-Atelier-Session-Context':signed.headers['x-atelier-session-context']}
+                else:
+                    auth=auth_header(await login(client,name))
+                bad=await client.post('/api/v1/auth/password',headers=auth,json={'current_password':'Prueba incorrecta','new_password':NEW_PASSWORD})
+                assert bad.status_code==403 and bad.json()['code']=='proof_failed'
+                assert (await client.get('/api/v1/auth/me',headers=auth)).status_code==200
+                failed=await client.post('/api/v1/auth/reauthenticate',headers=auth,json={'current_password':'Prueba incorrecta','purpose':'createUser'})
+                assert failed.status_code==403 and failed.json()['code']=='proof_failed'
+                assert 'reauth_token' not in failed.json()
+                denied=await client.post('/api/v1/users',headers=auth,json={'username':'test-'+secrets.token_hex(8),'role':'empleado'})
+                assert denied.status_code==403 and denied.json()['code']=='reauthentication_required'
+                valid=await client.post('/api/v1/auth/reauthenticate',headers=auth,json={'current_password':PASSWORD,'purpose':'createUser'})
+                assert valid.status_code==200
+                assert (await client.post('/api/v1/auth/logout',headers=auth)).status_code==204
+                invalid=await client.post('/api/v1/auth/reauthenticate',headers=auth,json={'current_password':PASSWORD,'purpose':'createUser'})
+                assert invalid.status_code==401 and invalid.json()['code']=='unauthenticated'
+    asyncio.run(exercise())

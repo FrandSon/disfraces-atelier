@@ -51,9 +51,11 @@ test('keyboard-only reservation, delivery and settlement on desktop',async({page
   await activate(page,page.getByRole('button',{name:'Consultar ticket'}));
   await enter(page,page.getByLabel('Cantidad devuelta'),'0');
   await select(page,page.getByLabel('Condición de la pieza'),'faltante');
+  await activate(page,page.getByRole('checkbox',{name:/Confirmo las cantidades/}),'Space');
   await activate(page,page.getByRole('button',{name:'Registrar recepción'}));
   await expect(page.getByRole('heading',{name:'Devolución registrada'})).toBeVisible();
   await expect(page.getByText('USD 5.00',{exact:true})).toBeVisible();
+  await select(page,page.getByLabel('Estado final'),'danado');
   await enter(page,page.getByLabel('Motivo de disposición'),'Inspeccion sintetica');
   await enter(page,page.getByLabel('Referencia del recibo de liquidación'),'key-liq-'+sku);
   await activate(page,page.getByRole('checkbox',{name:/Confirmo los importes/}),'Space');
