@@ -23,7 +23,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12.16'
-      - run: python -m pip install --only-binary=:all: -r backend/requirements.txt -r backend/requirements-migrations.txt
+      - run: |
+          python -m pip install --only-binary=:all: -r backend/requirements.txt -r backend/requirements-migrations.txt
       - name: Migrar exclusivamente base sintética autorizada
         env:
           ATELIER_SYNTHETIC_PILOT: '1'
