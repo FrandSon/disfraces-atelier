@@ -73,10 +73,29 @@ def main():
     finally:
         engine.dispose()
 
+def safe_failure_class(exc):
+    # Never print provider strings/URI/password. Categorize within an allowlist.
+    msg = str(getattr(exc, "orig", exc)).lower()
+    if "password authentication failed" in msg or "authentication failed" in msg or "no password supplied" in msg:
+        return "authentication"
+    if "certificate" in msg or "sslrootcert" in msg or "ssl error" in msg:
+        return "tls_certificate"
+    if "could not translate host name" in msg or "name resolution" in msg or "could not resolve" in msg:
+        return "dns"
+    if "timeout" in msg or "timed out" in msg:
+        return "timeout"
+    if "connection refused" in msg or "network is unreachable" in msg or "connection reset" in msg:
+        return "connection"
+    if "not permitted to log in" in msg or "permission denied" in msg or "not allowed" in msg:
+        return "permission"
+    if "endpoint" in msg:
+        return "endpoint"
+    return "other"
+
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
         code = getattr(getattr(exc, "orig", exc), "sqlstate", None)
-        print(f"PILOT RC3 MIGRATION FAILED: {type(exc).__name__}; sqlstate={code or 'n/a'}", file=sys.stderr)
+        print(f"PILOT RC3 MIGRATION FAILED: {type(exc).__name__}; sqlstate={code or 'n/a'}; class={safe_failure_class(exc)}", file=sys.stderr)
         raise SystemExit(1) from None
