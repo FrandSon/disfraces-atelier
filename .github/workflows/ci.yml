@@ -154,6 +154,10 @@ jobs:
           echo "::add-mask::$APP_AUTH_SECRET"
           export APP_ORIGIN=http://127.0.0.1:8000
           export PYTHONPATH="$PWD/backend"
+          export ATELIER_E2E_USERNAME="e2e-$(openssl rand -hex 5)"
+          export ATELIER_E2E_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ATELIER_E2E_PASSWORD"
+          python backend/scripts/seed_browser_lab.py
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/atelier-ci-api.log 2>&1 &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT

@@ -1,0 +1,31 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('real administrator dashboard, personnel reauth and private audit',async({page},info)=>{
+  const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
+  test.skip(!username||!password,'Only disposable seeded lab');
+  await page.goto('/');
+  await page.getByLabel('Usuario').fill(username!+'-admin');
+  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  const nav=page.getByRole('navigation',{name:'Navegación principal'});
+  await expect(nav).toBeVisible();
+  await page.getByRole('button',{name:'Consultar indicadores'}).click();
+  await expect(page.getByRole('heading',{name:'Indicadores del período'})).toBeVisible();
+  await page.getByRole('button',{name:'Consultar bitácora'}).click();
+  await expect(page.getByText('auth.login_success · Éxito').first()).toBeVisible();
+  await nav.getByRole('button',{name:'Administración'}).click();
+  await page.getByLabel('Nuevo nombre de usuario').fill(username!+(info.project.name==='mobile-320'?'-new-m':'-new-d'));
+  await page.getByRole('checkbox',{name:'Confirmo la creación de esta cuenta.'}).check();
+  await page.getByRole('button',{name:'Crear cuenta',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Confirma tu identidad'});
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Contraseña actual').fill(password!);
+  await dialog.getByRole('button',{name:'Confirmar',exact:true}).click();
+  await expect(page.getByRole('heading',{name:/Código de activación/})).toBeVisible();
+  await page.getByRole('button',{name:'Ocultar código'}).click();
+  await expect(page.getByRole('heading',{name:/Código de activación/})).toHaveCount(0);
+  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+  expect(results.violations.filter(v=>v.impact==='critical'||v.impact==='serious')).toEqual([]);
+  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+});

@@ -1,14 +1,35 @@
 apply plugin: 'com.android.application'
 
+// Origen público de API aprobado al compilar. Vacío = APK sin backend configurado.
+// No se acepta URL del WebView, secreto, ruta, redirección ni origen mutable.
+def rawApiOrigin = System.getenv('VITE_ATELIER_API_ORIGIN') ?: ''
+def apiOrigin = ''
+if (!rawApiOrigin.isEmpty()) {
+    try {
+        def uri = new java.net.URI(rawApiOrigin)
+        if (uri.scheme != 'https' || !uri.host || uri.userInfo != null ||
+            uri.rawQuery != null || uri.rawFragment != null ||
+            !(uri.rawPath in ['', '/']) || (uri.port != -1 && (uri.port < 1 || uri.port > 65535)) ||
+            !(uri.rawAuthority ==~ /[A-Za-z0-9.\[\]:-]+/)) {
+            throw new IllegalArgumentException('invalid origin')
+        }
+        apiOrigin = "https://${uri.rawAuthority}"
+    } catch (Exception ignored) {
+        throw new GradleException('VITE_ATELIER_API_ORIGIN debe ser un origen HTTPS sin ruta ni credenciales.')
+    }
+}
+
 android {
     namespace = "com.atelier.academic"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId "com.atelier.academic"
+        buildConfigField "String", "ATELIER_API_ORIGIN", '"' + apiOrigin + '"'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.4.0"
+        versionCode 2
+        versionName "0.6.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -36,6 +57,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Cliente dedicado sin CookieJar, independiente de CapacitorHttp/WebView.
+    implementation 'com.squareup.okhttp3:okhttp:5.5.1'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

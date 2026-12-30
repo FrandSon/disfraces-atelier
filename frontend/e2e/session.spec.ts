@@ -1,0 +1,61 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('real employee login, accessible inventory, no admin access, logout and reload',async({page})=>{
+  const username=process.env.ATELIER_E2E_USERNAME;
+  const password=process.env.ATELIER_E2E_PASSWORD;
+  test.skip(!username||!password,'Only an explicitly seeded synthetic PostgreSQL lab user');
+  await page.goto('/');
+  await page.getByLabel('Usuario').fill(username!);
+  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Inventario',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Administración',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Tablero y auditoría'})).toHaveCount(0);
+  const denied=await page.request.get('/api/v1/audit');
+  expect(denied.status()).toBe(403);
+  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+  expect(results.violations.filter(v=>v.impact==='critical'||v.impact==='serious')).toEqual([]);
+  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toHaveCount(0);
+  expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
+});
+
+test('offline signout purges local UI and does not restore old session after reload',async({page,context})=>{
+  const username=process.env.ATELIER_E2E_USERNAME;
+  const password=process.env.ATELIER_E2E_PASSWORD;
+  test.skip(!username||!password,'Only an explicitly seeded synthetic PostgreSQL lab user');
+  await page.goto('/');
+  await page.getByLabel('Usuario').fill(username!);
+  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
+  expect(await page.evaluate(async()=>{
+    const keys=await caches.keys();
+    const entries=(await Promise.all(keys.map(async key=>(await(await caches.open(key)).keys()).map(r=>new URL(r.url).pathname)))).flat();
+    return entries.some(path=>path==='/api'||path.startsWith('/api/'));
+  })).toBe(false);
+  await context.setOffline(true);
+  await expect(page.getByText('Sin conexión. No puedes registrar cambios.')).toBeVisible();
+  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeDisabled();
+  await context.setOffline(false);
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Iniciar sesión',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toHaveCount(0);
+  // Login after offline logout must explicitly revoke the previous cookie session first.
+  await page.getByLabel('Usuario').fill(username!);await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
+  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+});

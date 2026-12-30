@@ -67,7 +67,7 @@ jobs:
           [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
           printf '%s  %s\n' "$expected" gradle/wrapper/gradle-wrapper.jar | sha256sum --check
           ./gradlew --no-daemon --version
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
       - name: Verificar firma y huella del APK
         run: |
           apk="android/app/build/outputs/apk/debug/app-debug.apk"
