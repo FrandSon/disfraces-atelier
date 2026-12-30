@@ -36,10 +36,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Preparar SDK Android 36
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Verificar SDK Android 36
         run: |
           command -v sdkmanager
-          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools' </dev/null
           java -version
           test -x "${ANDROID_HOME:?Android SDK no disponible}/build-tools/36.0.0/apksigner"
       - run: npm ci

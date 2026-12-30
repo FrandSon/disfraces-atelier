@@ -16,10 +16,10 @@ Consulta HEAD oficial Docker Registry de manifiestos OCI, HTTP 200, 30-12-2026 U
 | Imagen | Versión verificada | Digest índice fijado |
 |---|---|---|
 | `node:24.24.0-bookworm-slim` | NODE_VERSION=24.24.0 | `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202` |
-| `python:3.12-slim-bookworm` | PYTHON_VERSION=3.12.16 | `sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2` |
+| `python:3.12-alpine3.25` | PYTHON_VERSION=3.12.16 | `sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc` |
 | `postgres:16-bookworm` | PG_VERSION=16.16-1.pgdg12+1 | `sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa` |
 
-Actualizar digests mediante PR revisado, escaneo vulnerabilidades y retest; no congelar parche indefinidamente. PG16.2 fue sólo la versión local portable que verificó SQL F2. Este digest PG16.16 debe verificarse en integración/CI y no acredita automáticamente compatibilidad de Neon.
+La variante runtime Alpine sustituye Debian 12 tras fallo Trivy en PR #1; ver [remediación](container-remediation.md). Mantiene Python 3.12 y usuarios/health/puertos; cuatro paquetes de la base Alpine se actualizan a versiones firmadas fijadas tras escaneo directo de base (4 HIGH); no altera el umbral. Actualizar digests mediante PR revisado, escaneo vulnerabilidades y retest; no congelar parche indefinidamente. PG16.2 fue sólo la versión local portable que verificó SQL F2. Este digest PG16.16 debe verificarse en integración/CI y no acredita automáticamente compatibilidad de Neon.
 
 ## Probar en entorno Docker autorizado
 

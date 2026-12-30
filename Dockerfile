@@ -7,16 +7,24 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-# Imagen oficial: Python 3.12.16 verificado en metadatos linux/amd64.
-FROM python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2 AS runtime
+# Remediación RDS-03: Alpine 3.25 oficial, Python 3.12.16, digest OCI verificado.
+# Las ruedas CP312 musllinux de requirements.txt se verificaron sin compilador.
+FROM python:3.12-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_WEB_DIR=/app/web
 WORKDIR /app
 COPY backend/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt \
-    && groupadd --system --gid 10001 atelier \
-    && useradd --system --uid 10001 --gid 10001 --no-create-home atelier
+# Trivy sobre el digest base detectó dos CVE HIGH en cuatro paquetes.
+# Parches exactos del repositorio estable oficial v3.25; apk verifica firmas.
+RUN apk add --no-cache \
+      busybox=1.38.0-r13 \
+      busybox-binsh=1.38.0-r13 \
+      ssl_client=1.38.0-r13 \
+      sqlite-libs=3.54.1-r1
+RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt \
+    && addgroup -S -g 10001 atelier \
+    && adduser -S -D -H -u 10001 -G atelier atelier
 COPY --chown=10001:10001 backend/app/ ./app/
 COPY --chown=10001:10001 --from=frontend-build /build/frontend/dist/ ./web/
 USER 10001:10001

@@ -221,6 +221,21 @@ jobs:
           "$work/trivy" image --format cyclonedx --output build-evidence/container.cdx.json atelier-ci:local
           "$work/trivy" config --severity HIGH,CRITICAL --exit-code 1 Dockerfile
           "$work/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 atelier-ci:local
+      - name: Prueba de humo Docker Compose (imagen ya escaneada)
+        run: |
+          export ATELIER_PG_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export ATELIER_MIGRATIONS_PASSWORD="$(openssl rand -hex 24)"
+          export ATELIER_RUNTIME_PASSWORD="$(openssl rand -hex 24)"
+          for secret in "$ATELIER_PG_ADMIN_PASSWORD" "$ATELIER_MIGRATIONS_PASSWORD" "$ATELIER_RUNTIME_PASSWORD"; do echo "::add-mask::$secret"; done
+          override="$(mktemp)"
+          printf 'services:\n  app:\n    image: atelier-ci:local\n' > "$override"
+          compose=(docker compose -p atelierci -f compose.yaml -f "$override")
+          trap '"${compose[@]}" down -v --remove-orphans; rm -f "$override"' EXIT
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --no-build --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:8000/api/v1/health | python -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok"}'
+          curl -fsS http://127.0.0.1:8000/ -o /tmp/atelier-ci-index.html
+          grep -q '<div id="root">' /tmp/atelier-ci-index.html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && vars.ATELIER_ARTIFACTS_OK == 'true'
         with:
