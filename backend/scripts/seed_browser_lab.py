@@ -34,7 +34,7 @@ try:
                            {"c":customer,"name":"Cliente E2E "+username})
         connection.execute(text("""INSERT INTO atelier.tariff_versions(model_id,valid_from,base_days,base_price,extra_day,late_day,cleaning,repair,advance_pct,deposit,author_id)
             VALUES(:m,(now() AT TIME ZONE 'America/Guayaquil')::date,1,15,5,5,10,10,0,30,:u)"""),{"m":model,"u":uid})
-        for suffix in ("M","D"):
+        for suffix in ("M","D","K"):
             unit=uuid4()
             connection.execute(text("INSERT INTO atelier.units(id,model_id,sku,size) VALUES(:id,:m,:sku,'M')"),{"id":unit,"m":model,"sku":username.upper()+"-"+suffix})
             connection.execute(text("INSERT INTO atelier.components(unit_id,name,expected_qty,condition,replacement_cost) VALUES(:u,'Pieza E2E',1,'bueno',35)"),{"u":unit})

@@ -77,11 +77,65 @@ jobs:
           cp "$apk" ../build-evidence/atelier-debug.apk
           (cd ../build-evidence && sha256sum atelier-debug.apk > atelier-debug.apk.sha256)
           git rev-parse HEAD > ../build-evidence/commit.txt
+      - name: Instalación y arranque Android en emulador de CI
+        run: |
+          set -euo pipefail
+          # Runner público estándar, nunca emulador/SDK en el PC del estudiante.
+          # Sin KVM se registra explícitamente NE (no prueba física).
+          if [[ ! -c /dev/kvm ]]; then
+            echo "NE: runner sin KVM; instalación física pendiente." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          sudo chmod 600 /dev/kvm
+          sdkmanager "emulator" "system-images;android-35;default;x86_64" >/tmp/atelier-sdk.log 2>&1
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          printf 'no\n' | avdmanager create avd --force --name atelier-ci --package "system-images;android-35;default;x86_64"
+          emulator -avd atelier-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/atelier-emulator.log 2>&1 &
+          emu_pid=$!
+          trap 'adb -e emu kill >/dev/null 2>&1 || true; kill "$emu_pid" 2>/dev/null || true' EXIT
+          timeout 180 adb -e wait-for-device
+          ready=0
+          for i in {1..90}; do
+            if [[ "$(adb -e shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          adb -e shell input keyevent 82
+          adb -e install android/app/build/outputs/apk/debug/app-debug.apk
+          adb -e shell am start -W -n com.atelier.academic/.MainActivity
+          adb -e shell pidof com.atelier.academic >/dev/null
+          # Verificación de superficie real WebView sin credenciales, datos ni red externos.
+          ready=0
+          for i in {1..12}; do
+            adb -e shell uiautomator dump /sdcard/atelier-ci.xml >/dev/null 2>&1 || true
+            adb -e shell cat /sdcard/atelier-ci.xml > /tmp/atelier-ci.xml 2>/dev/null || true
+            if grep -q "Bienvenido a Atelier" /tmp/atelier-ci.xml; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          echo "PASS emulador API35: APK instalado y pantalla de acceso presente; no equivale a dispositivo físico." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$VITE_ATELIER_API_ORIGIN" ]]; then
+            # Sin origen aprobado, sólo verificar rechazo local del transporte.
+            read -r x y < <(python -c 'import re,xml.etree.ElementTree as E; n=next(n for n in E.parse("/tmp/atelier-ci.xml").iter("node") if n.get("text")=="Comprobar conexión" or n.get("content-desc")=="Comprobar conexión"); a,b,c,d=map(int,re.findall("[0-9]+",n.get("bounds"))); print((a+c)//2,(b+d)//2)')
+            adb -e shell input tap "$x" "$y"
+            ready=0
+            for i in {1..10}; do
+              adb -e shell uiautomator dump /sdcard/atelier-ci.xml >/dev/null 2>&1 || true
+              adb -e shell cat /sdcard/atelier-ci.xml > /tmp/atelier-ci.xml 2>/dev/null || true
+              if grep -q "Servidor HTTPS no configurado" /tmp/atelier-ci.xml; then ready=1; break; fi
+              sleep 2
+            done
+            test "$ready" = 1
+            echo "PASS diagnóstico nativo: origen no configurado, no hay conexión externa." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Resumen verificable sin almacenamiento
         run: |
           test "$(stat -c%s ../build-evidence/atelier-debug.apk)" -le 52428800
-          cat ../build-evidence/atelier-debug.apk.sha256 >> "$GITHUB_STEP_SUMMARY"
-          cat ../build-evidence/commit.txt >> "$GITHUB_STEP_SUMMARY"
+          (cd ../build-evidence && sha256sum --check atelier-debug.apk.sha256)
+          stat -c "%s bytes" ../build-evidence/atelier-debug.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          cat ../build-evidence/atelier-debug.apk.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          cat ../build-evidence/commit.txt | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: vars.ATELIER_ARTIFACTS_OK == 'true'
         with:

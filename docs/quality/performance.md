@@ -49,3 +49,22 @@ Abrir no conformidad de rendimiento (BE/DB/QA): la emisión excede en 17.84% el 
 Se reemplazó NullPool por `AsyncAdaptedQueuePool` de SQLAlchemy: máximo cinco conexiones por **proceso** (`pool_size=5`, `max_overflow=0`), espera de adquisición máxima de 2 s, comprobación de conexión antes de préstamo (`pool_pre_ping=True`) y reciclado a 300 s. El pool devuelve la conexión con rollback de estado transaccional residual; las operaciones siguen utilizando su propia transacción y todas las verificaciones previas (roles, locks y auditoría) permanecen intactas. Se conserva validación TLS verify-full y rol app_runtime de producción, connect_timeout de 2 s y statement_timeout de 1000 ms; /health conserva límite de concurrencia y deadline. El límite de pool se multiplica por número de workers/instancias, por lo que verificar cuota Neon y número de procesos antes de despliegue.
 
 Ensayo corto posterior: 15 s, cinco usuarios, 1000 unidades, 15 consultas/cotizaciones/emisiones válidas, cero fallos; p95 disponibilidad 168.257 ms, cotización 163.199 ms, emisión 446.540 ms, ciclo completo 731.057 ms. **Solo ensayo de funcionamiento**, no aprueba el criterio de 600 s. Se inició repetición completa en otra instancia PostgreSQL desechable bajo la configuración candidata.
+
+## Retest completo con corrección candidata — 30/12/2026
+
+La repetición de diez minutos usó una instancia desechable distinta con PostgreSQL 16.2, migración Alembic 0004 y la corrección de pool. Mismo método de medida, cinco usuarios distintos, 1000 unidades, intervalo de 5 s. Ejecución sobre el árbol de trabajo F7 iniciado en Git `1a4229aca4230353b07a2c8cf70358c1fffc13cb`; SHA-256 de archivos Python de aplicación backend + migraciones al inicio:
+
+`54fa9650055b7ed0ab40ec8e69cb36904224d798cb807f63641fa7f67ee85c81`
+
+| Métrica | Muestras válidas | p50 (ms) | p95 (ms) | Máximo (ms) | Resultado |
+|---|---:|---:|---:|---:|---|
+| Disponibilidad | 600/600, HTTP 200 | 87.253 | **186.001** | 508.408 | **Aprobado** |
+| Cotización | 600/600, HTTP 200 | 117.127 | 218.820 | 616.593 | Complementario |
+| Emisión | 600/600, HTTP 201 | 154.693 | **290.806** | 819.323 | **Aprobado** |
+| Ciclo disponibilidad→cotización→emisión | 600/600 | 371.603 | 712.791 | 1073.877 | Complementario |
+
+Duración **600.001 s**, cinco usuarios × 120 rondas, 300 reservas y 300 alquileres inmediatos, **cero fallos y rondas omitidas**. La primera respuesta health + arranque local fue 188.332 ms. Código de salida 0, `pass_thresholds: true`. Evidencia agregada: [performance-pool-results-2026-12-30.json](performance-pool-results-2026-12-30.json).
+
+**RNF-03, p95 en laboratorio cálido: aprobado.** El p95 de emisión bajó de 589.187 a 290.806 ms (50.64% menos) y disponibilidad de 313.539 a 186.001 ms (40.68% menos). Esta evidencia demuestra el resultado después del cambio; no aísla causalmente el coste de cada consulta/conexión. La aplicación sigue siendo transaccional y su regresión de integridad debe mantenerse verde en CI. No se afirma que esos tiempos se reproduzcan en Render/Neon ni que el arranque frío remoto esté verificado. La capacidad real depende de recursos, separación de red entre proveedores, número de procesos y límites de conexiones del plan seleccionado.
+
+Se volvió a calcular la misma huella de contenido a partir del árbol Git del RC `7f601dd` (archivos directos `backend/app/*.py` y `backend/migrations/versions/*.py`, ordenados por ruta y concatenados como ruta UTF-8, NUL, bytes). Coincidió **exactamente** con la huella registrada de la repetición; por tanto el código Python y las migraciones de ese RC son los mismos que se midieron.

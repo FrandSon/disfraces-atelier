@@ -92,7 +92,7 @@
 |---|---|---|---|---|---|---|
 | RNF-01 · Ap. §§3,5 | A: DB alcanzable | Capas independientes web/APK→API→DB, Compose red interna y sin 5432 publicada; production free-tier sin red privada entre proveedores, TLS verificado/secreto alta entropía/RBAC SQL. | V16,V20,V34 | D, SQL, MAN, CI | ARQ/CI B03/B16 | [EP · laboratorio; entorno externo pendiente](build/promotion-runbook.md) |
 | RNF-02 · Ap. §3,6 | A: fallo recuperación | RPO ≤24 h y RTO ≤2 h medidos con copia externa privada restaurada; comprobar plan/equipo, no prometer PITR/retención sin evidencia. | V37 | OPS | DB/CI B15 | [EP · restore local; RPO/RTO externo pendiente](db/recovery.md) |
-| RNF-03 · Ap. §§3,6 | A: demora/DoS | p95 caliente <500 ms consultas/emisión con 5 concurrentes 10 min y 1000 unidades ficticias; arranque frío separado; payload JSON ≤1 MiB también chunked. | V21,V39 | MAN, API | BE/QA B03/B14 | [EP · rendimiento local; frío remoto pendiente](quality/performance.md) |
+| RNF-03 · Ap. §§3,6 | A: demora/DoS | p95 caliente <500 ms consultas/emisión con 5 concurrentes 10 min y 1000 unidades ficticias; arranque frío separado; payload JSON ≤1 MiB también chunked. | V21,V39 | MAN, API | BE/QA B03/B14 | [EP · rendimiento local PASS; frío remoto pendiente](quality/performance.md) |
 | RNF-04 · Ap. §§3,7 | A: plataforma excluida | Chrome/Edge/Firefox/Safari actuales (versiones anotadas), 320px–desktop; PWA solo donde instalación compatible, web funcional en resto, APK independiente e instalación verificada. | T07,T09,T12,V40 | UI, AND, MAN, CI | FE/AND B12/B13 | [EP · Chromium; Android y otros navegadores pendientes](quality/phase7-audit.md) |
 
 ## Cruce de amenazas STRIDE y pruebas

@@ -106,7 +106,7 @@ No guardar capturas con claves, cookies, tokens, PII ni dumps privados. Al publi
 | T03/T04 | PASS parcial pruebas API/DB precio, anticipo, snapshot e idempotencia; evidencia [F5](../build/backend-phase5.md). | Confirmar escenario integral en todos clientes. |
 | T05 | PASS API/PG y Chromium real flujo alquiler/devolución/liquidación 35/30/5 (320/1280); duplicados de cargos rechazados. | Repetir físico. |
 | T06 | PASS API/RBAC y E2E empleado/admin. | Examinar cada acción admin y dispositivo. |
-| T07 | EP: axe tags A/AA, 320/1280, reflow 200%/spacing y foco. [Matriz](wcag-plan.md). | Lector AT, TalkBack, zoom real y todos estados. |
+| T07 | EP: axe tags A/AA, 320/1280, reflow 200%/spacing, foco y prueba reserva→entrega→liquidación únicamente teclado PASS. [Matriz](wcag-plan.md). | Lector AT, TalkBack, zoom real y todos estados. |
 | T08/T10 | EP web: offline logout, bloqueo por inactividad, cache sin API y eventos de restauración. [F7](phase7-audit.md). | BFCache real, APK físico, revocación y red entre clientes. |
 | T09 | PASS build debug previo CI #2, firma v2/hash. F6 Android CI #4 falló por dependencia SDK; corregido, verificar RC. | APK descargable, instalación/actualización real. |
 | T11 | EP API replay idempotente y recuperación de intención; sin duplicación observada. | Interrupción física y reintento entre clientes. |
@@ -114,7 +114,7 @@ No guardar capturas con claves, cookies, tokens, PII ni dumps privados. Al publi
 | V16/V34/V32/V33 | PASS PG16 real, migraciones, Gitleaks, SCA y Trivy en CI previo; candidato necesita repetir. | Gates finales de SHA candidato y protección de main. |
 | V24–V26 | EP WCAG 55 criterios individualizados y corrección CAPA. | AT real, formato/flujo completo. |
 | V37 | PASS local 26 tablas, age, rechazo manipulación, recuperación de sesiones invalidadas. [Evidencia](../db/recovery.md). | Cifrado/almacenamiento privado diario real y restauración mensual. |
-| V39 | Ver [medición local](performance.md); arranque local no equivale a Render. | Frío remoto y carga en infraestructura autorizada. |
+| V39 | PASS objetivo local tras CAPA: 600 s, 5 usuarios, 1.000 unidades, consulta p95 186.001ms y emisión 290.806ms; [medición local](performance.md). Arranque local no equivale a Render. | Frío remoto y carga en infraestructura autorizada. |
 | V29/V30 | EP PR técnico, SemVer RC, changelog, matrices y [CAPA](phase7-audit.md), defensa académica. | Validación del estudiante/docente y aceptación formal. |
 
 Se preservan los registros históricos de fase 2. Todos los identificadores no mencionados aquí permanecen parcialmente cubiertos o pendientes según matriz; nunca se infiere un PASS individual de la mera existencia de código.

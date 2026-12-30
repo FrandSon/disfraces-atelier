@@ -20,7 +20,7 @@
 - `backend`: Alembic 0001→0004, 44 pruebas pytest en PostgreSQL real, incluida guardia producción y contexto de sesión, no skips, un warning de compatibilidad del TestClient. DB01–08 también ejecutadas en la revisión 0004.
 - `frontend`: build, lint, 26 Vitest aprobadas. Primera corrida 12/12; segunda 12 PASS, 1 FAIL, 1 skip intencional (reflow desktop). Reflow pasó; el reloj virtual se adelantó antes del fin de la carga inicial en la prueba de inactividad desktop. Se corrigió la espera a carga inicial; tercera corrida 15 PASS, 1 skip intencional, incluye prueba de eventos pagehide/pageshow y máscara offline/retorno online (no demuestra uso real del BFCache). Cuarta y final previa al pool: 17 PASS, 1 skip intencional, añade cambio de cuenta en otra pestaña en ambos tamaños.
 - Android F6: CI 52667170035 rechazó dependencia OkHttp 5.5.1 con compile SDK 37 requerido. Se fijó 5.4.0, compatible con SDK 36 según AAR; prueba JVM 7/7. No se oculta el fallo remoto anterior. Recompilación pendiente.
-- [Rendimiento](performance.md): primera carga real 600 s, 5 usuarios/1000 unidades; disponibilidad p95 313.539 ms PASS, emisión p95 589.187 ms FAIL. Corrección mediante pool asíncrono acotado 5 conexiones, sin overflow, timeout 2s, pre-ping y reciclaje; ensayo corto 15 s emisión p95 446.540 ms sin errores, no satisface el gate. Repetición completa en curso, sin relajar umbral.
+- [Rendimiento](performance.md): primera carga real 600 s, 5 usuarios/1000 unidades; disponibilidad p95 313.539 ms PASS, emisión p95 589.187 ms FAIL. Corrección mediante pool asíncrono acotado 5 conexiones, sin overflow, timeout 2s, pre-ping y reciclaje; ensayo corto 15 s emisión p95 446.540 ms sin errores, no satisface el gate. Repetición completa 600.001s PASS sin relajar umbral: disponibilidad p95 186.001 ms y emisión 290.806 ms, 600/600 cada operación y 0 errores. Huella exacta coincide con RC 7f601dd.
 
 ## Riesgos y puertas todavía abiertas
 
@@ -44,3 +44,7 @@
 CAPA de configuración adicional: runtime de producción exige identidad URI app_runtime y lista cerrada de opciones TLS (verify-full), rechaza propietario y parámetros para redirigir host o identidad. Prueba aislada sin conexiones remotas.
 
 CAPA adicional de pestañas: cabecera contextual UUID de sesión web no secreta y solo en memoria, vinculada al login/restauración; una pestaña antigua con cookie de una cuenta distinta recibe 401 session_changed antes de leer, renovar CSRF o mutar. La cabecera no autentica. Regresión PostgreSQL añadida.
+
+CI #5 del candidato 7f601dd: los seis jobs aprobaron, incluido Android (Gradle JUnit+assemble, firma v2), luego de CAPA OkHttp/cola de sesiones. Consultar [registro](../build/verification.md). Los controles físicos, ZAP nuevo y piloto no se consideran ejecutados por este resultado. SQLMap 1.10.12 ejecutado localmente después: no detectó inyección en un único parámetro textual de API real con fixture; [alcance limitado](../security/lab-scanning.md).
+
+Prueba adicional T07 web: Playwright Chromium desktop en PostgreSQL real, reserva (anticipo 0), entrega con recibo, devolución y liquidación de garantía 35/30/5, únicamente Tab, Enter, Space, flechas y entrada de texto por teclado; 1/1 PASS, sin click ni enfoque programático de controles. No prueba lector de pantalla ni tiempo humano.

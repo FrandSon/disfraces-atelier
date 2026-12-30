@@ -78,3 +78,5 @@ Pruebas: escritorio Chrome/Firefox/Edge/Safari según disponibilidad; teclado, l
 Registro a completar: criterio, vista/proceso/estado, dispositivo/OS/browser/AT y versión, commit, técnica y pasos, esperado, observado, evidencia saneada, P/F/NE/BL/NA justificado, defecto y retest. No afirmar conformidad AA si falta criterio, página, proceso completo, soporte AT o revisión no interferencia.
 
 **Cobertura:** 55 criterios inventariados. EP significa evidencia parcial, no criterio cerrado. NA-S se reconsiderará si cambia alcance; conservar pruebas de ausencia. Pendientes: dispositivo Android/TalkBack real, NVDA/Orca y navegadores, evaluación completa teclado y zoom/contraste, estados/diálogos profundos, pruebas con usuarios y revisión de 2.4.5, 3.1.2 y 1.3.4.
+
+**Evidencia adicional**: escenario Chromium desktop `e2e/keyboard.spec.ts` ejecutado contra API y PostgreSQL real, 1/1 PASS (reserva→entrega→recepción→liquidación). Solo desplazamiento Tab, Enter/Space, flechas y texto. Aporta EP especialmente 2.1.1, 2.1.2, 2.4.3 y 3.3.4; lector real y TalkBack siguen pendientes.
