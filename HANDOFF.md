@@ -37,3 +37,9 @@ Core CI #8 5/5 PASS; Android smoke aún no pasado (ldd directo no resuelve libs 
 RC2 2571fc7: CI #9 core 5/5 PASS. Android build/firma PASS; smoke emulador #9 KVM 12 instalado y usable, SDK 37.3.10 inicia launcher pero falla porque avdmanager y emulator buscan metadatos AVD en rutas diferentes. Se fijan ANDROID_USER_HOME/ANDROID_AVD_HOME comunes y path explícito; reintento. APK RC2 privado compilado 40s, 8 JUnit (incl. ejemplo), firma v2, 4.934.318 bytes, versionCode4 min26 target36, SHA256 c1f7a30ead3d75c752464d8be8e5654f37f7ae5ba2a6675953398e905bffbe18. Mismo certificado debug que RC1 (verificación estática), aún no actualización física. No URLs/secretos/PII detectados en activos estáticos.
 
 CI #10 Android instalación/arranque emulado real PASS: AVD API35 boot 30s, adb install Success, MainActivity Status ok, pantalla login visible. Subensayo diagnóstico local AVD 320×640 no detectó mensaje; job global rojo, corregir viewport y capturar estados conocidos sin credenciales. No afirmar health HTTPS.
+
+## Piloto sintético autorizado
+- RC2: 6/6 jobs CI en verde, APK debug comprobado en emulador; main protegida. No merge.
+- Verificados planes gratuitos y límites; entorno PostgreSQL 16 aislado, sin datos reales. Roles y ACL efectivos verificados: propietario limitado, runtime sin permisos administrativos ni CREATE/TEMP.
+- Migración piloto mediante CI restringida, sólo rama técnica y TLS verificado; credenciales fuera del repositorio. El resultado remoto está pendiente.
+- Pendientes health HTTPS, dispositivo físico y revisión. No afirmar despliegue completo.

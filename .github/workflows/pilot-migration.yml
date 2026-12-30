@@ -1,0 +1,33 @@
+name: Atelier pilot migration
+on:
+  push:
+    branches: [work/atelier-foundation]
+    paths:
+      - '.github/workflows/pilot-migration.yml'
+      - 'scripts/pilot-migrate.py'
+permissions:
+  contents: read
+concurrency:
+  group: atelier-synthetic-pilot-migration
+  cancel-in-progress: false
+jobs:
+  migrate-pilot:
+    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-foundation' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: atelier-synthetic-pilot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.16'
+      - run: python -m pip install --only-binary=:all: -r backend/requirements.txt -r backend/requirements-migrations.txt
+      - name: Migrar exclusivamente base sintética autorizada
+        env:
+          ATELIER_SYNTHETIC_PILOT: '1'
+          ATELIER_PILOT_HOST: ${{ vars.ATELIER_PILOT_HOST }}
+          MIGRATION_DATABASE_URL: ${{ secrets.PILOT_MIGRATION_DATABASE_URL }}
+          ATELIER_PILOT_ADMIN_PASSWORD: ${{ secrets.PILOT_ADMIN_PASSWORD }}
+        run: python scripts/pilot-migrate.py
