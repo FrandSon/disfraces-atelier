@@ -120,7 +120,7 @@ jobs:
           # Software renderer supported by current SDK; no deprecated indirect modes.
           emulator -avd atelier-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -memory 2048 -cores 2 -accel on > /tmp/atelier-emulator.log 2>&1 &
           emu_pid=$!
-          trap 'rc=$?; if [[ $rc != 0 ]]; then echo "Diagnóstico emulador (fixture aislado):"; tail -60 /tmp/atelier-emulator.log; adb devices -l; fi; adb -e emu kill >/dev/null 2>&1 || true; kill "$emu_pid" 2>/dev/null || true' EXIT
+          trap 'rc=$?; if [[ $rc != 0 ]]; then echo "Diagnóstico emulador (fixture aislado):"; tail -60 /tmp/atelier-emulator.log | sed -E "/adb public key|androidboot.qemu.adb.pubkey/d"; adb devices -l; fi; adb -e emu kill >/dev/null 2>&1 || true; kill "$emu_pid" 2>/dev/null || true' EXIT
           ready=0
           for i in {1..150}; do
             if ! kill -0 "$emu_pid" 2>/dev/null; then echo "El emulador terminó antes del arranque"; exit 1; fi
@@ -129,6 +129,13 @@ jobs:
           done
           test "$ready" = 1
           adb -e shell input keyevent 82
+          # AVD default 320x640 clips the diagnostic below the login form.
+          # Use a tall phone-like viewport; WCAG 320px is already tested separately.
+          adb -e shell wm size 1080x2400
+          adb -e shell wm density 320
+          adb -e shell settings put global window_animation_scale 0
+          adb -e shell settings put global transition_animation_scale 0
+          adb -e shell settings put global animator_duration_scale 0
           adb -e install android/app/build/outputs/apk/debug/app-debug.apk
           adb -e shell am start -W -n com.atelier.academic/.MainActivity
           adb -e shell pidof com.atelier.academic >/dev/null
@@ -145,6 +152,8 @@ jobs:
           if [[ -z "$VITE_ATELIER_API_ORIGIN" ]]; then
             # Sin origen aprobado, sólo verificar rechazo local del transporte.
             read -r x y < <(python -c 'import re,xml.etree.ElementTree as E; n=next(n for n in E.parse("/tmp/atelier-ci.xml").iter("node") if n.get("text")=="Comprobar conexión" or n.get("content-desc")=="Comprobar conexión"); a,b,c,d=map(int,re.findall("[0-9]+",n.get("bounds"))); print((a+c)//2,(b+d)//2)')
+            echo "Pulsación diagnóstico en viewport sintético: $x,$y"
+            test "$x" -gt 0 && test "$y" -gt 0 && test "$x" -lt 1080 && test "$y" -lt 2400
             adb -e shell input tap "$x" "$y"
             ready=0
             for i in {1..10}; do
@@ -153,7 +162,11 @@ jobs:
               if grep -q "Servidor HTTPS no configurado" /tmp/atelier-ci.xml; then ready=1; break; fi
               sleep 2
             done
-            test "$ready" = 1
+            if [[ "$ready" != 1 ]]; then
+              # Only known fixed UI strings, never a raw UI dump or credentials.
+              python -c 'import xml.etree.ElementTree as E; s=" ".join((n.get("text","")+" "+n.get("content-desc","")) for n in E.parse("/tmp/atelier-ci.xml").iter("node")); print("Estado visible:", [x for x in ["Conexión aún no comprobada","Comprobando","Sin conexión","No se pudo confirmar la conexión","Servidor HTTPS no configurado","Comprobar conexión"] if x in s])' || true
+              exit 1
+            fi
             echo "PASS diagnóstico nativo: origen no configurado, no hay conexión externa." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
