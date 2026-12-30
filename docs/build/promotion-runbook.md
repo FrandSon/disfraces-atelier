@@ -24,3 +24,6 @@ Después de elegir destino privado autenticado y verificar costo, crear workflow
 
 ## Evidencia final
 Registrar SHA, hora, navegador y Android/modelo/versión, checksums, resultados T01–T12, riesgos, costos verificados y decisión go/no-go. No incluir PII ni secretos. Retirar datos sintéticos y recurso externo solo bajo autorización específica.
+
+### Protección adicional RC3
+La actualización de rama debe activar sólo CI y compilación Android. El run piloto 52841043138 se activó al editar el script histórico, y el guard falló **en validate configuration** (ArgumentError, antes de conexión o Alembic). No hubo migración. Como CAPA, el workflow INIT se convierte en dispatch manual y exige input explícito para instalación sintética en base vacía, además de entorno/credenciales de propietario y revisión de TLS. El script aborta antes de Alembic si ya existe schema/version/users. No reutilizar INIT para una actualización no vacía, ni habilitar credenciales para aprobar CI. La actualización requiere procedimiento y autorización específicos; no se activa por push.

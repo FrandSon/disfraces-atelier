@@ -1,10 +1,12 @@
 name: Atelier pilot migration
 on:
-  push:
-    branches: [work/atelier-foundation]
-    paths:
-      - '.github/workflows/pilot-migration.yml'
-      - 'scripts/pilot-migrate.py'
+  workflow_dispatch:
+    inputs:
+      confirm_empty_pilot:
+        description: 'Instalación sintética INIT autorizada sobre base vacía; nunca actualización'
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -12,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate-pilot:
-    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-foundation' && github.event_name == 'push'
+    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-foundation' && github.event_name == 'workflow_dispatch' && inputs.confirm_empty_pilot == true
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     environment: atelier-synthetic-pilot

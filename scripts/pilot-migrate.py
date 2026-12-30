@@ -31,6 +31,13 @@ def validate_url(raw: str):
     return url.set(drivername='postgresql+psycopg')
 
 
+def require_empty_schema(conn):
+    # INIT exclusivamente. No ejecutar Alembic sobre una base ya creada
+    # (ni siquiera si la cuenta bootstrap no existe). Revisión externa y
+    # migración de actualización son procesos separados autorizados.
+    if conn.scalar(text("SELECT to_regclass('atelier.alembic_version') IS NOT NULL OR to_regclass('atelier.users') IS NOT NULL")):
+        raise RuntimeError('La base ya contiene esquema Atelier; INIT abortado antes de Alembic')
+
 def main():
     if os.environ.get('ATELIER_SYNTHETIC_PILOT') != '1':
         raise RuntimeError('Gate piloto no habilitado')
@@ -51,6 +58,7 @@ def main():
             print(f'PILOT stage: preflight identity={identity} db={database} limited={limited} TLS={tls}', flush=True)
             if not (identity and database and limited and tls):
                 raise RuntimeError('TLS o identidad piloto inválida')
+            require_empty_schema(conn)
         print('PILOT stage: Alembic', flush=True)
         command.upgrade(Config('alembic.ini'), 'head')
         print("PILOT stage: ACL and revision", flush=True)

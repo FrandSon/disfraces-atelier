@@ -17,11 +17,12 @@ WORKDIR /app
 COPY backend/requirements.txt ./requirements.txt
 # Trivy sobre el digest base detectó dos CVE HIGH en cuatro paquetes.
 # Parches exactos del repositorio estable oficial v3.25; apk verifica firmas.
-RUN apk add --no-cache \
+# Mirror oficial adicional de la misma rama estable para índices CDN desfasados.
+RUN apk add --no-cache --repository https://dl-3.alpinelinux.org/alpine/v3.25/main \
       busybox=1.38.0-r13 \
       busybox-binsh=1.38.0-r13 \
       ssl_client=1.38.0-r13 \
-      sqlite-libs=3.54.1-r1
+      sqlite-libs=3.54.1-r2
 RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt \
     && addgroup -S -g 10001 atelier \
     && adduser -S -D -H -u 10001 -G atelier atelier

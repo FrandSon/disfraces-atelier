@@ -192,3 +192,20 @@ def test_login_retention_owner_bounded_skips_locked_and_preserves_recent():
     finally:
         owner.dispose()
         runtime.dispose()
+
+def test_pilot_init_refuses_already_migrated_schema_before_upgrade():
+    """Regresión contra PostgreSQL local real; nunca usar credenciales externas."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pilot_init_fixture", BASE.parent / "scripts/pilot-migrate.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    engine = create_engine(local_url("MIGRATION_DATABASE_URL"), hide_parameters=True)
+    try:
+        with engine.connect() as conn:
+            before = conn.scalar(text("SELECT version_num FROM atelier.alembic_version"))
+            with pytest.raises(RuntimeError, match="INIT abortado antes de Alembic"):
+                module.require_empty_schema(conn)
+            assert conn.scalar(text("SELECT version_num FROM atelier.alembic_version")) == before
+    finally:
+        engine.dispose()
