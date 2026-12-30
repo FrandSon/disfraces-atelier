@@ -118,19 +118,27 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.16'
-      - name: Crear esquema en instancia de prueba separada
+      - name: Preparar roles de la instancia de prueba separada
         run: |
           if ! command -v psql >/dev/null; then
             sudo apt-get update -q
             sudo apt-get install -y postgresql-client-16
           fi
-          for f in sql/00_roles.sql sql/01_schema.sql sql/02_grants.sql; do
-            psql -X -v ON_ERROR_STOP=1 -f "$f"
-          done
-      - name: Instalar dependencias y probar API
+          psql -X -v ON_ERROR_STOP=1 -f sql/00_roles.sql
+      - name: Instalar dependencias, migrar como propietario y probar API
         working-directory: backend
+        env:
+          MIGRATION_DATABASE_URL: postgresql://migraciones@127.0.0.1:54391/atelier_lab
+          ATELIER_MIGRATION_ENV: local
+          ATELIER_REQUIRE_ADMIN_TEST: '1'
+          ATELIER_TEST_ADMIN_URL: postgresql://migraciones@127.0.0.1:54391/atelier_lab_admin
         run: |
           python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m alembic upgrade head
+          python -m alembic current
+          # Clon vacío y desechable para primera cuenta de la CLI; no usa datos de otros tests.
+          createdb -T atelier_lab atelier_lab_admin
+          psql -X -v ON_ERROR_STOP=1 -d atelier_lab_admin -c 'REVOKE CREATE, TEMPORARY ON DATABASE atelier_lab_admin FROM PUBLIC, app_runtime'
           python -m pytest -q
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -142,6 +150,9 @@ jobs:
           npm --prefix frontend run build
           (cd frontend && npx --no-install playwright install --with-deps chromium)
           export APP_WEB_DIR="$PWD/frontend/dist"
+          export APP_AUTH_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$APP_AUTH_SECRET"
+          export APP_ORIGIN=http://127.0.0.1:8000
           export PYTHONPATH="$PWD/backend"
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/atelier-ci-api.log 2>&1 &
           api_pid=$!
@@ -157,6 +168,7 @@ jobs:
           python -m pip install -r docs/api/validation-requirements.txt
           python docs/api/validate_contract.py
           python scripts/check_phase2_design.py
+          python scripts/check_runtime_routes.py
       - name: SCA y SBOM servidor
         run: |
           mkdir -p build-evidence
@@ -206,9 +218,12 @@ jobs:
       - name: Construir imagen local y validar Dockerfile
         run: |
           docker build --pull -t atelier-ci:local .
-          user="$(docker image inspect atelier-ci:local --format '{{.Config.User}}')"
-          test -n "$user"
-          case "$user" in root|root:*|0|0:*) echo "No root requerido"; exit 1;; esac
+          docker build --target migration-tools -t atelier-migrate-ci:local .
+          for image in atelier-ci:local atelier-migrate-ci:local; do
+            user="$(docker image inspect "$image" --format '{{.Config.User}}')"
+            test -n "$user"
+            case "$user" in root|root:*|0|0:*) echo "No root requerido"; exit 1;; esac
+          done
       - name: Instalar Trivy verificado y evaluar imagen / configuración
         run: |
           work="$(mktemp -d)"
@@ -221,14 +236,17 @@ jobs:
           "$work/trivy" image --format cyclonedx --output build-evidence/container.cdx.json atelier-ci:local
           "$work/trivy" config --severity HIGH,CRITICAL --exit-code 1 Dockerfile
           "$work/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 atelier-ci:local
+          "$work/trivy" image --format cyclonedx --output build-evidence/migration.cdx.json atelier-migrate-ci:local
+          "$work/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 atelier-migrate-ci:local
       - name: Prueba de humo Docker Compose (imagen ya escaneada)
         run: |
           export ATELIER_PG_ADMIN_PASSWORD="$(openssl rand -hex 24)"
           export ATELIER_MIGRATIONS_PASSWORD="$(openssl rand -hex 24)"
           export ATELIER_RUNTIME_PASSWORD="$(openssl rand -hex 24)"
-          for secret in "$ATELIER_PG_ADMIN_PASSWORD" "$ATELIER_MIGRATIONS_PASSWORD" "$ATELIER_RUNTIME_PASSWORD"; do echo "::add-mask::$secret"; done
+          export ATELIER_AUTH_SECRET="$(openssl rand -hex 32)"
+          for secret in "$ATELIER_PG_ADMIN_PASSWORD" "$ATELIER_MIGRATIONS_PASSWORD" "$ATELIER_RUNTIME_PASSWORD" "$ATELIER_AUTH_SECRET"; do echo "::add-mask::$secret"; done
           override="$(mktemp)"
-          printf 'services:\n  app:\n    image: atelier-ci:local\n' > "$override"
+          printf 'services:\n  app:\n    image: atelier-ci:local\n  migrate:\n    image: atelier-migrate-ci:local\n' > "$override"
           compose=(docker compose -p atelierci -f compose.yaml -f "$override")
           trap '"${compose[@]}" down -v --remove-orphans; rm -f "$override"' EXIT
           "${compose[@]}" config --quiet
@@ -240,6 +258,8 @@ jobs:
         if: always() && vars.ATELIER_ARTIFACTS_OK == 'true'
         with:
           name: container-sbom
-          path: build-evidence/container.cdx.json
+          path: |
+            build-evidence/container.cdx.json
+            build-evidence/migration.cdx.json
           if-no-files-found: warn
           retention-days: 1

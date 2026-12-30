@@ -9,7 +9,7 @@ RUN npm run build
 
 # Remediación RDS-03: Alpine 3.25 oficial, Python 3.12.16, digest OCI verificado.
 # Las ruedas CP312 musllinux de requirements.txt se verificaron sin compilador.
-FROM python:3.12-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
+FROM python:3.12-alpine3.25@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS python-base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_WEB_DIR=/app/web
@@ -25,6 +25,21 @@ RUN apk add --no-cache \
 RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt \
     && addgroup -S -g 10001 atelier \
     && adduser -S -D -H -u 10001 -G atelier atelier
+# Herramientas de migración independientes: no se copian a la imagen runtime.
+FROM python-base AS migration-tools
+WORKDIR /migration/backend
+COPY backend/requirements-migrations.txt ./requirements-migrations.txt
+RUN pip install --no-cache-dir --only-binary=:all: -r requirements-migrations.txt
+COPY --chown=10001:10001 backend/alembic.ini ./alembic.ini
+COPY --chown=10001:10001 backend/migrations/ ./migrations/
+COPY --chown=10001:10001 sql/01_schema.sql sql/02_grants.sql /migration/sql/
+COPY --chown=10001:10001 backend/app/ ./app/
+USER 10001:10001
+HEALTHCHECK NONE
+CMD ["python", "-m", "alembic", "upgrade", "head"]
+
+# La última etapa siempre es app runtime: no herramientas ni SQL de migración.
+FROM python-base AS runtime
 COPY --chown=10001:10001 backend/app/ ./app/
 COPY --chown=10001:10001 --from=frontend-build /build/frontend/dist/ ./web/
 USER 10001:10001

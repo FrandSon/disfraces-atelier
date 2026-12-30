@@ -1,0 +1,169 @@
+"""Canal administrativo fuera de HTTP: alta inicial y recuperación de administrador.
+
+No recibe contraseñas por argumentos ni expone credenciales. Requiere un login
+SQL propietario limitado explícito, en proceso separado del servidor web.
+"""
+import argparse
+import getpass
+import os
+import re
+import sys
+import warnings
+from uuid import uuid4
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.pool import NullPool
+
+from .security import key_digest, password_hasher, password_policy
+
+_USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+
+
+def admin_url(raw: str | None, mode: str):
+    if not raw:
+        raise RuntimeError("ADMIN_DATABASE_URL requerido (canal propietario separado)")
+    try:
+        url = make_url(raw)
+    except (ValueError, TypeError, SQLAlchemyError):
+        raise RuntimeError("URI administrativa inválida") from None
+    if url.drivername not in {"postgres", "postgresql", "postgresql+psycopg"} or url.username != "migraciones":
+        raise RuntimeError("Sólo login propietario PostgreSQL migraciones")
+    if not url.host or not url.database or set(url.query) - {"sslmode", "sslrootcert"}:
+        raise RuntimeError("Destino administrativo inválido")
+    if mode == "local":
+        if url.host not in {"localhost", "127.0.0.1", "::1", "db"} or not url.database.startswith("atelier_lab"):
+            raise RuntimeError("Destino no pertenece al laboratorio local")
+    elif mode == "production":
+        if url.query.get("sslmode") != "verify-full":
+            raise RuntimeError("Canal administrativo requiere TLS con verificación de servidor")
+    else:
+        raise RuntimeError("ATELIER_ADMIN_ENV debe ser local o production")
+    return url.set(drivername="postgresql+psycopg")
+
+
+def _assert_owner(conn):
+    if conn.scalar(text("""
+        SELECT session_user='migraciones' AND current_user='migraciones'
+            AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
+            AND NOT rolreplication AND NOT rolbypassrls AND NOT rolinherit
+        FROM pg_roles WHERE rolname=current_user
+    """)) is not True:
+        raise RuntimeError("Identidad SQL administrativa no autorizada")
+
+
+def _audit(conn, action: str, user_id):
+    # Actor humano se autentica fuera de HTTP mediante el canal administrativo.
+    # NULL = sistema/CLI, no inventar usuario actor; guardar sólo motivo enumerado.
+    conn.execute(text("""
+        INSERT INTO atelier.audit_logs(id, actor_id, action, entity_type, entity_id,
+            result, request_id, safe_details)
+        VALUES (gen_random_uuid(),NULL,:action,'user',:user_id,'success',:request_id,
+            jsonb_build_object('source','admin_cli','reason_code',CAST(:reason_code AS text)))
+    """), {"action": action, "user_id": user_id, "request_id": uuid4(),
+             "reason_code": "first_admin" if action == "admin.bootstrap" else "lockout_recovery"})
+
+
+def run_action(action: str, username: str, password: str, *, raw_url: str | None,
+               mode: str = "local", auth_secret: str | None = None) -> None:
+    """Seam de uso CLI (también permite prueba real sin terminal interactiva)."""
+    if action not in {"bootstrap", "recover"} or not _USERNAME.fullmatch(username):
+        raise RuntimeError("Operación o nombre de usuario inválido")
+    if not password_policy(username, password):
+        raise RuntimeError("La contraseña no cumple la política de seguridad")
+    url = admin_url(raw_url, mode)
+    if action == "recover" and (not auth_secret or len(auth_secret.encode("utf-8")) < 32):
+        raise RuntimeError("APP_AUTH_SECRET existente requerido para desbloqueo de cuenta")
+    # Hash costoso antes del lock; parámetros idénticos al servidor.
+    encoded = password_hasher().hash(password)
+    engine = create_engine(url, poolclass=NullPool, hide_parameters=True,
+                           connect_args={"connect_timeout": 5})
+    try:
+        with engine.begin() as conn:
+            _assert_owner(conn)
+            conn.execute(text("SET LOCAL lock_timeout = '10s'"))
+            conn.execute(text("SET LOCAL statement_timeout = '30s'"))
+            if action == "bootstrap":
+                # Sólo primera cuenta en DB vacía; bloquea dos inicializaciones
+                # simultáneas y no permite promover/insertar si ya existe alguien.
+                conn.execute(text("LOCK TABLE atelier.users IN SHARE ROW EXCLUSIVE MODE"))
+                if conn.scalar(text("SELECT EXISTS(SELECT 1 FROM atelier.users)")):
+                    raise RuntimeError("Ya existen cuentas: alta inicial no permitida")
+                user_id = conn.scalar(text("""
+                    INSERT INTO atelier.users(username,password_hash,role,active,must_reset)
+                        VALUES (:username,:encoded,'administrador',true,false) RETURNING id
+                """), {"username": username, "encoded": encoded})
+                _audit(conn, "admin.bootstrap", user_id)
+            else:
+                # Cuenta antes que usuario/sesiones, igual orden que login. La
+                # recuperación borra sólo bloqueo de cuenta; IP global se conserva.
+                key = key_digest(auth_secret, "account", username)
+                conn.execute(text("""
+                    INSERT INTO atelier.login_limits(scope,key_hash) VALUES ('account',:key)
+                    ON CONFLICT(scope,key_hash) DO NOTHING
+                """), {"key": key})
+                conn.execute(text("""
+                    SELECT id FROM atelier.login_limits WHERE scope='account' AND key_hash=:key FOR UPDATE
+                """), {"key": key})
+                user = conn.execute(text("""
+                    SELECT id,role FROM atelier.users WHERE username=:username FOR UPDATE
+                """), {"username": username}).mappings().one_or_none()
+                if user is None or str(user["role"]) != "administrador":
+                    raise RuntimeError("La recuperación requiere un administrador existente; no eleva roles")
+                user_id = user["id"]
+                conn.execute(text("""
+                    UPDATE atelier.users SET password_hash=:encoded,active=true,must_reset=false,
+                        version=version+1 WHERE id=:id
+                """), {"id": user_id, "encoded": encoded})
+                conn.execute(text("SELECT atelier.revoke_user_sessions(:id)"), {"id": user_id})
+                conn.execute(text("""
+                    UPDATE atelier.reset_tokens SET used_at=GREATEST(clock_timestamp(),created_at)
+                    WHERE user_id=:id AND used_at IS NULL AND expires_at>clock_timestamp()
+                """), {"id": user_id})
+                conn.execute(text("""
+                    UPDATE atelier.reauth_tokens SET used_at=GREATEST(clock_timestamp(),created_at)
+                    WHERE session_id IN (SELECT id FROM atelier.sessions WHERE user_id=:id)
+                    AND used_at IS NULL AND expires_at>clock_timestamp()
+                """), {"id": user_id})
+                conn.execute(text("""
+                    UPDATE atelier.login_limits SET attempts=0,window_start=now(),locked_until=NULL
+                    WHERE scope='account' AND key_hash=:key
+                """), {"key": key})
+                _audit(conn, "admin.recover", user_id)
+    finally:
+        engine.dispose()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Administración offline de Atelier, sin API HTTP")
+    parser.add_argument("action", choices=("bootstrap", "recover"))
+    parser.add_argument("--username", required=True, help="Cuenta administrativa; no contraseña")
+    args = parser.parse_args(argv)
+    # Rechazar fallback visible, pipes o terminal no interactivo. Los secretos
+    # se escriben sólo en prompt getpass, no argv, historial ni stdout.
+    if not sys.stdin.isatty():
+        print("Se requiere terminal interactivo autorizado", file=sys.stderr)
+        return 2
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("Nueva contraseña: ")
+            confirmation = getpass.getpass("Repita contraseña: ")
+        if password != confirmation:
+            print("Las contraseñas no coinciden", file=sys.stderr)
+            return 2
+        run_action(args.action, args.username, password,
+                   raw_url=os.environ.get("ADMIN_DATABASE_URL"),
+                   mode=os.environ.get("ATELIER_ADMIN_ENV", "local"),
+                   auth_secret=os.environ.get("APP_AUTH_SECRET"))
+    except (RuntimeError, SQLAlchemyError, OSError, ValueError, EOFError, getpass.GetPassWarning, KeyboardInterrupt):
+        # Excepciones/SQL/parámetros pueden contener detalles sensibles. No mostrar.
+        print("Operación administrativa rechazada o no completada; revise el canal autorizado", file=sys.stderr)
+        return 1
+    print("Operación administrativa completada y auditada")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

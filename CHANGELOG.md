@@ -1,0 +1,7 @@
+# Registro de cambios — Atelier
+
+## Sin publicar · desarrollo
+- F2: especificación trazable, STRIDE, OpenAPI 3.1, modelo PostgreSQL y separación propietario/runtime; ensayos SQL y contrato.
+- F3: wireframes de siete vistas, comprobaciones de contraste, teclado y layout responsive.
+- F4: fundación FastAPI/React/Capacitor, pruebas PostgreSQL, E2E accesible, workflows reproducibles, corrección de base runtime por CAPA. CI #2: todos los jobs pasaron, incluida compilación debug y verificación de firma v2. Artefacto no descargable hasta verificar cuota; instalación física pendiente.
+- F5 en desarrollo: migraciones, seguridad de API y flujos de negocio; no se declara listo hasta cerrar criterios y pruebas. No hay release ni despliegue.

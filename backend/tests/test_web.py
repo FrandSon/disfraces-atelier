@@ -45,7 +45,7 @@ def test_api_paths_never_fall_back_to_web(tmp_path):
     (web / "api").mkdir()
     (web / "api" / "internal.html").write_text("NO SERVIR")
     api_missing, fake_file, api_root, health = asyncio.run(exercise(
-        web, ("GET", "/api/v1/tickets", {"Accept":"text/html"}),
+        web, ("GET", "/api/v1/no-such-route", {"Accept":"text/html"}),
         ("GET", "/api/internal.html", {}), ("GET", "/api", {}),
         ("GET", "/api/v1/health", {})
     ))

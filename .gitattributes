@@ -4,3 +4,4 @@
 frontend/android/gradlew text eol=lf
 *.jar binary
 *.png binary
+sql/*.sql text eol=lf

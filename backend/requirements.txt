@@ -17,3 +17,7 @@ starlette==1.11.2
 typing-inspection==0.4.5
 typing-extensions==4.16.0
 uvicorn==0.58.0
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
+cffi==2.1.1
+pycparser==3.12

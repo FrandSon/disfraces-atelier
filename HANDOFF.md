@@ -9,3 +9,9 @@ Fases 2–3: diseño y evidencia verificable de arquitectura, contrato y prototi
 
 ## Continuar
 Ejecutar CI en runners estándar gratuitos; validar firma debug, checksum y commit del APK. Mantener artefactos pequeños y de retención mínima conforme a cuota disponible. Resolver fallos reproducibles por rama técnica sin adquirir servicios, modificar main ni desplegar. Tras gate F4 iniciar F5 según SRS, backlog y ADR. Actualizar evidencia y riesgos al cierre de fase. No registrar secretos ni datos personales.
+
+## CI #2
+PR #1 cabecera cd1e956; CI 52663657382 y Android 52663657334: 6/6 jobs success. Docker Compose real healthy, Trivy HIGH/CRITICAL exit 0 sin exclusión; Android BUILD SUCCESSFUL y apksigner v2. APK generado en runner, no descargable aún por gate presupuestario de almacenamiento; dispositivo físico pendiente según §7. No merge/despliegue. Continuar F5 backend independiente; mantener APK y pruebas en dispositivo como pendientes abiertos hasta evidencia real.
+
+## Fase 5 — backend y suite local
+44/44 operaciones registradas. Migraciones Alembic 0001→0003, roles separados y CLI inicial/recuperación, sesión/CSRF/RBAC, Argon2id y lista local parcial, catálogo/cliente/tarifas, reservas y estados, devoluciones, compensación, dashboard/auditoría. 37 pruebas integradas PASS PostgreSQL real, 1 warning de TestClient; 110 esquemas, ejemplos y negativos válidos. Reasignación corregida por migración 0003 (alias OLD), carrera last_seen corregida con reloj efectivo + GREATEST. CI remoto F5 pendiente. Motivos libres de cancelación/reasignación no persistidos, solo código auditado sin PII; no afirmar detalle histórico completo. No desplegar ni mergear.

@@ -5,6 +5,9 @@
 !frontend/**
 !backend/
 !backend/**
+!sql/
+!sql/01_schema.sql
+!sql/02_grants.sql
 **/.env
 **/.env.*
 **/*.pem

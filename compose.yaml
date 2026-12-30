@@ -18,15 +18,36 @@ services:
     networks:
       - db_private
     # Tcp loopback del propio contenedor: no declara ports ni abre 5432 al host.
-    # Sólo pasa tras finalizar initdb y autenticar el runtime con esquema inicializado.
+    # Sólo pasa tras finalizar initdb y autenticar al runtime; Alembic se ejecuta aparte.
     healthcheck:
-      test: ['CMD-SHELL', 'PGPASSWORD="$$ATELIER_RUNTIME_PASSWORD" psql -X -h 127.0.0.1 -U app_runtime -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -qAtc "SELECT 1 FROM atelier.audit_summary LIMIT 0" >/dev/null']
+      test: ['CMD-SHELL', 'PGPASSWORD="$$ATELIER_RUNTIME_PASSWORD" psql -X -h 127.0.0.1 -U app_runtime -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -qAtc "SELECT 1" >/dev/null']
       interval: 5s
       timeout: 4s
       start_period: 30s
       retries: 12
     security_opt:
       - no-new-privileges:true
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migration-tools
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://migraciones:${ATELIER_MIGRATIONS_PASSWORD:?configure .env local}@db:5432/atelier_lab
+      ATELIER_MIGRATION_ENV: local
+    networks:
+      - db_private
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
   app:
     build:
       context: .
@@ -35,10 +56,14 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       DATABASE_URL: postgresql://app_runtime:${ATELIER_RUNTIME_PASSWORD:?configure .env local}@db:5432/atelier_lab
       APP_WEB_DIR: /app/web
       PORT: '8000'
+      APP_AUTH_SECRET: ${ATELIER_AUTH_SECRET:?configure .env local}
+      APP_ORIGIN: http://127.0.0.1:8000
     ports:
       - '127.0.0.1:8000:8000'
     networks:

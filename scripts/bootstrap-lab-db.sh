@@ -17,5 +17,4 @@ SET password_encryption = 'scram-sha-256';
 ALTER ROLE migraciones PASSWORD :'migration_password';
 ALTER ROLE app_runtime PASSWORD :'runtime_password';
 SQL
-psql -X -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -f /atelier/sql/01_schema.sql
-psql -X -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -f /atelier/sql/02_grants.sql
+## Esquema y ACL se aplican exclusivamente mediante servicio migraciones (Alembic).

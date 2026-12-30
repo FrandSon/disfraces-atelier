@@ -1,0 +1,7 @@
+# Lista local de contraseñas comunes
+
+- Fuente primaria: [Dropbox/zxcvbn](https://github.com/dropbox/zxcvbn), archivo `data/passwords.txt`, commit `67c4ece9efc40c9d0a1d7d995b2b22a91be500c2`: [fuente fijada](https://github.com/dropbox/zxcvbn/blob/67c4ece9efc40c9d0a1d7d995b2b22a91be500c2/data/passwords.txt). Licencia MIT del repositorio incluida en `zxcvbn-LICENSE.txt`.
+- SHA-256 del archivo fuente: `6313cc5ef683a0461416318ee3b16f3d771a3cd10ea2aae54571d27ff95d951f`.
+- Transformación reproducible: leer UTF-8, separar cada una de 47.023 filas en dos columnas (término, frecuencia entera), conservar términos de 12–128 caracteres (los menores ya se rechazan), `casefold()`, SHA-256 de UTF-8, deduplicar, ordenar, escribir un digest hexadecimal por línea, LF final. **298 digests** únicos.
+- SHA-256 de `common_password_hashes.txt`: `da51da9a23503ea3c0ca3d3fa1906650b68e59d9360a04d373a38fab34ec84ed`. Se comprueba antes de usar. No se almacenan credenciales de usuarios, pares usuario/contraseña ni se consulta un servicio externo durante login/reset. SHA-256 aquí es exclusivamente una comparación de diccionario público, no el algoritmo de almacenamiento de contraseñas (Argon2id).
+- La lista inicial local y este diccionario histórico de contraseñas frecuentes son una defensa parcial. No garantizan detectar toda contraseña filtrada contemporánea. Ampliar con fuente de bloqueos autorizada y auditable antes de uso real; no transmitir contraseñas.

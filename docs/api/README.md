@@ -61,3 +61,7 @@ Entorno aislado: Python 3.12.16; openapi-spec-validator 0.7.2; jsonschema 4.26.0
 | API-R07 | Web/PWA y APK real: T08/T10/T11/T12, cierre sin red/online, volver atrás | Datos privados no recuperables y estado de revocación explícito; con sesión válida ambos leen mismos contratos. |
 
 No se ha ejecutado ninguna API-R; están **pendientes**. El contrato no demuestra que una aplicación inexistente cumpla OWASP, WCAG, ISO ni requisitos funcionales.
+
+### Indicadores netos firmados
+
+Solo `Dashboard.rental_income` y `Dashboard.retained` admiten `SignedMoney` de dos decimales (USD), para informar con exactitud el flujo neto en el período de contabilización. Un anticipo cancelado y compensado en otro intervalo puede producir ingreso neto negativo; no debe ocultarse ni convertirse en cero. Las garantías recibidas/reembolsadas no se contabilizan como alquiler. Los importes de movimientos individuales y liquidaciones mantienen `Money` no negativo.
