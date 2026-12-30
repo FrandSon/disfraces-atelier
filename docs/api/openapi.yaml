@@ -1,0 +1,5787 @@
+# Atelier · contrato ejecutable de diseño; ejemplos ficticios
+openapi: 3.1.0
+info:
+  title: Atelier REST API
+  version: 0.2.0
+  description: 'Contrato de diseño Fase 2 (SRS 3.2 §§ 5–7; no acredita implementación). Web HTTPS mismo origen y
+    APK con puente HTTP nativo. Todas las operaciones protegidas autorizan en servidor usuario activo, sesión no
+    revocada, rol y objeto del local; fail-closed. Estados must_reset restringen API a /auth/me, /auth/password
+    y /auth/logout. No cookies en canal Android; no autorizar por User-Agent/Origin ausente. Cookie web + CSRF para
+    mutaciones; Origin/Referer exacto adicional (rechazar nulo/inválido; política de Referer documentada). No aceptar
+    simultáneamente cookie y bearer. No aceptar peticiones bearer con Origin o Fetch Metadata identificando navegador.
+    CORS no habilita orígenes arbitrarios ni flujo móvil en WebView. TTL sesión absoluta 8h, inactividad 30 min.
+    Todos los JSON DTO cerrados y límites incluidas consultas; rechazar parámetros duplicados/desconocidos, Content-Type
+    no JSON (400), payload > 1 MiB (413, también streaming). Responder no-store para API, X-Request-ID con UUID
+    generado en servidor, errores genéricos y campos seguros. Idempotencia: autenticar y autorizar antes de resolver
+    clave; misma identidad/operación/clave/digest retorna resultado original estable; diferente digest devuelve
+    409. Persistencia de resultados de mutación financiera con referencias seguras, nunca cuerpo de solicitud. No
+    purgar claves financieras hasta política de retención aprobada. Las descripciones x-roles/x-idempotency son
+    requisitos de implementación, no ejecutan controles. Paginación límite 1..100 (25 por defecto), cursor opaco
+    ligado a filtros y orden estable; tuplas de orden verificadas por servidor. Importes USD como cadenas decimales.
+    Todos los ejemplos son sintéticos, no secretos utilizables.'
+servers:
+- url: /api/v1
+  description: Prefijo relativo al origen HTTPS aprobado; no especificar host externo antes de autorización.
+tags:
+- name: Sistema
+- name: Acceso
+- name: Administración
+- name: Clientes
+- name: Inventario
+- name: Tarifario
+- name: Alquileres
+- name: Devoluciones
+security:
+- webCookie: []
+- androidBearer: []
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Estado mínimo del servicio
+      description: Comprueba SELECT 1 con plazo acotado. No expone versión, configuración, nombres ni errores SQL.
+      tags:
+      - Sistema
+      security: []
+      x-roles:
+      - publico
+      x-requirements:
+      - RNF-03
+      - RS-13
+      x-reject-unknown-query: true
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                required:
+                - status
+              example:
+                status: ok
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/csrf:
+    get:
+      operationId: getCsrf
+      summary: Obtener CSRF web
+      description: Web mismo origen. Devuelve token antifalsificación ligado a pre-sesión breve (10 min, cookie
+        firmada e integrada) o sesión web válida; para sesión vigente genera y rota digest CSRF en servidor. Rechazar
+        solicitud cruzada según origen/Fetch Metadata; no revela si existe una cuenta. Sin caché.
+      tags:
+      - Acceso
+      security: []
+      x-roles:
+      - publico
+      x-requirements:
+      - RS-04
+      - RS-10
+      x-reject-unknown-query: true
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            Set-Cookie:
+              description: Pre-sesión web __Host-atelier_pre_auth HttpOnly; Secure; SameSite=Strict; Path=/; sin
+                Domain. Si sesión web vigente no crea sesión nueva.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 4096
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResult'
+              example:
+                csrf: ejemplo_sintetico_no_es_un_token_valido_000000000000
+        '400':
+          $ref: '#/components/responses/E400'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/login:
+    post:
+      operationId: webLogin
+      summary: Iniciar sesión web
+      description: 'Solo web: Origin exacto o Referer validado, CSRF de pre-sesión. Argon2id con rate limits persistentes
+        cuenta/origen. Rota pre-sesión, cookie opaca de 32 bytes mín.; nunca devuelve credencial de sesión en JSON.
+        Sesión marcada web.'
+      tags:
+      - Acceso
+      security:
+      - preAuthCookie: []
+        csrfHeader: []
+      x-roles:
+      - publico
+      x-requirements:
+      - RF-01
+      - RS-01
+      - RS-02
+      - RS-03
+      - RS-04
+      - RS-10
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: operador.demo
+              password: Clave de prueba sintetica
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            Set-Cookie:
+              description: Solo web. Cookie __Host-atelier_session HttpOnly; Secure; SameSite=Strict; Path=/; sin
+                Domain; la rotación invalida pre-sesión.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 4096
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLoginResult'
+              example:
+                user_id: 11111111-1111-4111-8111-111111111111
+                role: empleado
+                must_reset: false
+                expires_at: '2027-01-12T14:00:00Z'
+                idle_seconds: 1800
+                csrf: ejemplo_sintetico_no_es_un_token_valido_000000000000
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/android/login:
+    post:
+      operationId: androidLogin
+      summary: Iniciar sesión APK
+      description: Solo transporte HTTP nativo del APK a API HTTPS; sin cookies/Origin de navegador ni CORS externo;
+        rechaza Origin y cabeceras Fetch Metadata que identifican navegador. Devuelve token opaco aleatorio de 32
+        bytes mín. a módulo nativo, nunca HTML/JS persistente. client=android; no aceptar token web como bearer.
+        La ausencia de Origin no acredita identidad; aplica mismas credenciales y límites. Persistencia nativa desactivada
+        hasta prototipo Android verificado.
+      tags:
+      - Acceso
+      security: []
+      x-roles:
+      - publico
+      x-requirements:
+      - RF-01
+      - RS-01
+      - RS-03
+      - RS-04
+      - RS-12
+      - RS-16
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              username: operador.demo
+              password: Clave de prueba sintetica
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeLoginResult'
+              example:
+                user_id: 11111111-1111-4111-8111-111111111111
+                role: empleado
+                must_reset: false
+                expires_at: '2027-01-12T14:00:00Z'
+                idle_seconds: 1800
+                access_token: ejemplo_sintetico_no_es_un_token_valido_000000000000
+                token_type: Bearer
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/me:
+    get:
+      operationId: getMe
+      summary: Consultar sesión
+      description: Permitir cuando must_reset=true; incluye expiración absoluta y límite inactividad. Revocada,
+        vencida o usuario inactivo devuelve 401.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-01
+      - RS-04
+      - RS-05
+      x-reject-unknown-query: true
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResult'
+              example:
+                user_id: 11111111-1111-4111-8111-111111111111
+                role: empleado
+                must_reset: false
+                expires_at: '2027-01-12T14:00:00Z'
+                idle_seconds: 1800
+                username: operador.demo
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Cerrar sesión
+      description: Revoca sesión antes de responder. Web elimina cookie; cliente limpia memoria y datos privados,
+        SW nunca guarda API. APK elimina token nativo. Disponible incluso si must_reset. Repetir token revocado
+        puede devolver 401, cliente igual limpia. Si offline, limpiar los datos locales inmediatamente, indicar
+        revocación remota no confirmada y que la sesión expirará por TTL; no persistir credencial para reintentar
+        ni fingir éxito remoto.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-01
+      - RS-04
+      - RS-09
+      - RS-16
+      x-reject-unknown-query: true
+      responses:
+        '204':
+          description: Sin contenido.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            Set-Cookie:
+              description: 'Solo web: expirar __Host-atelier_session y __Host-atelier_pre_auth; mismas banderas.'
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 4096
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/password:
+    post:
+      operationId: changePassword
+      summary: Cambiar contraseña
+      description: Verifica contraseña actual, política, reemplaza hash, revoca todas las sesiones y limpia must_reset;
+        exige nueva autenticación. Disponible incluso si must_reset.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-01
+      - RF-10
+      - RS-01
+      - RS-02
+      - RS-04
+      - RS-10
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+            example:
+              current_password: Clave de prueba sintetica
+              new_password: Nueva clave sintetica 2027
+      responses:
+        '204':
+          description: Sin contenido.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/reset:
+    post:
+      operationId: webReset
+      summary: Restablecer contraseña
+      description: Web con pre-sesión CSRF y origen exacto. Token de un uso con digest y expiración de 15 minutos;
+        no en URL, logs ni cache. Consumir de forma atómica, invalidar sesiones y tokens previos, respuesta genérica
+        ante token inválido; nuevo login.
+      tags:
+      - Acceso
+      security:
+      - preAuthCookie: []
+        csrfHeader: []
+      x-roles:
+      - publico
+      x-requirements:
+      - RF-10
+      - RS-01
+      - RS-02
+      - RS-03
+      - RS-04
+      - RS-10
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordReset'
+            example:
+              token: ejemplo_sintetico_no_es_un_token_valido_000000000000
+              new_password: Nueva clave sintetica 2027
+      responses:
+        '204':
+          description: Sin contenido.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/android/reset:
+    post:
+      operationId: androidReset
+      summary: Restablecer contraseña
+      description: Canal nativo no ambient cookie, sin CORS externo. Token de un uso con digest y expiración de
+        15 minutos; no en URL, logs ni cache. Consumir de forma atómica, invalidar sesiones y tokens previos, respuesta
+        genérica ante token inválido; nuevo login.
+      tags:
+      - Acceso
+      security: []
+      x-roles:
+      - publico
+      x-requirements:
+      - RF-10
+      - RS-01
+      - RS-02
+      - RS-03
+      - RS-04
+      - RS-10
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordReset'
+            example:
+              token: ejemplo_sintetico_no_es_un_token_valido_000000000000
+              new_password: Nueva clave sintetica 2027
+      responses:
+        '204':
+          description: Sin contenido.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/reauthenticate:
+    post:
+      operationId: reauthenticate
+      summary: Reautenticar acción sensible
+      description: Contraseña actual + límites por cuenta y origen; token de un uso de 5 min ligado a sesión y purpose
+        (operationId específico), almacenado como digest, no modifica rol. Consumir en transacción junto a mutación.
+        No disponible si must_reset.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RS-04
+      - RS-05
+      - RS-10
+      - RS-14
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reauthenticate'
+            example:
+              current_password: Clave de prueba sintetica
+              purpose: createTariff
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthenticationResult'
+              example:
+                reauth_token: ejemplo_sintetico_no_es_un_token_valido_000000000000
+                expires_at: '2027-01-12T14:00:00Z'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /users:
+    get:
+      operationId: listUsers
+      summary: Listar personal
+      description: Solo administrador. No hashes, tokens, contadores internos ni datos de clientes.
+      tags:
+      - Administración
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-02
+      - RS-05
+      - RS-06
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+              example:
+                items:
+                - id: 11111111-1111-4111-8111-111111111111
+                  username: operador.demo
+                  role: empleado
+                  active: true
+                  locked: false
+                  version: 1
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: createUser
+      summary: Crear cuenta
+      description: Cuenta nueva requiere establecer clave con token de un uso, devuelto una sola vez al administrador
+        autenticado; este lo comunica al titular por canal separado autorizado. Servidor genera contraseña aleatoria
+        de alta entropía, calcula Argon2id, descarta contraseña, deja must_reset=true. Nunca devuelve contraseña
+        temporal; cuenta no puede acceder antes de usar token.
+      tags:
+      - Administración
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-02
+      - RF-10
+      - RS-01
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUser'
+            example:
+              username: operador.demo
+              role: empleado
+      responses:
+        '201':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateUserResult'
+              example:
+                id: 11111111-1111-4111-8111-111111111111
+                activation_token: ejemplo_sintetico_no_es_un_token_valido_000000000000
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /users/{id}:
+    patch:
+      operationId: updateUser
+      summary: Actualizar rol o estado
+      description: Versión obligatoria. No cambiar rol propio ni retirar último administrador activo, con bloqueo
+        serializado; revocar sesiones al cambiar rol/desactivar. Auditar actor, antes/después saneado.
+      tags:
+      - Administración
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-02
+      - RS-04
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUser'
+            example:
+              active: false
+              version: 1
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateUserResult'
+              example:
+                id: 11111111-1111-4111-8111-111111111111
+                role: empleado
+                active: false
+                version: 2
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /users/{id}/unlock:
+    post:
+      operationId: unlockUser
+      summary: Desbloquear cuenta
+      description: Desbloquea otro usuario; limpia bloqueo de cuenta sin debilitar límites por origen. Auditar motivo.
+        Único administrador bloqueado se recupera mediante CLI restringida (sin ruta pública).
+      tags:
+      - Administración
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-10
+      - RS-03
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+            example:
+              reason: Restablecer acceso de prueba
+      responses:
+        '204':
+          description: Sin contenido.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /users/{id}/reset:
+    post:
+      operationId: resetUser
+      summary: Autorizar recuperación
+      description: Genera token de un uso con vigencia 15 min, revoca sesiones y tokens previos y deja must_reset.
+        El administrador que inicia la acción recibe el token una única vez en respuesta HTTPS saneada y lo comunica
+        al titular por canal separado autorizado; no contraseña temporal ni email automático. No autodestituir administrador;
+        CLI administrativo restringido ante lockout.
+      tags:
+      - Administración
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-02
+      - RF-10
+      - RS-04
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+            example:
+              reason: Recuperación de acceso de prueba
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResetResult'
+              example:
+                reset_token: ejemplo_sintetico_no_es_un_token_valido_000000000000
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /customers:
+    post:
+      operationId: createCustomer
+      summary: Registrar cliente
+      description: 'Minimización: nombre y teléfono, correo opcional; sin identificación, archivos ni tarjetas.'
+      tags:
+      - Clientes
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RS-06
+      - RS-07
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCustomer'
+            example:
+              name: Cliente ficticio
+              phone: +593 000000000
+              email: cliente@example.invalid
+      responses:
+        '201':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedId'
+              example:
+                id: 11111111-1111-4111-8111-111111111111
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+    get:
+      operationId: listCustomers
+      summary: Listar clientes
+      description: Solo personal activo del local; teléfono enmascarado, no identificaciones. Cursor y filtros validados.
+      tags:
+      - Clientes
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RS-05
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPage'
+              example:
+                items:
+                - id: 11111111-1111-4111-8111-111111111111
+                  name: Cliente ficticio
+                  masked_phone: '******000'
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /customers/{id}:
+    get:
+      operationId: getCustomer
+      summary: Consultar detalle de cliente
+      description: Permiso del objeto y ámbito local antes de revelar teléfono/email. No PII en logs/cachés.
+      tags:
+      - Clientes
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RS-06
+      - RS-09
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+              example:
+                id: 11111111-1111-4111-8111-111111111111
+                name: Cliente ficticio
+                phone: +593 000000000
+                email: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /models:
+    get:
+      operationId: listModels
+      summary: Listar modelos
+      description: Listar modelos.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-04
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelPage'
+              example:
+                items:
+                - id: 66666666-6666-4666-8666-666666666666
+                  name: Danza ficticia
+                  category: Danza
+                  description: Modelo de prueba
+                  active: true
+                  version: 1
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: createModel
+      summary: Crear modelo
+      description: Crea modelo activo sin dinero; requiere tarifario admin antes de cotizar.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-09
+      - RS-05
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateModel'
+            example:
+              name: Danza ficticia
+              category: Danza
+              description: Modelo de prueba
+      responses:
+        '201':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedId'
+              example:
+                id: 66666666-6666-4666-8666-666666666666
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /models/{id}:
+    patch:
+      operationId: updateModel
+      summary: Editar o desactivar modelo
+      description: Versión obligatoria y bloqueo del modelo; conflicto 409 si versión obsoleta. Baja lógica; no
+        eliminar historial ni cancelar reservas silenciosamente. Rechazar baja con asignaciones pendientes; desactivar
+        impide nuevas asignaciones.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-03
+      - RS-05
+      - RS-06
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateModel'
+            example:
+              active: false
+              version: 1
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateModelResult'
+              example:
+                id: 66666666-6666-4666-8666-666666666666
+                active: false
+                version: 2
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /units:
+    get:
+      operationId: listUnits
+      summary: Consultar inventario y disponibilidad
+      description: Rango inclusivo ambos extremos; from/to se indican juntos o se consulta hoy. Disponibilidad orientativa
+        por agenda y condición física, entrega exige bloqueo y validación real. Incluye estado físico separado,
+        calculado para hoy/rango; vencido y pendiente inspección impiden entrega inmediata.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-04
+      - RF-05
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: sku
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/SKU'
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 30
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InventoryState'
+      - name: from
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: to
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitPage'
+              example:
+                items:
+                - id: 22222222-2222-4222-8222-222222222222
+                  sku: DAN-001
+                  model_id: 66666666-6666-4666-8666-666666666666
+                  size: M
+                  state: disponible
+                  physical_state: disponible
+                  available: true
+                  version: 1
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: createUnit
+      summary: Registrar unidad
+      description: Estado inicial disponible. SKU único. Solo administrador reautenticado puede fijar replacement_cost
+        y crear lista de componentes no vacía; empleado puede registrar una unidad que no incluya piezas adicionales.
+        Si contiene accesorios, el administrador debe registrarlos y tasarlos antes de ofrecerla; no asumir costo
+        cero.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-09
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: X-Reauth-Token
+        in: header
+        required: false
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUnit'
+            example:
+              sku: DAN-001
+              model_id: 66666666-6666-4666-8666-666666666666
+              size: M
+              components: []
+      responses:
+        '201':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdVersion'
+              example:
+                id: 22222222-2222-4222-8222-222222222222
+                version: 1
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: conditional
+  /units/{id}:
+    get:
+      operationId: getUnit
+      summary: Consultar unidad y piezas
+      description: Consultar unidad y piezas.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-04
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnitDetail'
+              example:
+                id: 22222222-2222-4222-8222-222222222222
+                sku: DAN-001
+                model_id: 66666666-6666-4666-8666-666666666666
+                size: M
+                state: disponible
+                physical_state: disponible
+                available: true
+                version: 1
+                components:
+                - id: 44444444-4444-4444-8444-444444444444
+                  name: Sombrero de prueba
+                  expected_qty: 1
+                  condition: bueno
+                  replacement_cost: '10.00'
+                  active: true
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+    patch:
+      operationId: updateUnit
+      summary: Editar unidad y condición
+      description: Versión y motivo. No cambiar pendiente_inspeccion ni retirar mientras exista alquiler/reserva
+        que impida transición. Baja definitiva solo A reautenticado; no permitir empleado alterar SKU, precio o
+        condición de agenda.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-04
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: X-Reauth-Token
+        in: header
+        required: false
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUnit'
+            example:
+              physical_state: en_lavanderia
+              reason: Limpieza programada
+              version: 1
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateUnitResult'
+              example:
+                id: 22222222-2222-4222-8222-222222222222
+                state: en_lavanderia
+                physical_state: en_lavanderia
+                version: 2
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: conditional
+  /units/{id}/components:
+    post:
+      operationId: createComponent
+      summary: Configurar pieza y costo
+      description: Crea pieza activa por defecto. Admin controla valoración de pieza. Máximo 100 tipos de pieza
+        por unidad (comprobar conteo dentro del bloqueo). version corresponde a unidad propietaria; bloquear y comprobar
+        versión de unidad; incrementarla al confirmar y devolver nueva versión. No modificar instantáneas de ticket
+        confirmado; rechazar cambios si unidad tiene reserva/alquiler que los afecte.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-09
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateComponentOnUnit'
+            example:
+              name: Sombrero de prueba
+              expected_qty: 1
+              condition: bueno
+              replacement_cost: '10.00'
+              version: 1
+      responses:
+        '201':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdVersion'
+              example:
+                id: 44444444-4444-4444-8444-444444444444
+                version: 2
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /units/{id}/components/{component_id}:
+    patch:
+      operationId: updateComponent
+      summary: Editar pieza y costo de reposición
+      description: Verificar pertenencia de pieza a unidad; version corresponde a unidad propietaria. Bloquear unidad
+        e incrementar versión tras confirmar; 409 si obsoleta. Permite baja lógica active=false solo admin reautenticado,
+        sin borrar referencias ni cambiar instantáneas anteriores. Cotizaciones y nuevas reservas solo incluyen
+        piezas activas. Solo valores futuros, instantáneas de contratos no cambian. Rechazar si hay asignaciones
+        que puedan verse afectadas.
+      tags:
+      - Inventario
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-03
+      - RF-09
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: component_id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateComponent'
+            example:
+              replacement_cost: '12.00'
+              version: 2
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComponentUpdateResult'
+              example:
+                id: 44444444-4444-4444-8444-444444444444
+                name: Sombrero de prueba
+                expected_qty: 1
+                condition: bueno
+                replacement_cost: '12.00'
+                active: true
+                unit_version: 3
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /tariffs:
+    get:
+      operationId: listTariffs
+      summary: Consultar versiones de tarifas
+      description: Lectura por operador para cotización; versión aplicable por fecha local de confirmación. Escritura
+        solo administrador.
+      tags:
+      - Tarifario
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-09
+      - RF-12
+      - RF-13
+      - RS-05
+      x-reject-unknown-query: true
+      parameters:
+      - name: model_id
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TariffPage'
+              example:
+                items:
+                - id: 77777777-7777-4777-8777-777777777777
+                  model_id: 66666666-6666-4666-8666-666666666666
+                  valid_from: '2027-01-01'
+                  base_days: 2
+                  base_price: '15.00'
+                  extra_day: '5.00'
+                  late_day: '5.00'
+                  cleaning: '8.00'
+                  repair: '12.00'
+                  advance_pct: '30.00'
+                  deposit: '30.00'
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: createTariff
+      summary: Crear versión de tarifa
+      description: Nueva versión única (model_id, valid_from), aplicable por fecha local de confirmación y no retroactiva;
+        conserva precios pactados. Base, días, mora, limpieza, reparación, anticipo y garantía decimales. Sin UPDATE/DELETE
+        de versiones.
+      tags:
+      - Tarifario
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-09
+      - RF-12
+      - RF-13
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTariff'
+            example:
+              model_id: 66666666-6666-4666-8666-666666666666
+              valid_from: '2027-01-01'
+              base_days: 2
+              base_price: '15.00'
+              extra_day: '5.00'
+              late_day: '5.00'
+              cleaning: '8.00'
+              repair: '12.00'
+              advance_pct: '30.00'
+              deposit: '30.00'
+      responses:
+        '201':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedId'
+              example:
+                id: 77777777-7777-4777-8777-777777777777
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-reauthentication: true
+  /quotes:
+    post:
+      operationId: createQuote
+      summary: Cotizar contrato
+      description: Cotiza sin reserva ni cobro. Fechas inclusivas, duración máxima 366 días, unit_ids únicos, máximo
+        50; máximo 500 registros de piezas por ticket (contar términos previstos realmente; rechazar cotización/creación/reasignación
+        que exceda). Para modelos con porcentajes distintos sumar importe de anticipo por unidad sin redondeos intermedios
+        y redondear una vez half-up. Inmediato advance=0. Versión aplicable hoy por fecha local de confirmación.
+        Hash firmado/canónico por servidor expira 15 min; emitir vuelve a calcular y devuelve 409 ante cualquier
+        diferencia.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-09
+      - RF-12
+      - RF-13
+      - RS-07
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQuote'
+            example:
+              unit_ids:
+              - 22222222-2222-4222-8222-222222222222
+              pickup_date: '2027-01-12'
+              due_date: '2027-01-14'
+              mode: reservation
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResult'
+              example:
+                total: '20.00'
+                advance: '6.00'
+                deposit: '30.00'
+                balance: '14.00'
+                quote_hash: ejemplo_sintetico_no_es_un_token_valido_000000000000
+                expires_at: '2027-01-12T14:00:00Z'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /tickets:
+    post:
+      operationId: createTicket
+      summary: Emitir reserva o alquiler inmediato
+      description: Bloquea unidades ordenadas por UUID y usa exclusión de agenda. Recalcula cotización y confirma
+        transacción. Reserva cobra únicamente anticipo si >0 (payment_reference requerido); inmediato exige todas
+        las piezas previstas confirmadas y cobra alquiler completo + garantías sin anticipo separado (referencia
+        si >0). Entrega inmediata exige retiro hoy. No aceptar montos del cliente, validar pertenencia, cantidad
+        y condiciones de piezas; congelar términos de piezas al confirmar incluso cuando la entrega sea futura.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-09
+      - RF-12
+      - RF-13
+      - RS-06
+      - RS-10
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTicket'
+            examples:
+              reservation:
+                summary: Reserva con anticipo
+                value:
+                  unit_ids:
+                  - 22222222-2222-4222-8222-222222222222
+                  pickup_date: '2027-01-12'
+                  due_date: '2027-01-14'
+                  mode: reservation
+                  customer_id: 11111111-1111-4111-8111-111111111111
+                  quote_hash: ejemplo_sintetico_no_es_un_token_valido_000000000000
+                  payment_reference: REC-001
+              immediate:
+                summary: Entrega directa con piezas
+                value:
+                  unit_ids:
+                  - 22222222-2222-4222-8222-222222222222
+                  pickup_date: '2027-01-12'
+                  due_date: '2027-01-12'
+                  mode: immediate
+                  customer_id: 11111111-1111-4111-8111-111111111111
+                  quote_hash: ejemplo_sintetico_no_es_un_token_valido_000000000000
+                  payment_reference: REC-001
+                  components:
+                  - component_id: 44444444-4444-4444-8444-444444444444
+                    qty: 1
+                    condition: bueno
+      responses:
+        '201':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                status: reservado
+                version: 1
+                customer_id: 11111111-1111-4111-8111-111111111111
+                pickup_date: '2027-01-12'
+                due_date: '2027-01-14'
+                units:
+                - unit_id: 22222222-2222-4222-8222-222222222222
+                  price: '20.00'
+                  deposit: '30.00'
+                  tariff_version_id: 77777777-7777-4777-8777-777777777777
+                total: '20.00'
+                advance: '6.00'
+                balance: '14.00'
+                deposit: '30.00'
+                overdue: false
+                affected: false
+                affected_reasons: []
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+    get:
+      operationId: listTickets
+      summary: Listar contratos
+      description: Filtrar por contrato y periodo; vencido es derivado no estado mutable. affected=true lista reservas
+        activas afectadas por alquiler anterior vencido, pendiente de inspección o estado físico no apto; razones
+        derivadas, no cancelación automática ni garantía de condición futura. Permite operador detectar y reasignar.
+        No devuelve teléfono/correo.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-06
+      - RS-05
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/TicketState'
+      - name: affected
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: from
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: to
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: customer_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketPage'
+              example:
+                items:
+                - id: 33333333-3333-4333-8333-333333333333
+                  status: reservado
+                  version: 1
+                  customer_id: 11111111-1111-4111-8111-111111111111
+                  pickup_date: '2027-01-12'
+                  due_date: '2027-01-14'
+                  units:
+                  - unit_id: 22222222-2222-4222-8222-222222222222
+                    price: '20.00'
+                    deposit: '30.00'
+                    tariff_version_id: 77777777-7777-4777-8777-777777777777
+                  total: '20.00'
+                  advance: '6.00'
+                  balance: '14.00'
+                  deposit: '30.00'
+                  overdue: false
+                  affected: false
+                  affected_reasons: []
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /tickets/{id}:
+    get:
+      operationId: getTicket
+      summary: Consultar contrato y piezas entregadas
+      description: Solo objetos autorizados del local; muestra términos congelados de piezas esperadas (component_terms,
+        vigentes para asignaciones no canceladas/reemplazadas) y las piezas efectivamente entregadas (components),
+        tarifas pactadas, ledger saneado; movimientos comparten receipt_reference manual y tienen id/referencia
+        interna únicos; paginación de movimientos por payments_cursor/payments_limit. return_id y settlement_id
+        permiten recuperar una devolución existente desde cualquier sesión autorizada sin clave de operación; nulos
+        antes de registrarse. No datos de tarjetas.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-06
+      - RF-12
+      - RF-13
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: payments_cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+      - name: payments_limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketDetail'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                status: reservado
+                version: 1
+                customer_id: 11111111-1111-4111-8111-111111111111
+                pickup_date: '2027-01-12'
+                due_date: '2027-01-14'
+                units:
+                - unit_id: 22222222-2222-4222-8222-222222222222
+                  price: '20.00'
+                  deposit: '30.00'
+                  tariff_version_id: 77777777-7777-4777-8777-777777777777
+                total: '20.00'
+                advance: '6.00'
+                balance: '14.00'
+                deposit: '30.00'
+                overdue: false
+                affected: false
+                affected_reasons: []
+                component_terms:
+                - id: 55555555-5555-4555-8555-555555555555
+                  component_id: 44444444-4444-4444-8444-444444444444
+                  unit_id: 22222222-2222-4222-8222-222222222222
+                  name: Sombrero de prueba
+                  expected_qty: 1
+                  replacement_cost: '10.00'
+                components: []
+                payments:
+                - id: 44444444-4444-4444-8444-444444444444
+                  kind: advance
+                  amount: '6.00'
+                  receipt_reference: REC-001
+                  reversal_of: null
+                payments_next_cursor: null
+                return_id: null
+                settlement_id: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /tickets/{id}/cancel:
+    post:
+      operationId: cancelTicket
+      summary: Cancelar reserva
+      description: Solo reservado; libera agenda en misma transacción. Anticipo queda pendiente de resolución administrativa,
+        no borrar ni reembolsar automáticamente. No cancelar alquiler entregado. Versión obligatoria.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-12
+      - RS-06
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelTicket'
+            example:
+              reason: Cliente cancela reserva
+              version: 1
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                status: cancelado
+                version: 2
+                customer_id: 11111111-1111-4111-8111-111111111111
+                pickup_date: '2027-01-12'
+                due_date: '2027-01-14'
+                units:
+                - unit_id: 22222222-2222-4222-8222-222222222222
+                  price: '20.00'
+                  deposit: '30.00'
+                  tariff_version_id: 77777777-7777-4777-8777-777777777777
+                total: '20.00'
+                advance: '6.00'
+                balance: '14.00'
+                deposit: '30.00'
+                overdue: false
+                affected: false
+                affected_reasons: []
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+  /tickets/{id}/deliver:
+    post:
+      operationId: deliverTicket
+      summary: Entregar reserva existente
+      description: Solo reservado y fecha de retiro vigente. Validar todas las piezas, unidad física disponible,
+        versión y exclusión. Cobrar saldo después de aplicar anticipo una sola vez + garantía, referencia requerida
+        si >0. Registrar recibo, movimientos y snapshots de entrega con costo de reposición congelado en la reserva
+        en una transacción sin nueva asignación.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-12
+      - RF-13
+      - RS-06
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliverTicket'
+            example:
+              version: 1
+              components:
+              - component_id: 44444444-4444-4444-8444-444444444444
+                qty: 1
+                condition: bueno
+              payment_reference: REC-002
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                status: alquilado
+                version: 2
+                customer_id: 11111111-1111-4111-8111-111111111111
+                pickup_date: '2027-01-12'
+                due_date: '2027-01-14'
+                units:
+                - unit_id: 22222222-2222-4222-8222-222222222222
+                  price: '20.00'
+                  deposit: '30.00'
+                  tariff_version_id: 77777777-7777-4777-8777-777777777777
+                total: '20.00'
+                advance: '6.00'
+                balance: '0.00'
+                deposit: '30.00'
+                overdue: false
+                affected: false
+                affected_reasons: []
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+  /tickets/{id}/extend:
+    post:
+      operationId: extendTicket
+      summary: Prorrogar alquiler
+      description: Solo alquilado y fecha local actual <= vencimiento pactado; no prórroga retroactiva después de
+        vencer (mora sigue acumulando hasta devolución). Fecha nueva posterior, consentimiento registrado y comprobación
+        disponibilidad para todas las unidades. Aplicar tarifa pactada sin duplicar mora por mismo día, referencia
+        si importe >0. Bloquear rango en PostgreSQL.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-09
+      - RF-12
+      - RS-06
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtendTicket'
+            example:
+              version: 2
+              new_due: '2027-01-15'
+              consent_recorded: true
+              consent_note: Cliente acepta fecha y costo
+              payment_reference: REC-003
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                status: alquilado
+                version: 3
+                customer_id: 11111111-1111-4111-8111-111111111111
+                pickup_date: '2027-01-12'
+                due_date: '2027-01-15'
+                units:
+                - unit_id: 22222222-2222-4222-8222-222222222222
+                  price: '25.00'
+                  deposit: '30.00'
+                  tariff_version_id: 77777777-7777-4777-8777-777777777777
+                total: '25.00'
+                advance: '6.00'
+                balance: '0.00'
+                deposit: '30.00'
+                overdue: false
+                affected: false
+                affected_reasons: []
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+  /tickets/{id}/reassign:
+    post:
+      operationId: reassignUnit
+      summary: Reasignar unidad de reserva afectada
+      description: Solo reserva no entregada y unidad alternativa del mismo modelo, talla compatible, libre. Verificar
+        máximo 500 términos agregados. Preserva tarifa, garantía, anticipo, rango e historial; cancela asignación
+        anterior y crea nueva en operación atómica auditada. Si cambia contrato, devolver conflicto y revisión administrativa.
+      tags:
+      - Alquileres
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-04
+      - RF-05
+      - RF-12
+      - RF-13
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReassignUnit'
+            example:
+              version: 1
+              old_unit_id: 22222222-2222-4222-8222-222222222222
+              new_unit_id: 88888888-8888-4888-8888-888888888888
+              reason: Devolución vencida de unidad anterior
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                status: reservado
+                version: 2
+                customer_id: 11111111-1111-4111-8111-111111111111
+                pickup_date: '2027-01-12'
+                due_date: '2027-01-14'
+                units:
+                - unit_id: 88888888-8888-4888-8888-888888888888
+                  price: '20.00'
+                  deposit: '30.00'
+                  tariff_version_id: 77777777-7777-4777-8777-777777777777
+                total: '20.00'
+                advance: '6.00'
+                balance: '14.00'
+                deposit: '30.00'
+                overdue: false
+                affected: false
+                affected_reasons: []
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+  /tickets/{id}/return:
+    post:
+      operationId: receiveReturn
+      summary: Recibir contrato e inspeccionar piezas
+      description: 'Solo alquiler activo, devolución completa. No aceptar kind=late ni kind=missing como importes
+        manuales: se derivan de fechas/cantidades. Para kind=missing un ticket_component_id es obligatorio si se
+        informa detalle adicional; no duplicar la incidencia derivada. Cada ticket_component_id debe pertenecer
+        a una sola asignación y aparecer exactamente una vez, cantidad no excede entregada. Faltantes y mora se
+        calculan en servidor; deduplicar incidentes, no confiar en montos. Máximo 500 entradas informadas + 500
+        faltantes derivados + 50 moras = 1050 cargos; payload JSON <=1 MiB. En transacción marcar asignaciones devueltas,
+        ticket en_inspeccion, unidades pendiente_inspeccion; sin nueva entrega física hasta liquidar. Calcular retención
+        <= garantía y excedente separado.'
+      tags:
+      - Devoluciones
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-06
+      - RF-09
+      - RF-13
+      - RS-06
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiveReturn'
+            example:
+              version: 2
+              items:
+              - ticket_component_id: 55555555-5555-4555-8555-555555555555
+                qty: 1
+                condition: bueno
+              incidents: []
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnResult'
+              example:
+                return_id: 44444444-4444-4444-8444-444444444444
+                ticket_id: 33333333-3333-4333-8333-333333333333
+                version: 3
+                charges: []
+                retained: '0.00'
+                refund: '30.00'
+                outstanding: '0.00'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+  /returns/{id}:
+    get:
+      operationId: getReturn
+      summary: Consultar devolución y liquidación
+      description: Recupera cargos calculados y estado tras recargar o perder respuesta; no permite recalcular/alterar
+        importes. Permiso de objeto local; cuando liquidada incluye comprobante final.
+      tags:
+      - Devoluciones
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-06
+      - RF-13
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnDetail'
+              example:
+                return_id: 44444444-4444-4444-8444-444444444444
+                ticket_id: 33333333-3333-4333-8333-333333333333
+                version: 3
+                charges: []
+                retained: '0.00'
+                refund: '30.00'
+                outstanding: '0.00'
+                status: en_inspeccion
+                settlement: null
+                inspections:
+                - ticket_component_id: 55555555-5555-4555-8555-555555555555
+                  qty: 1
+                  condition: bueno
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /returns/{id}/settle:
+    post:
+      operationId: settleReturn
+      summary: Liquidar devolución y garantías
+      description: Una liquidación por devolución, confirmación explícita, versión de ticket, exactamente una disposición
+        por unidad recibida. Destino dado_de_baja solo A reautenticado. Recalcular desde tarifas pactadas, no aceptar
+        montos. Referencia requerida si hay retención/reembolso. Atomicidad ledger+estados+auditoría. El saldo excedente
+        queda para revisión administrativa, no cobrar automáticamente. Garantía recibida y devuelta no es ingreso;
+        una referencia manual única agrupa líneas de ledger de tipos distintos, referencias internas únicas; no
+        registrar líneas de monto cero.
+      tags:
+      - Devoluciones
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-06
+      - RF-13
+      - RS-05
+      - RS-06
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      - name: X-Reauth-Token
+        in: header
+        required: false
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettleReturn'
+            example:
+              version: 3
+              confirmed: true
+              reference: REC-004
+              dispositions:
+              - unit_id: 22222222-2222-4222-8222-222222222222
+                physical_state: disponible
+                reason: Inspección satisfactoria
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+              example:
+                id: 44444444-4444-4444-8444-444444444444
+                retained: '0.00'
+                refunded: '30.00'
+                outstanding: '0.00'
+                ticket_id: 33333333-3333-4333-8333-333333333333
+                version: 4
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+      x-reauthentication: conditional
+  /payments/{id}/reverse:
+    post:
+      operationId: reversePayment
+      summary: Compensar movimiento financiero
+      description: No UPDATE/DELETE de ledger ni devolución de dinero por pasarela. Movimiento compensatorio de
+        reverso único, mismo monto original, tipo y signo derivado; comprobar estado y reconciliación. Reversión
+        aislada exclusivamente de anticipo de ticket cancelado/expirado, con referencia de reembolso manual; otros
+        movimientos requieren replacement_receipt_reference y asentar reversión + reemplazo de mismo tipo/importe
+        en transacción. Cancelaciones/expiraciones con anticipo pendiente se resuelven por compensación auditada;
+        no implica política de penalización no acordada. Reversar únicamente movimientos compatibles con estado
+        y liquidación; una garantía recibida ya liquidada no puede revertirse de forma aislada. Si corrección afecta
+        cierre, requiere caso CAPA y reconciliación administrativa, sin alterar asientos históricos.
+      tags:
+      - Devoluciones
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-06
+      - RF-12
+      - RF-13
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+        description: UUID v4 nuevo por intención. Reutilizar exactamente la clave, operación, ruta concreta y cuerpo
+          al consultar/reintentar. El digest canónico cubre método+ruta+JSON; claves distintas implican nueva intención.
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+        description: Token de un uso ligado a sesión y operationId (purpose), válido 5 minutos; requerido para nuevas
+          mutaciones sensibles de administrador. Reintento de resultado ya confirmado debe verificar identidad/rol/objeto
+          y no consume otro token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReversePayment'
+            example:
+              reason: Corrección de recibo de prueba
+              reference: REC-005
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReversePaymentResult'
+              example:
+                id: 55555555-5555-4555-8555-555555555555
+                amount: '6.00'
+                reversal_of: 44444444-4444-4444-8444-444444444444
+                replacement_id: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-idempotency: true
+      x-reauthentication: true
+  /dashboard:
+    get:
+      operationId: getDashboard
+      summary: Consultar indicadores
+      description: Rango máximo 366 días. Totales globales y paginación de incidentes por unidad. Ingreso de alquiler
+        neto de compensaciones, garantía retenida separada; no sumar garantías reembolsables como ingreso.
+      tags:
+      - Administración
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-07
+      - RF-13
+      - RS-05
+      x-reject-unknown-query: true
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: to
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+              example:
+                rented: 2
+                overdue: 1
+                laundry: 1
+                repair: 0
+                rental_income: '20.00'
+                retained: '0.00'
+                incidents_by_unit:
+                - unit_id: 22222222-2222-4222-8222-222222222222
+                  rate: '0.0000'
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /audit:
+    get:
+      operationId: listAudit
+      summary: Consultar bitácora saneada
+      description: Rango máximo 31 días, vista SQL de proyección permitida. No secretos, cuerpo de petición, teléfonos
+        o SQL. Consultas administrativas auditadas. No mutación de logs.
+      tags:
+      - Administración
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - administrador
+      x-requirements:
+      - RF-08
+      - RS-05
+      - RS-14
+      x-reject-unknown-query: true
+      parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: to
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/BusinessDate'
+      - name: actor_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      - name: result
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - success
+          - failure
+          - denied
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Cursor'
+        description: Cursor opaco vinculado a filtros y orden; no autorización.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+              example:
+                items:
+                - id: 44444444-4444-4444-8444-444444444444
+                  actor_id: 11111111-1111-4111-8111-111111111111
+                  action: ticket_created
+                  entity_type: ticket
+                  entity_id: 33333333-3333-4333-8333-333333333333
+                  result: success
+                  request_id: 55555555-5555-4555-8555-555555555555
+                  occurred_at: '2027-01-12T14:00:00Z'
+                next_cursor: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /operations/{key}:
+    get:
+      operationId: getOperationResult
+      summary: Consultar resultado de operación idempotente
+      description: Solo mismo usuario activo y permiso vigente sobre operación/objeto. Si clave no confirmada devuelve
+        404 y todavía se puede reenviar cuerpo original con misma clave. No revelar resultados de otros usuarios
+        ni contenido privado. ticket_id y return_id permiten consultar ticket y devolución por sus rutas autorizadas.
+        Ante operación aún en curso devolver 409; cliente espera y consulta. Nunca emitir una nueva intención financiera
+        solo por timeout.
+      tags:
+      - Sistema
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - RF-05
+      - RF-06
+      - RF-11
+      - RF-12
+      - RF-13
+      - RS-05
+      - RS-06
+      x-reject-unknown-query: true
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
+      - name: operation
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/IdempotentOperation'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResult'
+              example:
+                status: completed
+                operation: createTicket
+                resource_type: ticket
+                resource_id: 33333333-3333-4333-8333-333333333333
+                response_code: 201
+                ticket_id: 33333333-3333-4333-8333-333333333333
+                return_id: null
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+components:
+  schemas:
+    UUIDv4:
+      type: string
+      format: uuid
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+      examples:
+      - 11111111-1111-4111-8111-111111111111
+    Money:
+      type: string
+      pattern: ^(0|[1-9][0-9]{0,9})\.[0-9]{2}$
+      description: USD decimal no negativo (NUMERIC(12,2)); cadena con exactamente dos decimales. Nunca float.
+      examples:
+      - '20.00'
+    Percent:
+      type: string
+      pattern: ^(100\.00|(?:0|[1-9][0-9]?)\.[0-9]{2})$
+      examples:
+      - '30.00'
+    Rate:
+      type: string
+      pattern: ^(1\.0000|0\.[0-9]{4})$
+      description: Proporción 0..1 con 4 decimales; no porcentaje.
+    BusinessDate:
+      type: string
+      format: date
+      examples:
+      - '2027-01-12'
+      description: Fecha del negocio en America/Guayaquil; no timestamp UTC.
+    Instant:
+      type: string
+      format: date-time
+      pattern: Z$
+      examples:
+      - '2027-01-12T14:00:00Z'
+    Version:
+      type: integer
+      minimum: 1
+      maximum: 2147483647
+    Cursor:
+      type: string
+      minLength: 1
+      maxLength: 512
+      pattern: ^[A-Za-z0-9_-]+$
+    Role:
+      type: string
+      enum:
+      - empleado
+      - administrador
+    PhysicalState:
+      type: string
+      enum:
+      - disponible
+      - en_lavanderia
+      - en_reparacion
+      - danado
+      - dado_de_baja
+      - pendiente_inspeccion
+    PhysicalDisposition:
+      type: string
+      enum:
+      - disponible
+      - en_lavanderia
+      - en_reparacion
+      - danado
+      - dado_de_baja
+    InventoryState:
+      type: string
+      enum:
+      - disponible
+      - reservado
+      - alquilado
+      - en_lavanderia
+      - en_reparacion
+      - danado
+      - dado_de_baja
+      - pendiente_inspeccion
+    TicketState:
+      type: string
+      enum:
+      - reservado
+      - alquilado
+      - en_inspeccion
+      - liquidado
+      - cancelado
+      - expirado
+    Mode:
+      type: string
+      enum:
+      - reservation
+      - immediate
+    ComponentCondition:
+      type: string
+      enum:
+      - bueno
+      - manchado
+      - danado
+      - faltante
+    PaymentKind:
+      type: string
+      enum:
+      - advance
+      - rent
+      - deposit_received
+      - deposit_refunded
+      - deposit_retained
+      - reversal
+    Username:
+      type: string
+      minLength: 3
+      maxLength: 64
+      pattern: ^[a-z0-9][a-z0-9._-]{2,63}$
+    Password:
+      type: string
+      minLength: 1
+      maxLength: 128
+      writeOnly: true
+      description: Permitir pegado y gestores; login no revela política de usuarios existentes.
+    NewPassword:
+      type: string
+      minLength: 12
+      maxLength: 128
+      writeOnly: true
+      description: Rechazar comunes/filtradas, nombre de usuario o correo; sin reglas de composición arbitrarias.
+    OpaqueToken:
+      type: string
+      minLength: 43
+      maxLength: 128
+      pattern: ^[A-Za-z0-9_-]+$
+      description: Secreto aleatorio opaco; nunca JWT, log, URL ni persistencia web.
+    PaymentReference:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$
+      description: Referencia manual de recibo, no tarjeta ni credencial.
+    Reason:
+      type: string
+      minLength: 3
+      maxLength: 500
+      description: Texto plano, sin HTML ni datos personales innecesarios.
+    SKU:
+      type: string
+      minLength: 1
+      maxLength: 40
+      pattern: ^[A-Z0-9][A-Z0-9_-]{0,39}$
+    Email:
+      type: string
+      minLength: 3
+      maxLength: 254
+      format: email
+    Phone:
+      type: string
+      minLength: 7
+      maxLength: 24
+      pattern: ^[+0-9][0-9 ()-]{6,23}$
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    ErrorCode:
+      type: string
+      enum:
+      - invalid_request
+      - unauthenticated
+      - forbidden
+      - not_found
+      - conflict
+      - payload_too_large
+      - validation_error
+      - rate_limited
+      - internal_error
+      - unavailable
+      - session_reset_required
+      - reauthentication_required
+      - version_conflict
+      - quote_changed
+      - unit_unavailable
+      - idempotency_conflict
+      - payment_reference_conflict
+      - invalid_transition
+    FieldError:
+      type: object
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+          minLength: 1
+          maxLength: 120
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+      - field
+      - code
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          minLength: 1
+          maxLength: 240
+        request_id:
+          $ref: '#/components/schemas/UUIDv4'
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          minItems: 0
+          maxItems: 50
+      required:
+      - code
+      - message
+      - request_id
+      - fields
+    CreatedId:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+      required:
+      - id
+    IdVersion:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - version
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+        password:
+          $ref: '#/components/schemas/Password'
+      required:
+      - username
+      - password
+    CsrfResult:
+      type: object
+      additionalProperties: false
+      properties:
+        csrf:
+          $ref: '#/components/schemas/OpaqueToken'
+      required:
+      - csrf
+    WebLoginResult:
+      type: object
+      additionalProperties: false
+      properties:
+        user_id:
+          $ref: '#/components/schemas/UUIDv4'
+        role:
+          $ref: '#/components/schemas/Role'
+        must_reset:
+          type: boolean
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+        idle_seconds:
+          type: integer
+          const: 1800
+        csrf:
+          $ref: '#/components/schemas/OpaqueToken'
+      required:
+      - user_id
+      - role
+      - must_reset
+      - expires_at
+      - idle_seconds
+      - csrf
+    NativeLoginResult:
+      type: object
+      additionalProperties: false
+      properties:
+        user_id:
+          $ref: '#/components/schemas/UUIDv4'
+        role:
+          $ref: '#/components/schemas/Role'
+        must_reset:
+          type: boolean
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+        idle_seconds:
+          type: integer
+          const: 1800
+        access_token:
+          $ref: '#/components/schemas/OpaqueToken'
+        token_type:
+          type: string
+          const: Bearer
+      required:
+      - user_id
+      - role
+      - must_reset
+      - expires_at
+      - idle_seconds
+      - access_token
+      - token_type
+    MeResult:
+      type: object
+      additionalProperties: false
+      properties:
+        user_id:
+          $ref: '#/components/schemas/UUIDv4'
+        username:
+          $ref: '#/components/schemas/Username'
+        role:
+          $ref: '#/components/schemas/Role'
+        must_reset:
+          type: boolean
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+        idle_seconds:
+          type: integer
+          const: 1800
+      required:
+      - user_id
+      - username
+      - role
+      - must_reset
+      - expires_at
+      - idle_seconds
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      properties:
+        current_password:
+          $ref: '#/components/schemas/Password'
+        new_password:
+          $ref: '#/components/schemas/NewPassword'
+      required:
+      - current_password
+      - new_password
+    PasswordReset:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          $ref: '#/components/schemas/OpaqueToken'
+        new_password:
+          $ref: '#/components/schemas/NewPassword'
+      required:
+      - token
+      - new_password
+    ReauthPurpose:
+      type: string
+      enum:
+      - createUser
+      - updateUser
+      - unlockUser
+      - resetUser
+      - updateModel
+      - createUnit
+      - updateUnit
+      - createComponent
+      - updateComponent
+      - createTariff
+      - settleReturn
+      - reversePayment
+    Reauthenticate:
+      type: object
+      additionalProperties: false
+      properties:
+        current_password:
+          $ref: '#/components/schemas/Password'
+        purpose:
+          $ref: '#/components/schemas/ReauthPurpose'
+      required:
+      - current_password
+      - purpose
+    ReauthenticationResult:
+      type: object
+      additionalProperties: false
+      properties:
+        reauth_token:
+          $ref: '#/components/schemas/OpaqueToken'
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+      required:
+      - reauth_token
+      - expires_at
+    User:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        username:
+          $ref: '#/components/schemas/Username'
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+        locked:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - username
+      - role
+      - active
+      - locked
+      - version
+    UserPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    CreateUser:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          $ref: '#/components/schemas/Username'
+        role:
+          $ref: '#/components/schemas/Role'
+      required:
+      - username
+      - role
+    CreateUserResult:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        activation_token:
+          $ref: '#/components/schemas/OpaqueToken'
+      required:
+      - id
+      - activation_token
+    UpdateUser:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - version
+      anyOf:
+      - required:
+        - role
+      - required:
+        - active
+    UpdateUserResult:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - role
+      - active
+      - version
+    ReasonRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          $ref: '#/components/schemas/Reason'
+      required:
+      - reason
+    UserResetResult:
+      type: object
+      additionalProperties: false
+      properties:
+        reset_token:
+          $ref: '#/components/schemas/OpaqueToken'
+      required:
+      - reset_token
+    CreateCustomer:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        phone:
+          $ref: '#/components/schemas/Phone'
+        email:
+          $ref: '#/components/schemas/Email'
+      required:
+      - name
+      - phone
+    Customer:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        name:
+          $ref: '#/components/schemas/Name'
+        phone:
+          $ref: '#/components/schemas/Phone'
+        email:
+          oneOf:
+          - $ref: '#/components/schemas/Email'
+          - type: 'null'
+      required:
+      - id
+      - name
+      - phone
+      - email
+    CustomerSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        name:
+          $ref: '#/components/schemas/Name'
+        masked_phone:
+          type: string
+          minLength: 1
+          maxLength: 24
+      required:
+      - id
+      - name
+      - masked_phone
+    CustomerPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerSummary'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    CreateModel:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          minLength: 0
+          maxLength: 1000
+      required:
+      - name
+      - category
+      - description
+    Model:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          minLength: 0
+          maxLength: 1000
+        active:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - name
+      - category
+      - description
+      - active
+      - version
+    ModelPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Model'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    UpdateModel:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        category:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          minLength: 0
+          maxLength: 1000
+        active:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - version
+      minProperties: 2
+    UpdateModelResult:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        active:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - active
+      - version
+    CreateComponent:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        expected_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        condition:
+          $ref: '#/components/schemas/ComponentCondition'
+        replacement_cost:
+          $ref: '#/components/schemas/Money'
+      required:
+      - name
+      - expected_qty
+      - condition
+      - replacement_cost
+    Component:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        name:
+          $ref: '#/components/schemas/Name'
+        expected_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        condition:
+          $ref: '#/components/schemas/ComponentCondition'
+        replacement_cost:
+          $ref: '#/components/schemas/Money'
+        active:
+          type: boolean
+      required:
+      - id
+      - name
+      - expected_qty
+      - condition
+      - replacement_cost
+      - active
+    CreateComponentOnUnit:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        expected_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        condition:
+          $ref: '#/components/schemas/ComponentCondition'
+        replacement_cost:
+          $ref: '#/components/schemas/Money'
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - name
+      - expected_qty
+      - condition
+      - replacement_cost
+      - version
+    UpdateComponent:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/Name'
+        expected_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        condition:
+          $ref: '#/components/schemas/ComponentCondition'
+        replacement_cost:
+          $ref: '#/components/schemas/Money'
+        active:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - version
+      minProperties: 2
+    ComponentUpdateResult:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        name:
+          $ref: '#/components/schemas/Name'
+        expected_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        condition:
+          $ref: '#/components/schemas/ComponentCondition'
+        replacement_cost:
+          $ref: '#/components/schemas/Money'
+        active:
+          type: boolean
+        unit_version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - name
+      - expected_qty
+      - condition
+      - replacement_cost
+      - active
+      - unit_version
+    CreateUnit:
+      type: object
+      additionalProperties: false
+      properties:
+        sku:
+          $ref: '#/components/schemas/SKU'
+        model_id:
+          $ref: '#/components/schemas/UUIDv4'
+        size:
+          type: string
+          minLength: 1
+          maxLength: 30
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateComponent'
+          minItems: 0
+          maxItems: 100
+      required:
+      - sku
+      - model_id
+      - size
+      - components
+    UnitSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        sku:
+          $ref: '#/components/schemas/SKU'
+        model_id:
+          $ref: '#/components/schemas/UUIDv4'
+        size:
+          type: string
+          minLength: 1
+          maxLength: 30
+        state:
+          $ref: '#/components/schemas/InventoryState'
+        physical_state:
+          $ref: '#/components/schemas/PhysicalState'
+        available:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - sku
+      - model_id
+      - size
+      - state
+      - physical_state
+      - available
+      - version
+    UnitPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitSummary'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    UnitDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        sku:
+          $ref: '#/components/schemas/SKU'
+        model_id:
+          $ref: '#/components/schemas/UUIDv4'
+        size:
+          type: string
+          minLength: 1
+          maxLength: 30
+        state:
+          $ref: '#/components/schemas/InventoryState'
+        physical_state:
+          $ref: '#/components/schemas/PhysicalState'
+        available:
+          type: boolean
+        version:
+          $ref: '#/components/schemas/Version'
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/Component'
+          minItems: 0
+          maxItems: 100
+      required:
+      - id
+      - sku
+      - model_id
+      - size
+      - state
+      - physical_state
+      - available
+      - version
+      - components
+    UpdateUnit:
+      type: object
+      additionalProperties: false
+      properties:
+        size:
+          type: string
+          minLength: 1
+          maxLength: 30
+        physical_state:
+          $ref: '#/components/schemas/PhysicalDisposition'
+        reason:
+          $ref: '#/components/schemas/Reason'
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - reason
+      - version
+      anyOf:
+      - required:
+        - size
+      - required:
+        - physical_state
+    UpdateUnitResult:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        state:
+          $ref: '#/components/schemas/InventoryState'
+        physical_state:
+          $ref: '#/components/schemas/PhysicalState'
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - state
+      - physical_state
+      - version
+    CreateTariff:
+      type: object
+      additionalProperties: false
+      properties:
+        model_id:
+          $ref: '#/components/schemas/UUIDv4'
+        valid_from:
+          $ref: '#/components/schemas/BusinessDate'
+        base_days:
+          type: integer
+          minimum: 1
+          maximum: 366
+        base_price:
+          $ref: '#/components/schemas/Money'
+        extra_day:
+          $ref: '#/components/schemas/Money'
+        late_day:
+          $ref: '#/components/schemas/Money'
+        cleaning:
+          $ref: '#/components/schemas/Money'
+        repair:
+          $ref: '#/components/schemas/Money'
+        advance_pct:
+          $ref: '#/components/schemas/Percent'
+        deposit:
+          $ref: '#/components/schemas/Money'
+      required:
+      - model_id
+      - valid_from
+      - base_days
+      - base_price
+      - extra_day
+      - late_day
+      - cleaning
+      - repair
+      - advance_pct
+      - deposit
+    Tariff:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        model_id:
+          $ref: '#/components/schemas/UUIDv4'
+        valid_from:
+          $ref: '#/components/schemas/BusinessDate'
+        base_days:
+          type: integer
+          minimum: 1
+          maximum: 366
+        base_price:
+          $ref: '#/components/schemas/Money'
+        extra_day:
+          $ref: '#/components/schemas/Money'
+        late_day:
+          $ref: '#/components/schemas/Money'
+        cleaning:
+          $ref: '#/components/schemas/Money'
+        repair:
+          $ref: '#/components/schemas/Money'
+        advance_pct:
+          $ref: '#/components/schemas/Percent'
+        deposit:
+          $ref: '#/components/schemas/Money'
+      required:
+      - id
+      - model_id
+      - valid_from
+      - base_days
+      - base_price
+      - extra_day
+      - late_day
+      - cleaning
+      - repair
+      - advance_pct
+      - deposit
+    TariffPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tariff'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    CreateQuote:
+      type: object
+      additionalProperties: false
+      properties:
+        unit_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUIDv4'
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+        pickup_date:
+          $ref: '#/components/schemas/BusinessDate'
+        due_date:
+          $ref: '#/components/schemas/BusinessDate'
+        mode:
+          $ref: '#/components/schemas/Mode'
+      required:
+      - unit_ids
+      - pickup_date
+      - due_date
+      - mode
+    QuoteHash:
+      type: string
+      minLength: 43
+      maxLength: 128
+      pattern: ^[A-Za-z0-9_-]+$
+      description: Vinculado por servidor al conjunto canónico de unidades, tarifas, fechas y modo; no autoriza
+        ni bloquea unidades.
+    QuoteResult:
+      type: object
+      additionalProperties: false
+      properties:
+        total:
+          $ref: '#/components/schemas/Money'
+        advance:
+          $ref: '#/components/schemas/Money'
+        deposit:
+          $ref: '#/components/schemas/Money'
+        balance:
+          $ref: '#/components/schemas/Money'
+          description: Saldo de alquiler pendiente de cobro; garantía separada.
+        quote_hash:
+          $ref: '#/components/schemas/QuoteHash'
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+      required:
+      - total
+      - advance
+      - deposit
+      - balance
+      - quote_hash
+      - expires_at
+    DeliveryComponent:
+      type: object
+      additionalProperties: false
+      properties:
+        component_id:
+          $ref: '#/components/schemas/UUIDv4'
+        qty:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        condition:
+          $ref: '#/components/schemas/ComponentCondition'
+      required:
+      - component_id
+      - qty
+      - condition
+    ReservationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        customer_id:
+          $ref: '#/components/schemas/UUIDv4'
+        unit_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUIDv4'
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+        pickup_date:
+          $ref: '#/components/schemas/BusinessDate'
+        due_date:
+          $ref: '#/components/schemas/BusinessDate'
+        quote_hash:
+          $ref: '#/components/schemas/QuoteHash'
+        payment_reference:
+          $ref: '#/components/schemas/PaymentReference'
+        mode:
+          type: string
+          const: reservation
+      required:
+      - customer_id
+      - unit_ids
+      - pickup_date
+      - due_date
+      - quote_hash
+      - mode
+    ImmediateRentalRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        customer_id:
+          $ref: '#/components/schemas/UUIDv4'
+        unit_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUIDv4'
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+        pickup_date:
+          $ref: '#/components/schemas/BusinessDate'
+        due_date:
+          $ref: '#/components/schemas/BusinessDate'
+        quote_hash:
+          $ref: '#/components/schemas/QuoteHash'
+        payment_reference:
+          $ref: '#/components/schemas/PaymentReference'
+        mode:
+          type: string
+          const: immediate
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryComponent'
+          minItems: 0
+          maxItems: 500
+      required:
+      - customer_id
+      - unit_ids
+      - pickup_date
+      - due_date
+      - quote_hash
+      - mode
+      - components
+    CreateTicket:
+      oneOf:
+      - $ref: '#/components/schemas/ReservationRequest'
+      - $ref: '#/components/schemas/ImmediateRentalRequest'
+      description: mode=reservation no admite components; mode=immediate sí los exige. payment_reference obligatorio
+        por regla de negocio si existe importe pagadero.
+    TicketUnit:
+      type: object
+      additionalProperties: false
+      properties:
+        unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        price:
+          $ref: '#/components/schemas/Money'
+        deposit:
+          $ref: '#/components/schemas/Money'
+        tariff_version_id:
+          $ref: '#/components/schemas/UUIDv4'
+      required:
+      - unit_id
+      - price
+      - deposit
+      - tariff_version_id
+    AffectedReason:
+      type: string
+      enum:
+      - overdue_previous_rental
+      - pending_inspection
+      - unsuitable_physical_state
+    Ticket:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        status:
+          $ref: '#/components/schemas/TicketState'
+        version:
+          $ref: '#/components/schemas/Version'
+        customer_id:
+          $ref: '#/components/schemas/UUIDv4'
+        pickup_date:
+          $ref: '#/components/schemas/BusinessDate'
+        due_date:
+          $ref: '#/components/schemas/BusinessDate'
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/TicketUnit'
+          minItems: 1
+          maxItems: 50
+        total:
+          $ref: '#/components/schemas/Money'
+        advance:
+          $ref: '#/components/schemas/Money'
+        balance:
+          $ref: '#/components/schemas/Money'
+          description: Saldo de alquiler pendiente, no incluye garantía.
+        deposit:
+          $ref: '#/components/schemas/Money'
+        overdue:
+          type: boolean
+        affected:
+          type: boolean
+        affected_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/AffectedReason'
+          minItems: 0
+          maxItems: 3
+          uniqueItems: true
+      required:
+      - id
+      - status
+      - version
+      - customer_id
+      - pickup_date
+      - due_date
+      - units
+      - total
+      - advance
+      - balance
+      - deposit
+      - overdue
+      - affected
+      - affected_reasons
+    TicketPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticket'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    TicketComponent:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        component_id:
+          $ref: '#/components/schemas/UUIDv4'
+        unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        name:
+          $ref: '#/components/schemas/Name'
+        delivered_qty:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        condition_out:
+          $ref: '#/components/schemas/ComponentCondition'
+        replacement_cost:
+          $ref: '#/components/schemas/Money'
+      required:
+      - id
+      - component_id
+      - unit_id
+      - name
+      - delivered_qty
+      - condition_out
+      - replacement_cost
+    Payment:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        kind:
+          $ref: '#/components/schemas/PaymentKind'
+        amount:
+          $ref: '#/components/schemas/Money'
+        receipt_reference:
+          $ref: '#/components/schemas/PaymentReference'
+        reversal_of:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+      required:
+      - id
+      - kind
+      - amount
+      - receipt_reference
+      - reversal_of
+    ComponentTerm:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        component_id:
+          $ref: '#/components/schemas/UUIDv4'
+        unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        name:
+          $ref: '#/components/schemas/Name'
+        expected_qty:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        replacement_cost:
+          $ref: '#/components/schemas/Money'
+      required:
+      - id
+      - component_id
+      - unit_id
+      - name
+      - expected_qty
+      - replacement_cost
+    TicketDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        status:
+          $ref: '#/components/schemas/TicketState'
+        version:
+          $ref: '#/components/schemas/Version'
+        customer_id:
+          $ref: '#/components/schemas/UUIDv4'
+        pickup_date:
+          $ref: '#/components/schemas/BusinessDate'
+        due_date:
+          $ref: '#/components/schemas/BusinessDate'
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/TicketUnit'
+          minItems: 1
+          maxItems: 50
+        total:
+          $ref: '#/components/schemas/Money'
+        advance:
+          $ref: '#/components/schemas/Money'
+        balance:
+          $ref: '#/components/schemas/Money'
+          description: Saldo de alquiler pendiente, no incluye garantía.
+        deposit:
+          $ref: '#/components/schemas/Money'
+        overdue:
+          type: boolean
+        affected:
+          type: boolean
+        affected_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/AffectedReason'
+          minItems: 0
+          maxItems: 3
+          uniqueItems: true
+        component_terms:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComponentTerm'
+          minItems: 0
+          maxItems: 500
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/TicketComponent'
+          minItems: 0
+          maxItems: 500
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+          minItems: 0
+          maxItems: 100
+        payments_next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+        return_id:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+        settlement_id:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+      required:
+      - id
+      - status
+      - version
+      - customer_id
+      - pickup_date
+      - due_date
+      - units
+      - total
+      - advance
+      - balance
+      - deposit
+      - overdue
+      - affected
+      - affected_reasons
+      - component_terms
+      - components
+      - payments
+      - payments_next_cursor
+      - return_id
+      - settlement_id
+    CancelTicket:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          $ref: '#/components/schemas/Reason'
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - reason
+      - version
+    DeliverTicket:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryComponent'
+          minItems: 0
+          maxItems: 500
+        payment_reference:
+          $ref: '#/components/schemas/PaymentReference'
+      required:
+      - version
+      - components
+    ExtendTicket:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        new_due:
+          $ref: '#/components/schemas/BusinessDate'
+        consent_recorded:
+          type: boolean
+          const: true
+        consent_note:
+          $ref: '#/components/schemas/Reason'
+        payment_reference:
+          $ref: '#/components/schemas/PaymentReference'
+      required:
+      - version
+      - new_due
+      - consent_recorded
+      - consent_note
+    ReassignUnit:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        old_unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        new_unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        reason:
+          $ref: '#/components/schemas/Reason'
+      required:
+      - version
+      - old_unit_id
+      - new_unit_id
+      - reason
+    ReturnItem:
+      type: object
+      additionalProperties: false
+      properties:
+        ticket_component_id:
+          $ref: '#/components/schemas/UUIDv4'
+        qty:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        condition:
+          $ref: '#/components/schemas/ComponentCondition'
+      required:
+      - ticket_component_id
+      - qty
+      - condition
+    IncidentKind:
+      type: string
+      enum:
+      - late
+      - cleaning
+      - repair
+      - missing
+    IncidentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        ticket_component_id:
+          $ref: '#/components/schemas/UUIDv4'
+        kind:
+          $ref: '#/components/schemas/IncidentKind'
+        detail:
+          $ref: '#/components/schemas/Reason'
+      required:
+      - unit_id
+      - kind
+      - detail
+    ReceiveReturn:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReturnItem'
+          minItems: 0
+          maxItems: 500
+        incidents:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentInput'
+          minItems: 0
+          maxItems: 500
+      required:
+      - version
+      - items
+      - incidents
+    Charge:
+      type: object
+      additionalProperties: false
+      properties:
+        unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        ticket_component_id:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+        kind:
+          $ref: '#/components/schemas/IncidentKind'
+        amount:
+          $ref: '#/components/schemas/Money'
+        detail:
+          $ref: '#/components/schemas/Reason'
+      required:
+      - unit_id
+      - ticket_component_id
+      - kind
+      - amount
+      - detail
+    ReturnResult:
+      type: object
+      additionalProperties: false
+      properties:
+        return_id:
+          $ref: '#/components/schemas/UUIDv4'
+        ticket_id:
+          $ref: '#/components/schemas/UUIDv4'
+        version:
+          $ref: '#/components/schemas/Version'
+        charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Charge'
+          minItems: 0
+          maxItems: 1050
+        retained:
+          $ref: '#/components/schemas/Money'
+        refund:
+          $ref: '#/components/schemas/Money'
+        outstanding:
+          $ref: '#/components/schemas/Money'
+      required:
+      - return_id
+      - ticket_id
+      - version
+      - charges
+      - retained
+      - refund
+      - outstanding
+    UnitDisposition:
+      type: object
+      additionalProperties: false
+      properties:
+        unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        physical_state:
+          $ref: '#/components/schemas/PhysicalDisposition'
+        reason:
+          $ref: '#/components/schemas/Reason'
+      required:
+      - unit_id
+      - physical_state
+      - reason
+    SettleReturn:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        confirmed:
+          type: boolean
+          const: true
+        reference:
+          $ref: '#/components/schemas/PaymentReference'
+        dispositions:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnitDisposition'
+          minItems: 1
+          maxItems: 50
+      required:
+      - version
+      - confirmed
+      - dispositions
+    Settlement:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        retained:
+          $ref: '#/components/schemas/Money'
+        refunded:
+          $ref: '#/components/schemas/Money'
+        outstanding:
+          $ref: '#/components/schemas/Money'
+        ticket_id:
+          $ref: '#/components/schemas/UUIDv4'
+        version:
+          $ref: '#/components/schemas/Version'
+      required:
+      - id
+      - retained
+      - refunded
+      - outstanding
+      - ticket_id
+      - version
+    ReturnDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        return_id:
+          $ref: '#/components/schemas/UUIDv4'
+        ticket_id:
+          $ref: '#/components/schemas/UUIDv4'
+        version:
+          $ref: '#/components/schemas/Version'
+        charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Charge'
+          minItems: 0
+          maxItems: 1050
+        retained:
+          $ref: '#/components/schemas/Money'
+        refund:
+          $ref: '#/components/schemas/Money'
+        outstanding:
+          $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum:
+          - en_inspeccion
+          - liquidado
+        settlement:
+          oneOf:
+          - $ref: '#/components/schemas/Settlement'
+          - type: 'null'
+        inspections:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReturnItem'
+          minItems: 0
+          maxItems: 500
+      required:
+      - return_id
+      - ticket_id
+      - version
+      - charges
+      - retained
+      - refund
+      - outstanding
+      - status
+      - settlement
+      - inspections
+    ReversePayment:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          $ref: '#/components/schemas/Reason'
+        reference:
+          $ref: '#/components/schemas/PaymentReference'
+        replacement_receipt_reference:
+          $ref: '#/components/schemas/PaymentReference'
+      required:
+      - reason
+      - reference
+    ReversePaymentResult:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        amount:
+          $ref: '#/components/schemas/Money'
+        reversal_of:
+          $ref: '#/components/schemas/UUIDv4'
+        replacement_id:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+      required:
+      - id
+      - amount
+      - reversal_of
+      - replacement_id
+    IncidentRate:
+      type: object
+      additionalProperties: false
+      properties:
+        unit_id:
+          $ref: '#/components/schemas/UUIDv4'
+        rate:
+          $ref: '#/components/schemas/Rate'
+      required:
+      - unit_id
+      - rate
+    Dashboard:
+      type: object
+      additionalProperties: false
+      properties:
+        rented:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        overdue:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        laundry:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        repair:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        rental_income:
+          $ref: '#/components/schemas/Money'
+        retained:
+          $ref: '#/components/schemas/Money'
+        incidents_by_unit:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentRate'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - rented
+      - overdue
+      - laundry
+      - repair
+      - rental_income
+      - retained
+      - incidents_by_unit
+      - next_cursor
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/UUIDv4'
+        actor_id:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+        action:
+          type: string
+          minLength: 1
+          maxLength: 80
+        entity_type:
+          type: string
+          minLength: 1
+          maxLength: 80
+        entity_id:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+        result:
+          type: string
+          enum:
+          - success
+          - failure
+          - denied
+        request_id:
+          $ref: '#/components/schemas/UUIDv4'
+        occurred_at:
+          $ref: '#/components/schemas/Instant'
+      required:
+      - id
+      - actor_id
+      - action
+      - entity_type
+      - entity_id
+      - result
+      - request_id
+      - occurred_at
+    AuditPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+          minItems: 0
+          maxItems: 100
+        next_cursor:
+          oneOf:
+          - $ref: '#/components/schemas/Cursor'
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    IdempotentOperation:
+      type: string
+      enum:
+      - createTicket
+      - cancelTicket
+      - deliverTicket
+      - extendTicket
+      - reassignUnit
+      - receiveReturn
+      - settleReturn
+      - reversePayment
+    OperationResult:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          const: completed
+        operation:
+          $ref: '#/components/schemas/IdempotentOperation'
+        resource_type:
+          type: string
+          enum:
+          - ticket
+          - return
+          - settlement
+          - payment
+        resource_id:
+          $ref: '#/components/schemas/UUIDv4'
+        response_code:
+          type: integer
+          minimum: 200
+          maximum: 201
+        ticket_id:
+          $ref: '#/components/schemas/UUIDv4'
+        return_id:
+          oneOf:
+          - $ref: '#/components/schemas/UUIDv4'
+          - type: 'null'
+      required:
+      - status
+      - operation
+      - resource_type
+      - resource_id
+      - response_code
+      - ticket_id
+      - return_id
+  responses:
+    E400:
+      description: Solicitud inválida.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: invalid_request
+            message: Solicitud inválida.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E401:
+      description: No se pudo autenticar la solicitud.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: unauthenticated
+            message: No se pudo autenticar la solicitud.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E403:
+      description: Operación no permitida.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: forbidden
+            message: Operación no permitida.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E404:
+      description: Recurso no encontrado.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: not_found
+            message: Recurso no encontrado.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E409:
+      description: No se pudo completar. Actualiza y vuelve a confirmar.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: conflict
+            message: No se pudo completar. Actualiza y vuelve a confirmar.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E413:
+      description: La solicitud supera el tamaño permitido.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: payload_too_large
+            message: La solicitud supera el tamaño permitido.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E422:
+      description: Corrige los campos indicados.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: validation_error
+            message: Corrige los campos indicados.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E429:
+      description: Demasiados intentos. Intenta más tarde.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+        Retry-After:
+          description: Segundos hasta reintentar, si se conoce.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 86400
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: rate_limited
+            message: Demasiados intentos. Intenta más tarde.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E500:
+      description: Ocurrió un error interno.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: internal_error
+            message: Ocurrió un error interno.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+    E503:
+      description: Servicio temporalmente no disponible.
+      headers:
+        X-Request-ID:
+          schema:
+            $ref: '#/components/schemas/UUIDv4'
+        Cache-Control:
+          schema:
+            type: string
+            const: no-store
+        Retry-After:
+          description: Segundos hasta reintentar, si se conoce.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 86400
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: unavailable
+            message: Servicio temporalmente no disponible.
+            request_id: 11111111-1111-4111-8111-111111111111
+            fields: []
+  securitySchemes:
+    webCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-atelier_session
+      description: Identificador aleatorio opaco web, digest en PostgreSQL; Secure HttpOnly SameSite=Strict Path=/,
+        sin Domain. Exclusivo cookie.
+    preAuthCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-atelier_pre_auth
+      description: Pre-sesión CSRF web, breve 10 min, rotada al iniciar sesión.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Token sincronizado ligado a pre-sesión/sesión web. El servidor también exige origen válido.
+    androidBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Sesión revocable marcada android. Token opaco nativo, solo Authorization Bearer HTTPS en transporte
+        nativo a origen fijo allowlisted; sin cookies. Nunca localStorage/sessionStorage/IndexedDB.

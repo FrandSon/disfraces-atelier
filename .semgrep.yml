@@ -1,0 +1,43 @@
+rules:
+  - id: atelier-python-dynamic-evaluation
+    languages: [python]
+    severity: ERROR
+    message: Evitar evaluación de código dinámico; usar análisis de datos con esquemas.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+  - id: atelier-python-shell-true
+    languages: [python]
+    severity: ERROR
+    message: No usar shell=True; si se necesita ejecutar un proceso, argumentos explícitos y permitidos.
+    pattern-either:
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+      - pattern: subprocess.call(..., shell=True, ...)
+  - id: atelier-python-interpolated-sql
+    languages: [python]
+    severity: ERROR
+    message: Usar SQL parametrizado; nunca interpolar entrada a execute.
+    pattern-regex: "(?m)\\.execute\\s*\\(\\s*f['\"]"
+  - id: atelier-web-dynamic-evaluation
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: No ejecutar código dinámico ni escribir documento directamente.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: document.write(...)
+      - pattern: new Function(...)
+  - id: atelier-web-html-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Usar JSX escapado y evitar sinks directos de HTML.
+    pattern-either:
+      - pattern: $ELEMENT.innerHTML = $VALUE
+      - pattern-regex: "\\bdangerouslySetInnerHTML\\s*="
+  - id: atelier-web-storage-sensitive
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: No persistir credenciales o PII en almacenamiento del navegador; revisión de caso.
+    pattern-either:
+      - pattern: localStorage.setItem(...)
+      - pattern: sessionStorage.setItem(...)

@@ -1,0 +1,230 @@
+name: Atelier CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+      - name: SCA y SBOM web
+        run: |
+          mkdir -p ../build-evidence
+          npm sbom --sbom-format=cyclonedx > ../build-evidence/frontend.cdx.json
+          npm audit --audit-level=high
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && vars.ATELIER_ARTIFACTS_OK == 'true'
+        with:
+          name: frontend-sbom
+          path: build-evidence/frontend.cdx.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  postgres-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+        env:
+          POSTGRES_DB: atelier_lab
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:54391:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d atelier_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '54391'
+      PGDATABASE: atelier_lab
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Cliente PostgreSQL
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y postgresql-client-16
+          fi
+          psql -X --version
+          psql -X -v ON_ERROR_STOP=1 -c 'select version()'
+      - name: Roles, migración lógica, permisos y reglas
+        run: |
+          for f in sql/00_roles.sql sql/01_schema.sql sql/02_grants.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+          PGUSER=app_runtime psql -X -v ON_ERROR_STOP=1 -f sql/03_checks.sql
+          ATELIER_SQL_TEST=1 PGUSER=app_runtime bash sql/04_concurrency.sh
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+        env:
+          POSTGRES_DB: atelier_lab
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:54391:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d atelier_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '54391'
+      PGDATABASE: atelier_lab
+      PGUSER: postgres
+      ATELIER_REQUIRE_PG_TEST: '1'
+      ATELIER_TEST_DATABASE_URL: postgresql://app_runtime@127.0.0.1:54391/atelier_lab
+      DATABASE_URL: postgresql://app_runtime@127.0.0.1:54391/atelier_lab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+      - name: Crear esquema en instancia de prueba separada
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y postgresql-client-16
+          fi
+          for f in sql/00_roles.sql sql/01_schema.sql sql/02_grants.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Instalar dependencias y probar API
+        working-directory: backend
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m pytest -q
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verificación E2E mínima accesible con PostgreSQL real
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+          (cd frontend && npx --no-install playwright install --with-deps chromium)
+          export APP_WEB_DIR="$PWD/frontend/dist"
+          export PYTHONPATH="$PWD/backend"
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/atelier-ci-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+            sleep 0.25
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+          ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e
+      - name: Validar diseño y contrato
+        run: |
+          python -m pip install -r docs/api/validation-requirements.txt
+          python docs/api/validate_contract.py
+          python scripts/check_phase2_design.py
+      - name: SCA y SBOM servidor
+        run: |
+          mkdir -p build-evidence
+          python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.2
+          cyclonedx-py requirements backend/requirements.txt --output-format JSON -o build-evidence/backend.cdx.json
+          pip-audit --strict -r backend/requirements.txt -r backend/requirements-dev.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && vars.ATELIER_ARTIFACTS_OK == 'true'
+        with:
+          name: backend-sbom
+          path: build-evidence/backend.cdx.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.16'
+      - name: Gitleaks historial completo (redacción absoluta)
+        run: |
+          work="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$work/gitleaks.tar.gz"
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "$work/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$work/gitleaks.tar.gz" -C "$work" gitleaks
+          "$work/gitleaks" version
+          "$work/gitleaks" git --no-banner --redact=100 --log-opts="--all" --exit-code=1 .
+      - name: Semgrep local (sin envío de código)
+        run: |
+          python -m pip install semgrep==1.190.0
+          semgrep scan --config .semgrep.yml --metrics off --disable-version-check --strict --error backend/app frontend/src
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Construir imagen local y validar Dockerfile
+        run: |
+          docker build --pull -t atelier-ci:local .
+          user="$(docker image inspect atelier-ci:local --format '{{.Config.User}}')"
+          test -n "$user"
+          case "$user" in root|root:*|0|0:*) echo "No root requerido"; exit 1;; esac
+      - name: Instalar Trivy verificado y evaluar imagen / configuración
+        run: |
+          work="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o "$work/trivy.tar.gz"
+          printf '%s  %s\n' 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6' "$work/trivy.tar.gz" | sha256sum --check
+          tar -xzf "$work/trivy.tar.gz" -C "$work" trivy
+          "$work/trivy" --version
+          mkdir -p build-evidence
+          "$work/trivy" image --format cyclonedx --output build-evidence/container.cdx.json atelier-ci:local
+          "$work/trivy" config --severity HIGH,CRITICAL --exit-code 1 Dockerfile
+          "$work/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 atelier-ci:local
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && vars.ATELIER_ARTIFACTS_OK == 'true'
+        with:
+          name: container-sbom
+          path: build-evidence/container.cdx.json
+          if-no-files-found: warn
+          retention-days: 1

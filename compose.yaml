@@ -1,0 +1,61 @@
+# Laboratorio local; no desplegar como producción. La app sólo expone loopback.
+services:
+  db:
+    # PG_VERSION=16.16-1.pgdg12+1 en metadatos linux/amd64.
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+    restart: 'no'
+    environment:
+      POSTGRES_DB: atelier_lab
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${ATELIER_PG_ADMIN_PASSWORD:?configure .env local}
+      ATELIER_MIGRATIONS_PASSWORD: ${ATELIER_MIGRATIONS_PASSWORD:?configure .env local}
+      ATELIER_RUNTIME_PASSWORD: ${ATELIER_RUNTIME_PASSWORD:?configure .env local}
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --auth-local=peer'
+    volumes:
+      - atelier_lab_data:/var/lib/postgresql/data
+      - ./sql:/atelier/sql:ro
+      - ./scripts/bootstrap-lab-db.sh:/docker-entrypoint-initdb.d/10-atelier.sh:ro
+    networks:
+      - db_private
+    # Tcp loopback del propio contenedor: no declara ports ni abre 5432 al host.
+    # Sólo pasa tras finalizar initdb y autenticar el runtime con esquema inicializado.
+    healthcheck:
+      test: ['CMD-SHELL', 'PGPASSWORD="$$ATELIER_RUNTIME_PASSWORD" psql -X -h 127.0.0.1 -U app_runtime -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -qAtc "SELECT 1 FROM atelier.audit_summary LIMIT 0" >/dev/null']
+      interval: 5s
+      timeout: 4s
+      start_period: 30s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://app_runtime:${ATELIER_RUNTIME_PASSWORD:?configure .env local}@db:5432/atelier_lab
+      APP_WEB_DIR: /app/web
+      PORT: '8000'
+    ports:
+      - '127.0.0.1:8000:8000'
+    networks:
+      - db_private
+      - app_edge
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+networks:
+  db_private:
+    driver: bridge
+    internal: true
+  app_edge:
+    driver: bridge
+volumes:
+  atelier_lab_data:

@@ -1,0 +1,8 @@
+PASS OpenAPI 3.1 meta-validation
+PASS 883 internal references
+PASS 109 component schemas; nested objects closed
+PASS all 36 SRS original operations; 44 total
+PASS 466 application/json request and response examples
+PASS declared RBAC, cookie/CSRF AND, bearer alternative, idempotency and reauth headers
+PASS 23 negative contract specimens
+NOT RUN: HTTP server behavior, RBAC enforcement, SQL/concurrency, runtime error redaction, PWA or Android sessions. Phase 5–7.

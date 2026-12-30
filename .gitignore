@@ -1,0 +1,35 @@
+# Local authoring and transient files
+.env
+.env.*
+!.env.example
+*.log
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+coverage/
+# Backup data and generated artifacts (not authored sql/ scripts)
+*.dump
+*.backup
+backups/
+dumps/
+*.sql
+!sql/
+!sql/00_roles.sql
+!sql/01_schema.sql
+!sql/02_grants.sql
+!sql/03_checks.sql
+!sql/tests/
+!sql/tests/*.sql
+# Android build and private signing information
+*.jks
+*.keystore
+local.properties
+android/.gradle/
+android/app/build/
+*.apk
+*.aab
+# Browser test outputs
+frontend/test-results/
+frontend/playwright-report/
