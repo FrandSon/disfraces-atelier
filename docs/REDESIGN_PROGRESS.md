@@ -39,3 +39,8 @@ Consultar [auditoría](audits/DESIGN_QUALITY_AUDIT.md), [accesibilidad](audits/A
 Dos revisores de IA analizaron 015feaa..58f7342 en lectura estática. Se reprodujeron fallos de foco, filtros editados, cliente extra y selector obsoleto. Se corrigieron con pruebas. Se retiraron los UUID completos de la colección web, se explicitaron los campos obligatorios del modelo y se separó el estado de conciliación de los textos de éxito. Se verificaron los doce vínculos de imágenes contra el paquete compilado y las dos pasadas de una muestra nueva. Ver QA-04 a QA-11 y [revisión por eje](audits/UX_IMPROVEMENT_LOG.md#revisión-en-dos-ejes).
 
 El crecimiento de pruebas de interfaz alcanzó el límite de solicitudes de preautenticación al final de una corrida. Se reagruparon los pasos de quality.spec.ts en sesiones de trabajo coherentes con las mismas veinte aserciones y sin cambiar el límite del servidor. QA-12 registra la corrección.
+
+
+## Cierre de laboratorio
+
+Código revisado en 20d2745 y suite de navegador en 62104bc. Se aprobaron 58 pruebas backend, 78 frontend y 37 recorridos de navegador. Se omitieron tres casos por proyecto. El [extracto local](audits/evidence/verificacion.txt) incluye las salidas de verificación y el contrato. El comparador decodifica 46 capturas anteriores y 53 actuales. Para reanudar, verificar HEAD y la rama remota work/atelier-redesign, consultar los cinco elementos abiertos del CSV y repetir las pruebas de dispositivo y de aceptación humana. No considerar la evidencia histórica como autorización de entrega.

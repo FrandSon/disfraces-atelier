@@ -4,6 +4,10 @@
 
 [Comparador de 53 capturas](comparador.html) · [Registro único de hallazgos](QUALITY_FINDINGS.csv) · [Accesibilidad](ACCESSIBILITY_AUDIT.md) · [Cambios y reproducción](UX_IMPROVEMENT_LOG.md) · [Trazabilidad](../traceability.md#extensión-de-revisión-33)
 
+## Lectura del resultado
+
+Se registraron 27 observaciones. Hay 22 correcciones verificadas en su alcance, dos correcciones parciales, dos verificaciones externas y una decisión bloqueada. Sin P0 confirmado. Los dos P1 tienen distinto desenlace. SP-02 queda listo para revisión visual independiente y SP-01 depende de las reglas de venta. Antes de integrar, consultar las cinco entradas abiertas del registro y exigir evidencia específica para cerrarlas.
+
 ## Método y punto de partida
 
 Se partió de 015feaa en work/atelier-redesign. La rama de integración permaneció como referencia. Se revisaron SRS 3.2, RC3, la propuesta RD01–09, ADR, guías de estilo, roles y el informe independiente sobre 015feaa. Se conservaron sus identificadores para poder contrastar sus hipótesis. El CSV es la única fuente de severidad, estado y criterio de cierre. Los ID QA son observaciones adicionales. La auditoría fue asistida por IA.
@@ -52,7 +56,7 @@ Dos pasadas de la semilla en un clúster local nuevo y lectura de control con 2 
 
 Los 12 productos utilizan 15 fotografías distintas contando tres ángulos extra del Conde. Hay 30 WebP locales en anchos 432 y 896, aproximadamente 0,72 MB en conjunto, con srcset, tamaño declarado, reserva de espacio y carga diferida salvo imagen principal. Se revisaron las miniaturas, recorte de las prendas, color, fondo, iluminación y correspondencia con los detalles. Los tonos y la iluminación varían entre prendas. La imagen de galería es ilustrativa y no identifica la unidad física. No se detectaron fichas de la muestra sin su foto ni se generaron sustitutos. No se inventan ángulos no disponibles. Para ampliar la galería se necesitan vistas frontal y posterior autorizadas de cada prenda exacta, luz difusa, fondo marfil, silueta completa y margen para el recorte 75:56. Revisar en ambos tamaños antes de asociarlas.
 
-Las fuentes locales Inter y Fraunces tienen licencia OFL. Lucide y los iconos derivados se documentan en [licencias del frontend](../../frontend/public/licencias.txt). Las fotografías proceden del material de referencia del proyecto. Conservar su uso limitado a la revisión hasta resolver SP-06. Los HTML del prototipo y sus CDN no se sirven como aplicación.
+Las fuentes locales Inter y Fraunces tienen licencia OFL. Lucide y los iconos derivados se documentan en [licencias del frontend](../../frontend/public/licencias.txt). Las imágenes 1 a 13 proceden del material de referencia de Stitch. Las imágenes 14 y 15, Traje mosquetero y Túnica barroca, son ilustraciones sintéticas generadas para la colección en 79e5628. Se cotejaron con sus dos originales. Conservar su uso limitado a la revisión hasta resolver SP-06. Los HTML del prototipo y sus CDN no se sirven como aplicación.
 
 ## Rendimiento
 
@@ -65,7 +69,7 @@ Se alternaron tres contextos Chromium nuevos por versión y perfil a 390 × 844,
 | 015feaa lenta | 3460 | 0,00015 | 256 | 1703 | 4,66 | 4 |
 | Revisión lenta | 3572 | 0,00015 | 192 | 1799 | 4,67 | 4 |
 
-El JS gzip creció de 121,08 a 123,67 kB y el CSS de 7,28 a 8,07 kB. Recursos iniciales medidos sin comprimir en este servidor local de 525 082 a 536 997 bytes. En red lenta el LCP subió 112 ms y el tiempo de tareas 96 ms. Con tres repeticiones y [variabilidad bajo carga](evidence/concurrencia.jsonl) no puede establecerse una regresión estadística ni una mejora global. [Mediciones aisladas](evidence/mediciones.jsonl). La mejora determinista consiste en evitar cuatro lecturas privadas iniciales del administrador. No se introdujo caché de datos personales. Valorar división de código por módulo tras validar recuperación de chunks en PWA y Android.
+El JS gzip creció de 121,08 a 123,67 kB en la ronda medida y quedó en 123,63 kB tras la revisión final y el CSS de 7,28 a 8,07 kB. Recursos iniciales medidos sin comprimir en este servidor local de 525 082 a 536 997 bytes. En red lenta el LCP subió 112 ms y el tiempo de tareas 96 ms. Con tres repeticiones y [variabilidad bajo carga](evidence/concurrencia.jsonl) no puede establecerse una regresión estadística ni una mejora global. [Mediciones aisladas](evidence/mediciones.jsonl). La mejora determinista consiste en evitar cuatro lecturas privadas iniciales del administrador. No se introdujo caché de datos personales. Valorar división de código por módulo tras validar recuperación de chunks en PWA y Android.
 
 ## Calidad y decisión de entrega
 
