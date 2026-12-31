@@ -18,7 +18,7 @@ Propuesta para revisión. [3.2](Atelier_SRS_3.2.md), [RC3](RC3-addendum.md), las
 
 - V-01 a V-04 usan App, AuthFields, servicio de sesión y diagnóstico. V-05a a V-05c usan Catalog, contactos enmascarados y los dos paneles. Catálogo visual y detalle amplían V-05b. En listados grandes se filtra lo cargado y se conserva el cursor para continuar.
 - V-06a a V-06c y V-07 conservan cotización, asignación, reservas, alquiler directo, prórroga, reubicación, devolución, inspección, incidencias y liquidación. V-08 depende de reportes y bitácora. V-09a y V-09b conservan gestión de cuentas, desbloqueo, activación y versiones tarifarias.
-- El diseño de alta de cliente, modelo y personal se conserva en línea tras la consulta. Se mantiene la edición de varios pasos y la confirmación de operaciones sensibles. Los estados de éxito, error y desconexión se activan por eventos. No se crean rutas para controles decorativos del prototipo.
+- Las altas de cliente, modelo y personal se abren en línea desde la cabecera de cada listado. Se mantiene la edición de varios pasos y la confirmación de operaciones sensibles. Los estados de éxito, error y desconexión se activan por eventos. No se crean rutas para controles decorativos del prototipo.
 
 ## Matriz efectiva
 

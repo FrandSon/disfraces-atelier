@@ -44,3 +44,9 @@ El script usa el rol de ejecución para sembrar cuentas y artículos en una tran
 ```
 
 Revisar visualmente los archivos antes de compartirlos. Los tests HTTP y E2E convencionales usan bases desechables separadas, no esta muestra. Seguir la configuración de CI para sus fixtures. La prueba de bootstrap requiere una base administrativa recién migrada y sin usuarios.
+
+### Revisión posterior a 015feaa
+
+Usar una base nueva para los identificadores sintéticos de la colección. Ante registros ajenos, montaje parcial o una semilla anterior, se interrumpe sin añadir datos. Un cambio de nombre o categoría ya no desvincula la foto. La repetición reconoce una muestra por las dos identidades y roles, IDs de modelos, SKU, asociaciones, correos de demostración y referencias de recibos. Es un control de prevención accidental. No protege frente a un administrador hostil ni repara una muestra.
+
+Para incluir axe en ambos anchos ejecutar con AXECHECK=both. El guion comprueba también 844 × 390 y los anchos internos. Para la prueba negativa adicional definir ATELIER_EMPTY_DEMO_TEST apuntando únicamente a otra base local migrada y vacía con prefijo atelier_lab_ y rol app_runtime. Las inserciones de prueba revierten en la transacción.

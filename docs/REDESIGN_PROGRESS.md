@@ -27,3 +27,7 @@ Tercer control ST-02 a ST-04 y SP-02/04. Se verificó la consulta por período y
 Cuarto control. Las cuatro solicitudes de módulos ocultos del tablero inicial se redujeron a cero. Los filtros de inventario y tickets se despliegan a petición en móvil. Vitest pasó 78 casos y Chromium mostró resultados antes de abrir filtros. Se amplió el guion visual con altura reducida y controles de desbordamiento interno.
 
 Quinto control ST-08. Un cursor previo sin model_id devolvía 422. La consulta conserva los criterios anteriores y rechaza otro usuario o un filtro de modelo añadido. En una base acumulada de más de cien unidades falló una aserción de devolución que solo leía la primera página. Se recorren los cursores hasta la unidad con protección ante repetición, sin cambiar importes ni la consulta del producto. Resultado final local de 57 pruebas de backend y 39 de navegador aprobadas, con tres omisiones por proyecto.
+
+## Entrega de la auditoría
+
+Consultar [auditoría](audits/DESIGN_QUALITY_AUDIT.md), [accesibilidad](audits/ACCESSIBILITY_AUDIT.md), [registro](audits/UX_IMPROVEMENT_LOG.md), [hallazgos](audits/QUALITY_FINDINGS.csv) y [comparador](audits/comparador.html). Esta sección actualiza la evidencia histórica de Fase 14. Las referencias se preservaron. Próxima acción de Sheldon, repetir los casos de mayor riesgo y verificar dispositivo, tecnología asistiva y aceptación humana con el propietario. No se creó PR, no se desplegó ni se modificó el piloto.

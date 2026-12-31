@@ -1,4 +1,5 @@
 # Entrega para Sheldon · revisión independiente
+> Para la revisión posterior a 015feaa usar el [informe vigente](../audits/DESIGN_QUALITY_AUDIT.md) y el [registro de hallazgos](../audits/QUALITY_FINDINGS.csv). Los resultados y las limitaciones que siguen corresponden al corte histórico.
 
 Atelier conserva el flujo de alquiler y añade una colección pública de demostración aislada. La compra simulada no crea una venta, no afecta caja ni existencias y no solicita identidad al visitante. El trabajo se realizó con asistencia de Codex e imágenes sintéticas. Candidato de aplicación **79e5628**. Comparar con 4ef8d41 para aislar implementación y con work/atelier-foundation para revisar el PR completo, incluidos los recursos ya existentes de Stitch.
 
