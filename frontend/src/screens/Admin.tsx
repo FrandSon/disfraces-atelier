@@ -64,6 +64,14 @@ function Personnel({api,online,currentUserId,activeView}:{api:ApiClient;online:b
     });
   }
   return <>
+    <article className="atelier-section"><h2>Cuentas del personal</h2>
+      <Field label="Filtrar por estado de cuenta" name="active">{a=><select {...a} value={activeFilter} disabled={!online} onChange={e=>{setActiveFilter(e.target.value);setSelected(null);}}><option value="">Todas</option><option value="true">Activas</option><option value="false">Inactivas</option></select>}</Field>
+      <ul className="atelier-card-list">{page.data.items.map(u=><li className="atelier-record" key={u.id}>
+        <div className="atelier-record-top"><strong>{u.username}</strong><span className={`atelier-badge ${u.active&&!u.locked?'ready':'wait'}`}>{u.active?'Activa':'Inactiva'}{u.locked?' · Bloqueada':''}</span></div><p>{roleLabel[u.role]}</p>
+        <div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={selected===u.id} aria-label={selected===u.id?`Cerrar gestión de ${u.username}`:`Gestionar cuenta ${u.username}`} disabled={!online} onClick={()=>setSelected(selected===u.id?null:u.id)}>{selected===u.id?'Cerrar gestión':'Gestionar cuenta'}</button></div>
+        {selected===u.id&&<StaffEditor key={u.id+':'+u.version} api={api} user={u} online={online} ownAccount={currentUserId===u.id} onCode={acceptCode} onSaved={async()=>await page.reload()}/>}
+      </li>)}</ul><PageStatus page={page} online={online} empty="No se encontraron cuentas."/>
+    </article>
     <article className="atelier-section"><h2 ref={createHeading} tabIndex={-1}>Nueva cuenta de personal</h2><p>La cuenta requiere establecer una contraseña con un código de un solo uso. No se genera ni solicita una contraseña temporal.</p>
       <form onSubmit={create}><fieldset disabled={!online||mutation.busy}>
         <div className="atelier-grid">
@@ -79,14 +87,6 @@ function Personnel({api,online,currentUserId,activeView}:{api:ApiClient;online:b
         <p>Válido una sola vez durante 15 minutos. Entrégalo únicamente al titular por un canal seguro autorizado; no se volverá a mostrar al cerrar.</p>
         <code aria-label={`Código de ${code.kind}`}>{code.value}</code><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{discardCode();createHeading.current?.focus();}}>Ocultar código</button></div>
       </section>}
-    </article>
-    <article className="atelier-section"><h2>Cuentas del personal</h2>
-      <Field label="Filtrar por estado de cuenta" name="active">{a=><select {...a} value={activeFilter} disabled={!online} onChange={e=>{setActiveFilter(e.target.value);setSelected(null);}}><option value="">Todas</option><option value="true">Activas</option><option value="false">Inactivas</option></select>}</Field>
-      <ul className="atelier-card-list">{page.data.items.map(u=><li className="atelier-record" key={u.id}>
-        <div className="atelier-record-top"><strong>{u.username}</strong><span className={`atelier-badge ${u.active&&!u.locked?'ready':'wait'}`}>{u.active?'Activa':'Inactiva'}{u.locked?' · Bloqueada':''}</span></div><p>{roleLabel[u.role]} · Versión {u.version}</p>
-        <div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={selected===u.id} aria-label={selected===u.id?`Cerrar gestión de ${u.username}`:`Gestionar cuenta ${u.username}`} disabled={!online} onClick={()=>setSelected(selected===u.id?null:u.id)}>{selected===u.id?'Cerrar gestión':'Gestionar cuenta'}</button></div>
-        {selected===u.id&&<StaffEditor key={u.id+':'+u.version} api={api} user={u} online={online} ownAccount={currentUserId===u.id} onCode={acceptCode} onSaved={async()=>await page.reload()}/>}
-      </li>)}</ul><PageStatus page={page} online={online} empty="No se encontraron cuentas."/>
     </article>
   </>;
 }

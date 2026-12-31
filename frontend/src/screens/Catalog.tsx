@@ -1,3 +1,4 @@
+import {Drawer} from './Drawer';
 import {VisualCatalog} from './VisualCatalog';
 import {normalize} from './Gallery';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
@@ -6,7 +7,7 @@ import type {TicketEntryContext} from './Tickets';
 import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
 import {type ScreenProps,type Model,type Unit,type UnitDetail,type Piece,type Problem,
   Field,Notice,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,withQuery,
-  moneyInput,dollars,localProblem,problem,states,conditions,physicalOptions,businessToday} from './catalogShared';
+  moneyInput,dollars,localProblem,problem,states,conditions,physicalOptions,businessToday,businessDateLabel} from './catalogShared';
 
 type CustomerSummary={id:string;name:string;masked_phone:string};
 type Customer=Omit<CustomerSummary,'masked_phone'>&{phone:string;email:string|null};
@@ -142,7 +143,7 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
   const page=usePage<Unit>(api,withQuery('/units',{...applied,model_id:model?.id,limit:25}),online);
   const models=usePage<Model>(api,'/models?limit=100',online&&!model);
   const [selected,setSelected]=useState<string|null>(null);const [creating,setCreating]=useState(false);
-  const detailTrigger=useRef<HTMLButtonElement|null>(null);
+
   const onSaved=async()=>{await page.reload();};
   function filterSubmit(e:FormEvent){
     e.preventDefault();setFilterError(null);
@@ -152,7 +153,8 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
     if(JSON.stringify(filters)===JSON.stringify(applied))void page.reload();else setApplied({...filters});
   }
   return <>
-    <article className="atelier-section"><h2>Disponibilidad del inventario</h2><p>La agenda y la condición física son distintas. La confirmación del ticket verifica disponibilidad nuevamente.</p>
+    <article className="atelier-section"><div className="atelier-record-top"><h2>Disponibilidad del inventario</h2>
+      {!model&&<button type="button" aria-haspopup="dialog" disabled={!online} onClick={()=>setCreating(true)}>Nueva unidad</button>}</div><p>La agenda y la condición física son distintas. La confirmación del ticket verifica disponibilidad nuevamente.</p>
       <form onSubmit={filterSubmit}><fieldset disabled={!online||page.loading}>
         <div className="atelier-grid">
           <Field label="SKU" name="sku">{a=><input {...a} maxLength={40} value={filters.sku} onChange={e=>setFilters({...filters,sku:e.target.value.toUpperCase()})}/>}</Field>
@@ -163,24 +165,26 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
           <Field label="Hasta (devolución incluida)" name="to" error={filterError}>{a=><input {...a} type="date" min={filters.from||undefined} value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/>}</Field>
         </div><div className="atelier-actions"><button type="submit">Consultar disponibilidad</button><button type="button" className="atelier-secondary" onClick={()=>{setFilters(initialFilters);setApplied(initialFilters);setFilterError(null);}}>Limpiar filtros</button></div>
       </fieldset><Notice error={filterError}/></form>
-      <p role="status">Consulta aplicada: {applied.from&&applied.to?applied.from+' a '+applied.to:'hoy'}{applied.sku?' · SKU '+applied.sku:''}{applied.size?' · Talla '+applied.size:''}{applied.category?' · Categoría '+applied.category:''}{applied.state?' · '+(states[applied.state]??applied.state):''}.</p>
+      <p role="status">Consulta aplicada: {applied.from&&applied.to?businessDateLabel(applied.from)+' a '+businessDateLabel(applied.to):'hoy'}{applied.sku?' · SKU '+applied.sku:''}{applied.size?' · Talla '+applied.size:''}{applied.category?' · Categoría '+applied.category:''}{applied.state?' · '+(states[applied.state]??applied.state):''}.</p>
       {JSON.stringify(filters)!==JSON.stringify(applied)&&<p>Los filtros editados todavía no se han aplicado a estos resultados.</p>}
       {applied.from&&applied.from<businessToday()&&<p>Consulta histórica: para iniciar un ticket, consulta fechas desde hoy.</p>}
       <ul className="atelier-card-list" aria-label="Unidades del inventario">
       {page.data.items.map(u=><li key={u.id} className="atelier-record">
         <div className="atelier-record-top"><strong>{u.sku}</strong><span className={`atelier-badge ${u.available?'ready':'wait'}`}>{u.available?'✓ Disponible':'No disponible'}</span></div>
         <p>{model?.name??models.data.items.find(m=>m.id===u.model_id)?.name??'Unidad de inventario'} · Talla {u.size}</p>
-        <dl><div><dt>Agenda</dt><dd>{states[u.state]??u.state}</dd></div><div><dt>Condición física</dt><dd>{states[u.physical_state]??u.physical_state}</dd></div></dl>
-        <div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-label={`Ver detalles de ${u.sku}`} onClick={e=>{detailTrigger.current=e.currentTarget;setSelected(u.id);}}>Ver detalles</button>
+        <dl><div><dt>Agenda</dt><dd>{!u.available&&u.state==='disponible'?'Bloqueada para el período':states[u.state]??u.state}</dd></div><div><dt>Condición física</dt><dd>{states[u.physical_state]??u.physical_state}</dd></div></dl>
+        <div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-label={`Ver detalles de ${u.sku}`} onClick={()=>setSelected(u.id)}>Ver detalles</button>
         {onTicket&&<button type="button" disabled={!online||!u.available||!!(applied.from&&applied.from<businessToday())||page.loading} aria-label={`Añadir a ticket: ${u.sku}`} onClick={()=>onTicket({unitId:u.id,sku:u.sku,modelId:u.model_id,size:u.size,...(applied.from&&applied.to?{pickupDate:applied.from,dueDate:applied.to}:{})})}>Añadir a ticket</button>}</div>
       </li>)}</ul><PageStatus page={page} online={online} empty="No hay unidades que coincidan con estos filtros."/>
     </article>
-    {selected&&<UnitEditor key={selected} id={selected} api={api} role={role} online={online} onClose={()=>{setSelected(null);detailTrigger.current?.focus();}} onSaved={onSaved}/>}
-    {!model&&<article className="atelier-section"><h2>Registrar ejemplar físico</h2>
-      <p>Usa un SKU único por unidad. Los accesorios con valor requieren autorización del administrador.</p>
-      <div className="atelier-actions"><button type="button" aria-expanded={creating} onClick={()=>setCreating(!creating)} disabled={!online}>{creating?'Cerrar formulario':'Nueva unidad'}</button></div>
-      {creating&&<CreateUnit api={api} role={role} online={online} models={models} onSaved={onSaved}/>}
-    </article>}
+    {selected&&<Drawer label="Detalle de unidad" onDismiss={()=>setSelected(null)}>
+      <UnitEditor key={selected} id={selected} api={api} role={role} online={online} onClose={()=>setSelected(null)} onSaved={onSaved}/>
+    </Drawer>}
+    {creating&&<Drawer label="Nueva unidad" onDismiss={()=>setCreating(false)}>
+      <div className="atelier-record-top"><h2>Nueva unidad</h2><button className="secondary" onClick={()=>setCreating(false)}>Cerrar formulario</button></div>
+      <p>Usa un SKU único por unidad. Solo el administrador puede registrar accesorios.</p>
+      <CreateUnit api={api} role={role} online={online} models={models} onSaved={onSaved}/>
+    </Drawer>}
   </>;
 }
 

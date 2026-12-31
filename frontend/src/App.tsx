@@ -26,7 +26,7 @@ function HealthPanel(){
  return <section aria-labelledby="health-title" className="panel health-panel">
    <h2 className="sr-only" id="health-title">Diagnóstico de conexión</h2>
    <p className={'state state-'+state} role="status">{state==='idle'?'Sin verificar':state==='loading'?'Comprobando conexión… Si el servidor gratuito estaba inactivo, puede tardar alrededor de un minuto.':healthText[state]}</p>
-   <button type="button" disabled={state==='loading'} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>Comprobar conexión</button>
+   <button className="secondary" type="button" disabled={state==='loading'} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>Comprobar conexión</button>
  </section>
 }
 
@@ -170,7 +170,7 @@ export default function App(){
   <a className="skip" href="#main">Saltar al contenido</a>
   {session&&<header className="brand-bar staff"><div className="actions">
     {!changing&&!session.must_reset&&!checking&&!logoutBusy&&<button type="button" className="secondary" aria-label="Menú principal" aria-expanded={expanded} aria-controls="navigation" onClick={()=>setExpanded(!expanded)}><Menu aria-hidden="true"/></button>}
-    <Brand/></div><div className="actions"><span className="badge">{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/>Cambiar contraseña</button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</button></div></header>}
+    <Brand/></div><div className="actions"><span className="badge">{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/><span>Cambiar contraseña</span></button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/><span>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</span></button></div></header>}
   {offline&&<p className="global-banner" role="status">Sin conexión. No puedes registrar cambios.</p>}
   {notice&&<p className="global-banner" role="status">{notice}</p>}
   {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. El plazo máximo no se amplía. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}

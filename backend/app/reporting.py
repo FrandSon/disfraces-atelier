@@ -48,7 +48,7 @@ async def dashboard(request: Request, principal: Admin, start: From, end: To, cu
           )
           SELECT COALESCE(sum(amount) FILTER(WHERE kind IN ('advance','rent')),0) AS rental_income,
             COALESCE(sum(amount) FILTER(WHERE kind='deposit_retained'),0) AS retained FROM ledger""",**filters)
-        rates=await rows(conn,"""SELECT u.id,COALESCE(round(
+        rates=await rows(conn,"""SELECT u.id,u.sku,COALESCE(round(
            count(DISTINCT a.id) FILTER (WHERE i.id IS NOT NULL)::numeric /
            NULLIF(count(DISTINCT a.id) FILTER (WHERE r.id IS NOT NULL),0),4),0) AS rate
           FROM atelier.units u LEFT JOIN atelier.allocations a ON a.unit_id=u.id AND a.status='devuelto'
@@ -58,7 +58,7 @@ async def dashboard(request: Request, principal: Admin, start: From, end: To, cu
           WHERE (CAST(:after AS uuid) IS NULL OR u.id>CAST(:after AS uuid))
           GROUP BY u.id ORDER BY u.id LIMIT :count""",**filters,after=last,count=limit+1)
         pagination=page(request,rates,limit,"dashboard",filters,principal,
-                        lambda x:{"unit_id":str(x["id"]),"rate":f"{x['rate']:.4f}"})
+                        lambda x:{"unit_id":str(x["id"]),"sku":x["sku"],"rate":f"{x['rate']:.4f}"})
         return {**counters,"rental_income":money(totals["rental_income"]),"retained":money(totals["retained"]),
                 "incidents_by_unit":pagination["items"],"next_cursor":pagination["next_cursor"]}
 

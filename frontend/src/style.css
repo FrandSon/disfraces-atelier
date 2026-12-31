@@ -39,7 +39,7 @@ dialog{background:white;color:var(--at-ink);border:1px solid var(--at-border);pa
 .password-entry input{min-width:0;width:100%}.password-entry button{min-height:var(--at-control-min);max-width:100%;overflow-wrap:anywhere}
 .auth-help{color:var(--at-subtle);overflow-wrap:anywhere}.auth-fields fieldset{border:0;padding:0;margin:0;min-width:0}
 @media(max-width:420px){.password-entry{grid-template-columns:1fr}.password-entry button{justify-self:start}}
-@media(hover:hover){button:not(:disabled):not(.secondary):not(.atelier-secondary):not(.ticket-secondary):not([aria-pressed=false]):hover{background:#591831}button.secondary:not(:disabled):hover,.atelier-secondary:not(:disabled):hover,.ticket-secondary:not(:disabled):hover{background:var(--at-accent)}}
+@media(hover:hover){button:not(:disabled):not(.secondary):not(.atelier-secondary):not(.ticket-secondary):not([aria-pressed]):not(.selected):hover{background:#591831}button.secondary:not(:disabled):hover,.atelier-secondary:not(:disabled):hover,.ticket-secondary:not(:disabled):hover{background:var(--at-accent)}}
 button:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--at-border)}
 button[aria-busy=true]{cursor:progress}
 
@@ -152,3 +152,37 @@ dl.grid>.notice dd{font-weight:700;font-size:1.5rem}
 .cart-line img{width:6rem;border-radius:8px}
 .cart-line strong{flex:1 1 11rem}
 @media(min-width:48rem){.product-detail{grid-template-columns:3fr 2fr}}
+dialog.drawer{position:fixed;inset:0 0 0 auto;margin:0;max-width:100vw;width:min(100vw,30rem);height:100dvh;max-height:100dvh;border:0;border-radius:0;overscroll-behavior:contain;padding:1.25rem;padding-bottom:max(1.25rem,env(safe-area-inset-bottom))}
+body:has(.drawer[open]){overflow:hidden}
+.drawer .atelier-section{border:0;padding:0;box-shadow:none}
+.drawer form{margin-block:1rem}
+.atelier-screen .drawer h2{margin:0}
+summary{cursor:pointer;color:var(--at-primary);padding:.65rem 0;min-height:44px}
+summary:focus-visible{outline:3px solid var(--at-ink)}
+.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.6rem}
+.rates li{padding:.6rem;background:var(--at-accent);border-radius:8px;font-size:.85rem}
+.returns>form button{margin-top:.75rem}
+.returns>ul button{margin-block:.25rem}
+.returns h3,.tickets-screen h2{margin-block:1.2rem .6rem}
+.tickets-screen .ticket-list .badge{display:inline-block;margin-left:.75rem}
+.tickets-screen .ticket-list>li{padding:1rem 0}
+.new-ticket>*{min-width:0}
+@media(min-width:72rem){
+ .new-ticket:has(.summary){display:grid;grid-template-columns:1.4fr 1fr;gap:1.5rem;align-items:start}
+ .tickets-screen .summary{position:sticky;top:.5rem;max-height:95svh;overflow:auto;margin:0;border:1px solid var(--at-line);padding:1rem;border-radius:14px}
+ .returns>form{display:inline-block;width:49%;vertical-align:top}
+ .returns>form+form{margin-left:2%}
+}
+@media(max-width:42rem){
+ .staff .actions{width:auto}
+ .staff .actions button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .staff .actions button{flex:none}
+ .staff .badge{display:none}
+ .staff{padding-block:.35rem}
+ .staff .brand{font-size:1.35rem}
+ .staff .brand svg{width:22px}
+ nav.navigation button{font-size:.8rem}
+ nav.navigation>button{flex:1 1 7rem}
+ .atelier-selector button[aria-pressed]{font-size:.88rem;padding:.4rem}
+ .atelier-selector{gap:.2rem}
+}

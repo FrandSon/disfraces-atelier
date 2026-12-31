@@ -110,7 +110,7 @@ it('vincula el catálogo visual al modelo real y a la disponibilidad de su unida
   [{id:'m1',name:'Capa de prueba',category:'Época',active:true}]:
   path.includes('model_id=m1')?[{id:'u1',sku:'PRUEBA',model_id:'m1',available:true,size:'M',state:'disponible',physical_state:'disponible'}]:[]}));
  const onTicket=vi.fn();
- render(<CatalogScreen role="empleado" api={{request} as unknown as ApiClient} onTicket={onTicket}/>);
+ render(<CatalogScreen role={employeeRole} api={{request} as unknown as ApiClient} onTicket={onTicket}/>);
  fireEvent.click(screen.getByRole('button',{name:'Catálogo visual'}));
  fireEvent.click(await screen.findByRole('button',{name:'Ver modelo Capa de prueba'}));
  fireEvent.click(await screen.findByRole('button',{name:'Añadir a ticket: PRUEBA'}));

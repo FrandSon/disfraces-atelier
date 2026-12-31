@@ -3479,6 +3479,7 @@ paths:
                 retained: '0.00'
                 incidents_by_unit:
                 - unit_id: 22222222-2222-4222-8222-222222222222
+                  sku: AT-01-M
                   rate: '0.0000'
                 next_cursor: null
         '400':
@@ -5454,9 +5455,12 @@ components:
       properties:
         unit_id:
           $ref: '#/components/schemas/UUIDv4'
+        sku:
+          $ref: '#/components/schemas/SKU'
         rate:
           $ref: '#/components/schemas/Rate'
       required:
+      - sku
       - unit_id
       - rate
     Dashboard:

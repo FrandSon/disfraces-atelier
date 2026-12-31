@@ -4,7 +4,7 @@ import type {ApiClient,Role} from '../api';
 import {ApiError} from '../api';
 import {useOnline,businessToday as today,businessDateLabel as dateLabel,dollars} from './catalogShared';
 
-type Dashboard={rented:number;overdue:number;laundry:number;repair:number;rental_income:string;retained:string;incidents_by_unit:{unit_id:string;rate:string}[];next_cursor:string|null};
+type Dashboard={rented:number;overdue:number;laundry:number;repair:number;rental_income:string;retained:string;incidents_by_unit:{unit_id:string;sku:string;rate:string}[];next_cursor:string|null};
 type AuditEvent={id:string;actor_id:string|null;action:string;entity_type:string;entity_id:string|null;result:'success'|'denied'|'failure';request_id:string;occurred_at:string};
 type AffectedPage={items:{id:string;status:string;due_date:string;affected_reasons:string[]}[];next_cursor:string|null};
 type SecurityActivity={blocked_requests:number;suppressed_events:number;covered_from:string|null;covered_to:string|null};
@@ -138,11 +138,11 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
       <div className="notice"><dt>Ingreso neto de alquiler</dt><dd>{dollars(dashboard.rental_income)}</dd></div>
       <div className="notice"><dt>Garantías retenidas netas</dt><dd>{dollars(dashboard.retained)}</dd></div></dl>
      <h3>Tasa de incidencias por unidad</h3>
-     {dashboard.incidents_by_unit.length?<ul>{dashboard.incidents_by_unit.map(row=><li key={row.unit_id}><span>Unidad {row.unit_id}</span>: {(Number(row.rate)*100).toFixed(2)} %</li>)}</ul>:<p>No hay unidades en la consulta.</p>}
+     {dashboard.incidents_by_unit.length?<ul className="rates">{dashboard.incidents_by_unit.map(row=><li key={row.unit_id}><span>Unidad {row.sku??row.unit_id.slice(0,8)}</span>: {(Number(row.rate)*100).toFixed(2)} %</li>)}</ul>:<p>No hay unidades en la consulta.</p>}
      {dashboard.next_cursor&&<button disabled={disabled||dashDirty} type="button" onClick={()=>void load('dashboard',true)}>Cargar más unidades</button>}
    </section>}
    <section aria-labelledby="affected-title"><h2 id="affected-title">Reservas afectadas</h2>
-   <p>Consulta las reservas con restricciones y abre el ticket en Alquileres para revisar alternativas.</p>
+   <p>Consulta las reservas con restricciones y abre el ticket en Tickets para revisar alternativas.</p>
    <button type="button" disabled={disabled} onClick={()=>void loadAffected()}>Consultar reservas afectadas</button>
    {affected&&(affected.items.length?<ul>{affected.items.map(t=><li className="notice" key={t.id}>Ticket {t.id.slice(0,8)} · retorno {dateLabel(t.due_date)}<ul>{t.affected_reasons.map(reason=><li key={reason}>{affectedLabels[reason]??'Revisar disponibilidad'}</li>)}</ul>{onOpenTicket&&<button type="button" disabled={disabled} onClick={()=>onOpenTicket(t.id)} aria-label={'Abrir ticket '+t.id.slice(0,8)}>Abrir ticket</button>}</li>)}</ul>:<p>No hay reservas afectadas.</p>)}
    {affected?.next_cursor&&<button disabled={disabled} type="button" onClick={()=>void loadAffected(true)}>Cargar más reservas</button>}

@@ -558,13 +558,13 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
       <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}.</p>
       {(statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
       {!tickets.length&&!busy?<p>No se encontraron tickets con estos criterios. Consulta otros estados o crea uno nuevo.</p>:
-        <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong><p>{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
-          <p>{t.pickup_date} a {t.due_date} · {t.units.length} unidad(es) · {money(t.total)}</p>
+        <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong><p className="badge">{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
+          <p>{businessDateLabel(t.pickup_date)} a {businessDateLabel(t.due_date)} · {t.units.length} unidad(es) · {money(t.total)}</p>
           {t.affected&&<p className="notice">Reserva afectada: {t.affected_reasons.map(r=>affectedText[r]??'Revisar disponibilidad').join('; ')}</p>}</div>
           <button type="button" className="ticket-secondary" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
       {next&&<button type="button" disabled={locked} onClick={()=>void task(()=>list(next))}>Cargar más tickets</button>}
     </>}
-    {view==='new'&&<>
+    {view==='new'&&<div className="new-ticket"><div>
       <button type="button" className="ticket-secondary" onClick={showList} disabled={locked}>Volver a tickets</button>
       <h2>1. Cliente</h2><label>Cliente registrado<select required value={customer} onChange={e=>setCustomer(e.currentTarget.value)} disabled={locked} {...invalid('customer_id')}>
         <option value="">Selecciona un cliente</option>{customers.map(c=><option value={c.id} key={c.id}>{c.name} · {c.masked_phone}</option>)}</select></label>
@@ -604,7 +604,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
         </section>}
         <button disabled={locked||!editing}>Obtener cotización</button>
       </form>
-      {quoted&&<form className="ticket-form" onSubmit={createTicket}><h2>4. Confirmar cotización</h2>
+      </div>{quoted&&<form className="ticket-form summary" onSubmit={createTicket}><h2>4. Confirmar cotización</h2>
         <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(quoted.total)}</dd><dt>Anticipo</dt><dd>{money(quoted.advance)}</dd><dt>Saldo de alquiler</dt><dd>{money(quoted.balance)}</dd><dt>Garantía reembolsable</dt><dd>{money(quoted.deposit)}</dd>
           <dt><strong>A registrar ahora</strong></dt><dd><strong>{money(mode==='immediate'?sumMoney(quoted.total,quoted.deposit):quoted.advance)}</strong></dd></dl>
         <p>Válida hasta {new Date(quoted.expires_at).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil'})}. Una cotización no reserva una unidad.</p>
@@ -613,12 +613,12 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <input value={receipt} required pattern={receiptPattern} maxLength={64} onChange={e=>setReceipt(e.currentTarget.value)} disabled={locked} {...invalid('payment_reference')}/></label>}
         <button disabled={locked||!editing}>{mode==='immediate'?'Revisar alquiler directo':'Revisar reserva'}</button>
       </form>}
-    </>}
+    </div>}
     {view==='detail'&&detail&&<>
       <div className="actions"><button type="button" className="ticket-secondary" onClick={showList} disabled={locked}>Volver a tickets</button>
         <button type="button" disabled={locked} onClick={()=>void task(()=>openDetail(detail.id))}>Actualizar detalle</button></div>
-      <p className="ticket-id"><strong>Identificador:</strong> {detail.id}</p>
-      <p><strong>{stateText[detail.status]}</strong>{detail.overdue?' · Vencido':''} · Versión {detail.version}</p>
+      <h2>Ticket {detail.id.slice(0,8)}</h2><details><summary>Identificador completo</summary><p className="ticket-id">{detail.id}</p></details>
+      <p><strong>{stateText[detail.status]}</strong>{detail.overdue?' · Vencido':''}</p>
       <p>Retiro {businessDateLabel(detail.pickup_date)} · Devolución {businessDateLabel(detail.due_date)}</p>
       {detail.affected&&<p className="notice">Reserva afectada: {detail.affected_reasons.map(x=>affectedText[x]??'Revisar unidades').join('; ')}</p>}
       <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(detail.total)}</dd><dt>Anticipo</dt><dd>{money(detail.advance)}</dd><dt>Saldo</dt><dd>{money(detail.balance)}</dd><dt>Garantía</dt><dd>{money(detail.deposit)}</dd></dl>

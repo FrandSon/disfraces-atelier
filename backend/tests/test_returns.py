@@ -117,7 +117,7 @@ def test_return_settlement_real_postgres():
                     day=datetime.now(ZoneInfo("America/Guayaquil")).date().isoformat()
                     dashboard=await client.get(f"/api/v1/dashboard?from={day}&to={day}&limit=100",headers=admin_headers)
                     assert dashboard.status_code==200,dashboard.json()
-                    assert any(row["unit_id"]==str(unit) and row["rate"]=="1.0000" for row in dashboard.json()["incidents_by_unit"])
+                    assert any(row["unit_id"]==str(unit) and row["sku"]=="RET-"+unit.hex[:10].upper() and row["rate"]=="1.0000" for row in dashboard.json()["incidents_by_unit"])
                     logs=await client.get(f"/api/v1/audit?from={day}&to={day}&actor_id={u}",headers=admin_headers)
                     assert logs.status_code==200,logs.json()
                     assert any(row["action"]=="return.settle" for row in logs.json()["items"])
