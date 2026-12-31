@@ -17,6 +17,8 @@ from app.settings import Settings
 
 PRODUCTS = Path(__file__).resolve().parents[2] / "frontend/src/screens/collection.json"
 STAFF = {"admin.demo": "administrador", "empleado.demo": "empleado"}
+STAFF_IDS = {"admin.demo": "a72acb26-033a-4eee-9ab7-d0fb7c3e0803",
+             "empleado.demo": "7c5bcdb5-28af-45fd-aefd-e1dd6add50ae"}
 SCENARIOS = ("reserva", "alquiler", "inspeccion", "liquidacion", "limpieza")
 
 
@@ -37,17 +39,17 @@ def populate(conn, passwords, today):
 
     with conn.transaction():
         for name, role in STAFF.items():
-            user = insert("""INSERT INTO atelier.users(username,password_hash,role,must_reset)
-                VALUES(%s,%s,%s,false) RETURNING id""",
-                          (name, password_hasher().hash(passwords[name]), role))
+            user = insert("""INSERT INTO atelier.users(id,username,password_hash,role,must_reset)
+                VALUES(%s,%s,%s,%s,false) RETURNING id""",
+                          (STAFF_IDS[name], name, password_hasher().hash(passwords[name]), role))
             if role == "administrador":
                 admin = user
         for i, name in enumerate(("Luna Telar", "Sol Botón", "Nube Seda", "Mar Lino", "Alba Hilo")):
             insert("INSERT INTO atelier.customers(name,phone,email) VALUES(%s,%s,%s) RETURNING id",
                    (name, f"000000000{i}", f"cliente{i}@example.test"))
         for p in json.loads(PRODUCTS.read_text(encoding="utf8")):
-            model = insert("""INSERT INTO atelier.models(name,category,description)
-                VALUES(%s,%s,%s) RETURNING id""", (p["name"], p["category"], p["description"]))
+            model = insert("""INSERT INTO atelier.models(id,name,category,description)
+                VALUES(%s,%s,%s,%s) RETURNING id""", (p["demoModel"], p["name"], p["category"], p["description"]))
             conn.execute("""INSERT INTO atelier.tariff_versions(model_id,valid_from,base_days,
                 base_price,extra_day,late_day,cleaning,repair,advance_pct,deposit,author_id)
                 VALUES(%s,%s,2,%s,5,7,8,12,25,30,%s)""",
@@ -104,6 +106,33 @@ def scenario(client, conn, today, i, kind):
              dict(version=result["version"], confirmed=True, reference=ref+"-FIN", dispositions=[disposition]))
 
 
+def already_seeded(conn):
+    """Solo escribir en una base vacía. Una muestra parcial requiere otra base."""
+    users = conn.execute("SELECT username,role,id::text FROM atelier.users LIMIT 3").fetchall()
+    if not users:
+        occupied = conn.execute("""
+            SELECT EXISTS(SELECT FROM atelier.customers) OR EXISTS(SELECT FROM atelier.models)
+                OR EXISTS(SELECT FROM atelier.units) OR EXISTS(SELECT FROM atelier.tickets)
+                OR EXISTS(SELECT FROM atelier.audit_summary) OR EXISTS(SELECT FROM atelier.login_limits)
+                OR EXISTS(SELECT FROM atelier.payment_receipts)
+        """).fetchone()[0]
+        if not occupied:
+            return False
+    elif set(users) == {(name, role, STAFF_IDS[name]) for name, role in STAFF.items()}:
+        products = json.loads(PRODUCTS.read_text(encoding="utf8"))
+        models = {row[0] for row in conn.execute("SELECT id::text FROM atelier.models")}
+        units = {row for row in conn.execute("SELECT sku,model_id::text FROM atelier.units")}
+        emails = {row[0] for row in conn.execute("SELECT email FROM atelier.customers")}
+        receipts = {row[0] for row in conn.execute("SELECT receipt_reference FROM atelier.payment_receipts")}
+        expected = {"DEMO-" + kind.upper() for kind in SCENARIOS}
+        if (models == {p["demoModel"] for p in products}
+                and units == {(f"AT-{p['id']:02}-{size}", p["demoModel"]) for p in products for size in p["sizes"]}
+                and emails == {f"cliente{i}@example.test" for i in range(len(SCENARIOS))}
+                and receipts == expected | {"DEMO-LIMPIEZA-FIN", "DEMO-LIQUIDACION-FIN"}):
+            return True
+    raise RuntimeError("Datos ajenos o muestra incompleta. Usa una base local de demostración nueva.")
+
+
 def seed(passwords):
     url = target()
     parsed = make_url(url)
@@ -114,14 +143,10 @@ def seed(passwords):
         if db != "atelier_lab_demo" or user != "app_runtime":
             raise RuntimeError("Destino inesperado")
         conn.execute("SELECT pg_advisory_lock(408272)")
-        if conn.execute("SELECT 1 FROM atelier.payment_receipts WHERE receipt_reference='DEMO-LIMPIEZA-FIN'").fetchone():
+        if already_seeded(conn):
             print("Demostración ya cargada.")
             return
-        staff = dict(conn.execute("SELECT username,role FROM atelier.users").fetchall())
-        if not staff:
-            populate(conn, passwords, today)
-        elif staff != STAFF:
-            raise RuntimeError("Usa una base de demostración nueva")
+        populate(conn, passwords, today)
         app = create_app(Settings(database_url=url, auth_secret=secrets.token_urlsafe(48),
                                   app_origin="https://atelier.test"))
         with TestClient(app, base_url="https://atelier.test/api/v1/") as client:

@@ -23,3 +23,26 @@ def test_demo_explicit_local_only(monkeypatch):
             target()
     monkeypatch.setenv("APP_ENV", "local")
     assert target() == LOCAL
+
+
+def test_seed_rejects_existing_business_data():
+    """No debe bastar con que la tabla de personal esté vacía."""
+    import os
+    import psycopg
+    from sqlalchemy.engine import make_url
+    from scripts.seed_demo import already_seeded
+
+    raw = os.getenv("ATELIER_EMPTY_DEMO_TEST")
+    if not raw:
+        pytest.skip("Requiere un laboratorio desechable vacío")
+    url = make_url(raw)
+    assert url.host == '127.0.0.1' and url.database.startswith('atelier_lab_') and not url.query
+    with psycopg.connect(raw) as conn:
+        assert not already_seeded(conn)
+        for sql in ("INSERT INTO atelier.models(name,category) VALUES('Prueba','Prueba')",
+                    "INSERT INTO atelier.customers(name,phone) VALUES('Ejemplo','0000000000')",
+                    "INSERT INTO atelier.users(username,password_hash,role) VALUES('admin.demo','$argon2id$example','administrador')"):
+            conn.execute(sql)
+            with pytest.raises(RuntimeError):
+                already_seeded(conn)
+            conn.rollback()

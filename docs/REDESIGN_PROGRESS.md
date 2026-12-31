@@ -15,3 +15,7 @@ Base 415a310, referencia 4ef8d41 (dos commits, sólo design-reference). El check
 - Archivos principales en frontend/src, frontend/public/coleccion, frontend/e2e, frontend/scripts, ApiPolicy y su test, backend/app/{catalog,tickets,reporting}.py, backend/scripts/seed_demo.py, backend/tests, contrato, diseño y evidencias. Originales de Stitch intactos.
 - [RD01–09 y decisiones pendientes](requirements/Atelier_SRS_3.3-redesign.md). [Handoff, defectos y resultados](redesign/SHELDON.md). 56 backend, 75 frontend y 31 E2E aprobadas con tres omisiones por dispositivo. Gitleaks sin hallazgos en los nueve commits hasta e45d5ff.
 - Sheldon debe verificar CI del PR desde work/atelier-redesign hacia work/atelier-foundation y ejecutar el recorrido Android del handoff. Mantener en revisión hasta cerrar las comprobaciones físicas y las decisiones comerciales que correspondan.
+
+## Auditoría posterior a 015feaa
+
+Revisión asistida por IA en work/atelier-redesign. Se conservaron las referencias y se capturaron 23 estados de partida. Primer control ST-06 y parte de ST-04. La semilla solo escribe sobre un laboratorio vacío, verifica identidad, catálogos y recibos al repetirse y asocia fotos por ID sintético. Seis pruebas de guardas en PostgreSQL y dos pasadas sobre una base nueva. Una muestra antigua, alterada o parcial requiere otro laboratorio vacío. Nunca limpiar una base para forzar el proceso.

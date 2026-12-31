@@ -3,7 +3,7 @@ import {Gallery,Photo,normalize} from './Gallery';
 import {type Model,type ScreenProps,PageStatus,usePage} from './catalogShared';
 import collection from './collection.json';
 
-const photoId=(model:Model)=>collection.find(p=>p.name===model.name&&p.category===model.category)?.id;
+const photoId=(model:Model)=>collection.find(p=>p.demoModel===model.id)?.id;
 
 export function VisualCatalog({api,online,selected,onSelect}:Pick<ScreenProps,'api'>&{
  online:boolean;selected?:Model;onSelect:(model?:Model)=>void
