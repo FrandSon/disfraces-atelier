@@ -1,0 +1,552 @@
+<!DOCTYPE html><html lang="es-EC"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Tablero y auditoría (Móvil Android) | Atelier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#FFF8EF',
+        'on-canvas': '#241B20',
+        'surface': '#FFFFFF',
+        'on-surface': '#241B20',
+        'surface-subtle': '#F6EDE2',
+        'on-surface-subtle': '#241B20',
+        'surface-accent': '#F7E6EC',
+        'on-surface-accent': '#702040',
+        'text-primary': '#241B20',
+        'text-secondary': '#57464F',
+        'text-inverse': '#FFFFFF',
+        'border-control': '#77616B',
+        'border-subtle': '#D8C9CE',
+        'primary': '#702040',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#561630',
+        'primary-active': '#3F0F23',
+        'focus-ring': '#0A4DA3',
+        'danger': '#B01E28',
+        'on-danger': '#FFFFFF',
+        'danger-hover': '#8F1720',
+        'disabled-bg': '#EAE2DD',
+        'disabled-text': '#675A60',
+        'success-bg': '#E6F4EC',
+        'success-text': '#124D2E',
+        'success-border': '#1E7848',
+        'info-bg': '#E8F1FA',
+        'info-text': '#10437A',
+        'info-border': '#1D63B0',
+        'teal-bg': '#E4F3F4',
+        'teal-text': '#0F4C54',
+        'teal-border': '#19727D',
+        'rental-bg': '#F7E6EC',
+        'rental-text': '#611735',
+        'rental-border': '#8A284F',
+        'warning-bg': '#FDF2DC',
+        'warning-text': '#6B3F00',
+        'warning-border': '#9A5B00',
+        'danger-bg': '#FDEAEA',
+        'danger-text': '#8B1A1A',
+        'danger-border': '#B01E28',
+        'neutral-bg': '#EFEAE6',
+        'neutral-text': '#473C41',
+        'neutral-border': '#6F6168',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '14px',
+        'xl': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'topbar': '56px',
+        'sidebar': '248px',
+        'touch-min': '44px',
+        'touch-primary': '48px',
+      },
+      fontFamily: {
+        'brand': ['"Fraunces"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'h1': ['"Inter"', 'sans-serif'],
+        'h2': ['"Inter"', 'sans-serif'],
+        'h3': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'kpi': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'kpi-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1': ['28px', { lineHeight: '35px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h2': ['20px', { lineHeight: '26px', fontWeight: '600' }],
+        'h2-mobile': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'h3': ['17px', { lineHeight: '23px', fontWeight: '600' }],
+        'h3-mobile': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-mobile': ['15px', { lineHeight: '21px', fontWeight: '500' }],
+        'caption': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    :focus-visible {
+      outline: 3px solid #0A4DA3;
+      outline-offset: 2px;
+    }
+    .safe-top-pad { padding-top: var(--safe-top); }
+    .safe-bottom-pad { padding-bottom: calc(24px + var(--safe-bottom)); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased min-h-[884px] overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="relative min-h-[884px] flex flex-col bg-canvas" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Cabecera superior compacta fija de 56px + safe area Android (AppShell) -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-border-subtle safe-top-pad">
+      <div class="h-topbar px-space-2 flex items-center justify-between gap-space-2">
+        <div class="flex items-center gap-space-2 min-w-0">
+          <button id="btn-open-drawer" type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="atelier-drawer" class="inline-flex items-center justify-center w-touch-min h-touch-min shrink-0 rounded-md text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+            <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+          <span class="font-h2-mobile text-h2-mobile text-text-primary truncate" data-design-text-token="h2-mobile">Tablero y auditoría</span>
+        </div>
+
+        <button id="btn-account" type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Cuenta y opciones de sesión" class="inline-flex items-center justify-center w-touch-min h-touch-min shrink-0 rounded-md text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+          <i data-lucide="user-circle" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 px-space-4 py-space-5 safe-bottom-pad flex flex-col gap-space-6">
+
+      <!-- Encabezado de vista + sub-pestañas de salto limpio -->
+      <div class="flex flex-col gap-space-3">
+        <div class="flex flex-wrap items-center justify-between gap-space-2">
+          <h1 class="font-h1-mobile text-h1-mobile text-text-primary" data-design-text-token="h1-mobile">Tablero y auditoría</h1>
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-accent text-primary border border-rental-border">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+            <span class="font-caption text-caption font-medium" data-design-text-token="caption">Solo Administrador</span>
+          </span>
+        </div>
+
+        <!-- Sub-pestañas de navegación interna -->
+        <nav aria-label="Secciones de tablero y auditoría" class="grid grid-cols-2 gap-space-2 p-1 bg-surface-subtle border border-border-subtle rounded-lg">
+          <a href="#bloque-indicadores-m" class="inline-flex items-center justify-center min-h-touch-min px-space-3 rounded-md bg-surface text-primary border border-border-subtle font-label-mobile text-label-mobile font-semibold shadow-sm">Indicadores</a>
+          <a href="#bloque-bitacora-m" class="inline-flex items-center justify-center min-h-touch-min px-space-3 rounded-md text-text-secondary hover:text-text-primary font-label-mobile text-label-mobile font-medium">Bitácora de auditoría</a>
+        </nav>
+      </div>
+
+      <!-- BLOQUE A · INDICADORES OPERATIVOS Y RESERVAS AFECTADAS -->
+      <section id="bloque-indicadores-m" aria-labelledby="titulo-ind-m" class="flex flex-col gap-space-4">
+        <div class="flex flex-col gap-1">
+          <h2 id="titulo-ind-m" class="font-h2-mobile text-h2-mobile text-text-primary" data-design-text-token="h2-mobile">Indicadores operativos</h2>
+          <p class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Última consulta: 30/12/2026, 22:30 (Ecuador)</p>
+        </div>
+
+        <!-- Selector de período local (Ecuador) -->
+        <div class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+          <div class="grid grid-cols-2 gap-space-3">
+            <div class="flex flex-col gap-space-1">
+              <label for="ind-desde-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Desde</label>
+              <input id="ind-desde-m" type="text" value="01/12/2026" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+            </div>
+            <div class="flex flex-col gap-space-1">
+              <label for="ind-hasta-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Hasta</label>
+              <input id="ind-hasta-m" type="text" value="30/12/2026" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+            </div>
+          </div>
+          <p class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Período local (Ecuador) · Hasta 366 días</p>
+          <button type="button" class="w-full min-h-touch-primary px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">Consultar indicadores</button>
+        </div>
+
+        <!-- Nota contable visible -->
+        <div role="note" class="bg-surface-subtle border border-border-subtle rounded-lg px-space-3 py-space-2 flex items-center gap-space-2 text-text-secondary">
+          <i data-lucide="info" class="w-4 h-4 shrink-0 text-primary" aria-hidden="true"></i>
+          <span class="font-caption text-caption font-medium text-text-primary" data-design-text-token="caption">Los depósitos reembolsables no son ingresos.</span>
+        </div>
+
+        <!-- Grilla de 6 tarjetas KPI (2 columnas en móvil) -->
+        <div class="grid grid-cols-2 gap-space-3">
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col justify-between gap-space-2">
+            <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Unidades alquiladas ahora</span>
+            <span class="font-h1 text-h1 font-bold text-text-primary tabular-nums" data-design-text-token="h1">12</span>
+          </article>
+
+          <article class="bg-danger-bg border border-danger rounded-lg p-space-4 flex flex-col justify-between gap-space-2">
+            <div class="flex items-start justify-between gap-1">
+              <span class="font-caption text-caption font-medium text-danger-text" data-design-text-token="caption">Alquileres vencidos</span>
+              <i data-lucide="alert-octagon" class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"></i>
+            </div>
+            <span class="font-h1 text-h1 font-bold text-danger-text tabular-nums" data-design-text-token="h1">2</span>
+          </article>
+
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col justify-between gap-space-2">
+            <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">En lavandería</span>
+            <span class="font-h1 text-h1 font-bold text-text-primary tabular-nums" data-design-text-token="h1">4</span>
+          </article>
+
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col justify-between gap-space-2">
+            <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">En reparación</span>
+            <span class="font-h1 text-h1 font-bold text-text-primary tabular-nums" data-design-text-token="h1">1</span>
+          </article>
+
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col justify-between gap-space-2 col-span-2">
+            <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Ingreso neto de alquiler</span>
+            <span class="font-h1 text-h1 font-bold text-text-primary tabular-nums" data-design-text-token="h1">USD 640.00</span>
+          </article>
+
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col justify-between gap-space-2 col-span-2">
+            <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Garantías retenidas netas</span>
+            <span class="font-h1 text-h1 font-bold text-text-primary tabular-nums" data-design-text-token="h1">USD 45.00</span>
+          </article>
+        </div>
+
+        <!-- Tasa de incidencias por unidad -->
+        <section aria-labelledby="titulo-inc-m" class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+          <h3 id="titulo-inc-m" class="font-h3-mobile text-h3-mobile text-text-primary" data-design-text-token="h3-mobile">Tasa de incidencias por unidad</h3>
+          <ul class="divide-y divide-border-subtle">
+            <li class="py-space-3 flex items-center justify-between gap-space-3">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <span class="font-label-mobile text-label-mobile font-semibold text-text-primary">TRA-PIR-004 · Traje pirata</span>
+                <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Talla L</span>
+              </div>
+              <span class="font-label-mobile text-label-mobile font-bold text-danger-text tabular-nums shrink-0">12.50 %</span>
+            </li>
+            <li class="py-space-3 flex items-center justify-between gap-space-3">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <span class="font-label-mobile text-label-mobile font-semibold text-text-primary">VES-GAL-011 · Vestido gala burdeos</span>
+                <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Talla M</span>
+              </div>
+              <span class="font-label-mobile text-label-mobile font-bold text-text-primary tabular-nums shrink-0">8.33 %</span>
+            </li>
+            <li class="pt-space-3 flex items-center justify-between gap-space-3">
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <span class="font-label-mobile text-label-mobile font-semibold text-text-primary">TRA-MOS-002 · Traje mosquetero</span>
+                <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Talla S</span>
+              </div>
+              <span class="font-label-mobile text-label-mobile font-bold text-text-primary tabular-nums shrink-0">4.17 %</span>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Reservas afectadas -->
+        <section aria-labelledby="titulo-res-m" class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+          <div class="flex flex-col gap-space-2">
+            <h3 id="titulo-res-m" class="font-h3-mobile text-h3-mobile text-text-primary" data-design-text-token="h3-mobile">Reservas afectadas</h3>
+            <button type="button" class="w-full min-h-touch-min px-space-3 py-space-2 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">Consultar reservas afectadas</button>
+          </div>
+
+          <article class="bg-warning-bg border border-warning-border rounded-lg p-space-3 flex flex-col gap-space-2">
+            <div class="flex items-center justify-between gap-space-2">
+              <span class="font-label-mobile text-label-mobile font-bold text-text-primary tabular-nums">TK-1048 · Mateo Herrera</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface text-warning-text border border-warning-border font-caption text-caption font-medium" data-design-text-token="caption">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                Bloqueada
+              </span>
+            </div>
+            <p class="font-caption text-caption font-medium text-text-secondary text-pretty" data-design-text-token="caption">
+              Retiro 31/12/2026 · Unidad TRA-PIR-004 retenida por devolución vencida.
+            </p>
+            <button type="button" class="w-full min-h-touch-min px-space-3 py-space-2 rounded-md bg-surface text-primary border border-border-control hover:bg-surface-accent font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">Abrir ticket</button>
+          </article>
+        </section>
+      </section>
+
+      <!-- BLOQUE B · BITÁCORA DE AUDITORÍA (SOLO LECTURA) -->
+      <section id="bloque-bitacora-m" aria-labelledby="titulo-aud-m" class="pt-space-4 border-t border-border-subtle flex flex-col gap-space-4">
+        <div class="flex flex-col gap-space-1">
+          <div class="flex items-center justify-between gap-space-2">
+            <h2 id="titulo-aud-m" class="font-h2-mobile text-h2-mobile text-text-primary" data-design-text-token="h2-mobile">Bitácora de auditoría</h2>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-neutral-bg text-neutral-text border border-neutral-border font-caption text-caption font-medium" data-design-text-token="caption">
+              <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              Solo lectura
+            </span>
+          </div>
+          <p class="font-caption text-caption font-medium text-text-secondary text-pretty" data-design-text-token="caption">
+            No se muestran contraseñas, tokens ni datos privados de formularios.
+          </p>
+        </div>
+
+        <!-- Barra de filtros -->
+        <div class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+          <div class="grid grid-cols-2 gap-space-3">
+            <div class="flex flex-col gap-space-1">
+              <label for="aud-desde-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Desde</label>
+              <input id="aud-desde-m" type="text" value="01/12/2026" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+            </div>
+            <div class="flex flex-col gap-space-1">
+              <label for="aud-hasta-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Hasta (máx. 31 días)</label>
+              <input id="aud-hasta-m" type="text" value="30/12/2026" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+            </div>
+          </div>
+
+          <!-- Selector Actor + Cargar actores -->
+          <div class="flex flex-col gap-space-1">
+            <div class="flex items-center justify-between gap-space-2">
+              <label for="aud-actor-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Actor</label>
+              <button type="button" class="font-caption text-caption font-medium text-primary hover:underline">Cargar actores</button>
+            </div>
+            <select id="aud-actor-m" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+              <option>Todos los actores</option>
+              <option>camila.lopez</option>
+              <option>diego.sanchez</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-space-3">
+            <div class="flex flex-col gap-space-1">
+              <label for="aud-evento-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Evento</label>
+              <select id="aud-evento-m" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+                <option>Todos</option>
+                <option>Inicio de sesión</option>
+                <option>Reversión de pago</option>
+                <option>Baja de unidad</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-space-1">
+              <label for="aud-res-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Resultado</label>
+              <select id="aud-res-m" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+                <option>Todos</option>
+                <option>Éxito</option>
+                <option>Denegado</option>
+                <option>Fallido</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Acordeón opcional Filtros técnicos opcionales (44px) -->
+          <div class="border-t border-border-subtle pt-space-2">
+            <button type="button" data-accordion-toggle="tech-filters-m" aria-expanded="false" class="w-full min-h-touch-min flex items-center justify-between gap-space-2 text-left font-label-mobile text-label-mobile font-medium text-text-secondary hover:text-text-primary">
+              <span>Filtros técnicos opcionales</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            </button>
+            <div id="tech-filters-m" hidden class="pt-space-2 flex flex-col gap-space-2">
+              <input type="text" placeholder="Identificador de actor" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body">
+              <input type="text" placeholder="Código de evento" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body">
+            </div>
+          </div>
+
+          <button type="button" class="w-full min-h-touch-primary px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">Consultar bitácora</button>
+        </div>
+
+        <!-- Resumen de seguridad agregada en 2 mini tarjetas (#F6EDE2) -->
+        <div class="grid grid-cols-2 gap-space-3">
+          <div class="bg-surface-subtle border border-border-subtle rounded-lg p-space-3 flex flex-col justify-between gap-space-1">
+            <span class="font-caption text-caption font-medium text-text-secondary text-pretty" data-design-text-token="caption">Solicitudes rechazadas por bloqueo activo</span>
+            <span class="font-h2-mobile text-h2-mobile font-bold text-text-primary tabular-nums">3</span>
+          </div>
+          <div class="bg-surface-subtle border border-border-subtle rounded-lg p-space-3 flex flex-col justify-between gap-space-1">
+            <span class="font-caption text-caption font-medium text-text-secondary text-pretty" data-design-text-token="caption">Eventos anónimos resumidos</span>
+            <span class="font-h2-mobile text-h2-mobile font-bold text-text-primary tabular-nums">7</span>
+          </div>
+        </div>
+
+        <!-- Listado cronológico (tarjetas en móvil) -->
+        <div class="flex flex-col gap-space-3">
+          <!-- Entrada 1: Éxito -->
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-2">
+            <div class="flex items-start justify-between gap-space-2">
+              <span class="font-label-mobile text-label-mobile font-semibold text-text-primary">Reversión de pago</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-bg border border-success-border text-success-text font-caption text-caption font-medium shrink-0" data-design-text-token="caption">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                Éxito
+              </span>
+            </div>
+            <div class="flex flex-col gap-1 font-caption text-caption font-medium text-text-secondary">
+              <span class="tabular-nums">30/12/2026, 22:18 (Ecuador)</span>
+              <span>Actor: <strong class="text-text-primary">camila.lopez</strong> · Entidad: <strong class="text-text-primary">Ticket TK-1042</strong></span>
+            </div>
+            <button type="button" data-accordion-toggle="tech-row-1-m" aria-expanded="false" class="w-full min-h-touch-min px-space-3 rounded-md bg-surface-subtle border border-border-subtle flex items-center justify-between gap-space-2 font-caption text-caption font-medium text-text-primary">
+              <span>Datos técnicos</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            </button>
+            <div id="tech-row-1-m" hidden class="bg-surface-subtle rounded-md p-space-3 font-caption text-caption font-medium text-text-secondary flex flex-col gap-1">
+              <span>Código: PAYMENT_REVERSED</span>
+              <span>ID actor: usr-adm-01</span>
+              <span>ID solicitud: req-92b41f</span>
+            </div>
+          </article>
+
+          <!-- Entrada 2: Denegado -->
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-2">
+            <div class="flex items-start justify-between gap-space-2">
+              <span class="font-label-mobile text-label-mobile font-semibold text-text-primary">Baja lógica de unidad</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-bg border border-warning-border text-warning-text font-caption text-caption font-medium shrink-0" data-design-text-token="caption">
+                <i data-lucide="shield-alert" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                Denegado
+              </span>
+            </div>
+            <div class="flex flex-col gap-1 font-caption text-caption font-medium text-text-secondary">
+              <span class="tabular-nums">30/12/2026, 19:42 (Ecuador)</span>
+              <span>Actor: <strong class="text-text-primary">diego.sanchez</strong> · Entidad: <strong class="text-text-primary">Unidad TRA-PIR-004</strong></span>
+            </div>
+            <button type="button" data-accordion-toggle="tech-row-2-m" aria-expanded="false" class="w-full min-h-touch-min px-space-3 rounded-md bg-surface-subtle border border-border-subtle flex items-center justify-between gap-space-2 font-caption text-caption font-medium text-text-primary">
+              <span>Datos técnicos</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            </button>
+            <div id="tech-row-2-m" hidden class="bg-surface-subtle rounded-md p-space-3 font-caption text-caption font-medium text-text-secondary flex flex-col gap-1">
+              <span>Código: UNIT_ARCHIVE_FORBIDDEN</span>
+              <span>ID actor: usr-emp-04</span>
+              <span>ID solicitud: req-71e08a</span>
+            </div>
+          </article>
+
+          <!-- Entrada 3: Fallido -->
+          <article class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-2">
+            <div class="flex items-start justify-between gap-space-2">
+              <span class="font-label-mobile text-label-mobile font-semibold text-text-primary">Intento de inicio de sesión</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-danger-bg border border-danger text-danger-text font-caption text-caption font-medium shrink-0" data-design-text-token="caption">
+                <i data-lucide="x-circle" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                Fallido
+              </span>
+            </div>
+            <div class="flex flex-col gap-1 font-caption text-caption font-medium text-text-secondary">
+              <span class="tabular-nums">30/12/2026, 18:05 (Ecuador)</span>
+              <span>Actor: <strong class="text-text-primary">Cuenta no verificada</strong> · Entidad: <strong class="text-text-primary">Sesión de acceso</strong></span>
+            </div>
+            <button type="button" data-accordion-toggle="tech-row-3-m" aria-expanded="false" class="w-full min-h-touch-min px-space-3 rounded-md bg-surface-subtle border border-border-subtle flex items-center justify-between gap-space-2 font-caption text-caption font-medium text-text-primary">
+              <span>Datos técnicos</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            </button>
+            <div id="tech-row-3-m" hidden class="bg-surface-subtle rounded-md p-space-3 font-caption text-caption font-medium text-text-secondary flex flex-col gap-1">
+              <span>Código: AUTH_LOGIN_FAILED</span>
+              <span>ID actor: anon</span>
+              <span>ID solicitud: req-8f3c1a</span>
+            </div>
+          </article>
+
+          <!-- Paginación por cursor -->
+          <button type="button" class="w-full min-h-touch-primary px-space-4 py-space-2 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">Cargar más</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Backdrop y Drawer lateral (cerrado por defecto) -->
+    <div id="drawer-backdrop" hidden class="fixed inset-0 z-30 bg-text-primary/40" aria-hidden="true"></div>
+    <aside id="atelier-drawer" hidden role="dialog" aria-modal="true" aria-label="Menú de navegación de Atelier" class="fixed inset-y-0 left-0 z-40 w-[85vw] max-w-[300px] min-h-[884px] bg-surface border-r border-border-subtle shadow-lg flex flex-col justify-between safe-top-pad safe-bottom-pad" data-stitch-vh="min-h-[884px]===min-h-screen">
+      <div class="flex flex-col min-h-0 overflow-y-auto">
+        <header class="flex items-start justify-between gap-space-2 px-space-4 pt-space-4 pb-space-3 border-b border-border-subtle">
+          <div class="flex flex-col gap-space-1 min-w-0">
+            <div class="inline-flex items-center gap-space-2">
+              <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true" class="text-primary shrink-0">
+                <path d="M16 5.5C16 4.12 17.12 3 18.5 3C19.88 3 21 4.12 21 5.5C21 6.72 20.12 7.74 18.96 7.96L16 10.5M16 10.5L5.5 18.5C4.55 19.22 5.06 20.75 6.26 20.75H25.74C26.94 20.75 27.45 19.22 26.5 18.5L16 10.5Z" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path d="M12.5 25.5H19.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"></path>
+              </svg>
+              <span class="font-brand text-brand-wordmark text-primary" data-design-text-token="brand-wordmark">Atelier</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-space-2">
+              <span class="font-label-mobile text-label-mobile text-text-secondary truncate">camila.lopez</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-accent text-primary border border-rental-border">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                <span class="font-caption text-caption font-medium" data-design-text-token="caption">Administrador</span>
+              </span>
+            </div>
+          </div>
+          <button id="btn-close-drawer" type="button" aria-label="Cerrar menú" class="inline-flex items-center justify-center w-touch-min h-touch-min shrink-0 rounded-md text-text-primary hover:bg-surface-accent">
+            <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+        </header>
+
+        <nav class="p-space-3 flex flex-col gap-space-4" aria-label="Módulos de Atelier">
+          <div>
+            <p class="px-space-3 mb-space-1 font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Operación</p>
+            <ul class="flex flex-col gap-space-1">
+              <li><a href="#inventario" class="flex items-center gap-space-3 min-h-touch-primary px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="shirt" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label-mobile text-label-mobile">Inventario</span></a></li>
+              <li><a href="#tickets" class="flex items-center gap-space-3 min-h-touch-primary px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="receipt-text" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label-mobile text-label-mobile">Tickets</span></a></li>
+              <li><a href="#devoluciones" class="flex items-center gap-space-3 min-h-touch-primary px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="undo-2" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label-mobile text-label-mobile">Devoluciones</span></a></li>
+            </ul>
+          </div>
+          <div class="pt-space-3 border-t border-border-subtle">
+            <div class="px-space-3 mb-space-1 flex items-center justify-between gap-space-2">
+              <p class="font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Gestión</p>
+              <span class="font-caption text-caption font-medium text-primary" data-design-text-token="caption">Solo Administrador</span>
+            </div>
+            <ul class="flex flex-col gap-space-1">
+              <li><a href="#tablero" aria-current="page" class="flex items-center gap-space-3 min-h-touch-primary px-space-3 rounded-md bg-surface-accent text-primary border-l-[3px] border-primary font-semibold"><i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i><span class="font-label-mobile text-label-mobile">Tablero y auditoría</span></a></li>
+              <li><a href="#administracion" class="flex items-center gap-space-3 min-h-touch-primary px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="settings" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label-mobile text-label-mobile">Administración</span></a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <footer class="p-space-3 border-t border-border-subtle flex flex-col gap-space-1 bg-surface">
+        <a href="#cambiar-contrasena" class="flex items-center gap-space-3 min-h-touch-primary px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="key-round" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label-mobile text-label-mobile">Cambiar contraseña</span></a>
+        <button type="button" class="w-full flex items-center gap-space-3 min-h-touch-primary px-space-3 rounded-md text-danger hover:bg-danger-bg text-left"><i data-lucide="log-out" class="w-5 h-5 shrink-0 text-danger" aria-hidden="true"></i><span class="font-label-mobile text-label-mobile font-medium">Cerrar sesión</span></button>
+      </footer>
+    </aside>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      const drawer = document.getElementById('atelier-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const openBtn = document.getElementById('btn-open-drawer');
+      const closeBtn = document.getElementById('btn-close-drawer');
+      function setDrawer(open) {
+        if (!drawer || !backdrop || !openBtn) return;
+        drawer.hidden = !open;
+        backdrop.hidden = !open;
+        openBtn.setAttribute('aria-expanded', String(open));
+      }
+      if (closeBtn) closeBtn.addEventListener('click', () => setDrawer(false));
+      if (backdrop) backdrop.addEventListener('click', () => setDrawer(false));
+      if (openBtn) openBtn.addEventListener('click', () => setDrawer(drawer.hidden));
+
+      document.querySelectorAll('[data-accordion-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-accordion-toggle');
+          const panel = targetId ? document.getElementById(targetId) : null;
+          if (!panel) return;
+          const isHidden = panel.hidden;
+          panel.hidden = !isHidden;
+          btn.setAttribute('aria-expanded', String(isHidden));
+        });
+      });
+    });
+  </script>
+
+
+</body></html>
