@@ -5,6 +5,8 @@ on:
     paths:
       - 'frontend/**'
       - '.github/workflows/android.yml'
+  push:
+    branches: [work/atelier-redesign]
   workflow_dispatch:
     inputs:
       redesign_test:
@@ -22,11 +24,12 @@ concurrency:
 
 jobs:
   debug-apk:
+    if: github.event_name != 'push' || (github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      ATELIER_ANDROID_REDESIGN_TEST: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && '1' || '0' }}
-      VITE_ATELIER_API_ORIGIN: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_API_ORIGIN || github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && 'https://atelier-redesign-test.onrender.com' || '' }}
+      ATELIER_ANDROID_REDESIGN_TEST: ${{ github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && '1' || '0' }}
+      VITE_ATELIER_API_ORIGIN: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_API_ORIGIN || github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && 'https://atelier-redesign-test.onrender.com' || '' }}
     defaults:
       run:
         shell: bash
@@ -212,7 +215,7 @@ jobs:
             echo 'PASS diagnóstico nativo: origen no configurado, no hay conexión externa.' | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Asegurar artefacto APK pequeño y sin secretos
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
         run: |
           test "$(stat -c%s ../build-evidence/atelier-debug.apk)" -le 10485760
           python - <<'PYAPK'
@@ -225,7 +228,7 @@ jobs:
           print('APK: tamaño <=10MiB y patrones sensibles ausentes en assets/Dex')
           PYAPK
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
         with:
           name: atelier-android-debug
           path: |
