@@ -1,0 +1,406 @@
+<!DOCTYPE html><html lang="es-EC"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Detalle de ticket (Móvil Android) | Atelier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#FFF8EF',
+        'on-canvas': '#241B20',
+        'surface': '#FFFFFF',
+        'on-surface': '#241B20',
+        'surface-subtle': '#F6EDE2',
+        'on-surface-subtle': '#241B20',
+        'surface-accent': '#F7E6EC',
+        'on-surface-accent': '#702040',
+        'text-primary': '#241B20',
+        'text-secondary': '#57464F',
+        'text-inverse': '#FFFFFF',
+        'border-control': '#77616B',
+        'border-subtle': '#D8C9CE',
+        'primary': '#702040',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#561630',
+        'primary-active': '#3F0F23',
+        'focus-ring': '#0A4DA3',
+        'danger': '#B01E28',
+        'on-danger': '#FFFFFF',
+        'danger-hover': '#8F1720',
+        'disabled-bg': '#EAE2DD',
+        'disabled-text': '#675A60',
+        'success-bg': '#E6F4EC',
+        'success-text': '#124D2E',
+        'success-border': '#1E7848',
+        'info-bg': '#E8F1FA',
+        'info-text': '#10437A',
+        'info-border': '#1D63B0',
+        'teal-bg': '#E4F3F4',
+        'teal-text': '#0F4C54',
+        'teal-border': '#19727D',
+        'rental-bg': '#F7E6EC',
+        'rental-text': '#611735',
+        'rental-border': '#8A284F',
+        'warning-bg': '#FDF2DC',
+        'warning-text': '#6B3F00',
+        'warning-border': '#9A5B00',
+        'danger-bg': '#FDEAEA',
+        'danger-text': '#8B1A1A',
+        'danger-border': '#B01E28',
+        'neutral-bg': '#EFEAE6',
+        'neutral-text': '#473C41',
+        'neutral-border': '#6F6168',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '14px',
+        'xl': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'topbar': '56px',
+        'sidebar': '248px',
+        'touch-min': '44px',
+        'touch-primary': '48px',
+      },
+      fontFamily: {
+        'brand': ['"Fraunces"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'h1': ['"Inter"', 'sans-serif'],
+        'h2': ['"Inter"', 'sans-serif'],
+        'h3': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'kpi': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'kpi-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1': ['28px', { lineHeight: '35px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h2': ['20px', { lineHeight: '26px', fontWeight: '600' }],
+        'h2-mobile': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'h3': ['17px', { lineHeight: '23px', fontWeight: '600' }],
+        'h3-mobile': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-mobile': ['15px', { lineHeight: '21px', fontWeight: '500' }],
+        'caption': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    :focus-visible {
+      outline: 3px solid #0A4DA3;
+      outline-offset: 2px;
+    }
+    .safe-top-pad { padding-top: var(--safe-top); }
+    .safe-bottom-pad { padding-bottom: calc(16px + var(--safe-bottom)); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased min-h-[884px] overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="min-h-[884px] flex flex-col bg-canvas" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Cabecera contextual fija de 56px con botón Volver (44x44px) + código + badges -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-border-subtle safe-top-pad">
+      <div class="h-topbar px-space-2 flex items-center justify-between gap-space-2">
+        <div class="flex items-center gap-space-2 min-w-0">
+          <button type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Volver a Tickets" class="inline-flex items-center justify-center w-touch-min h-touch-min shrink-0 rounded-md text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+            <i data-lucide="arrow-left" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+          <span class="font-h2-mobile text-h2-mobile text-text-primary tabular-nums truncate" data-design-text-token="h2-mobile">TK-1042</span>
+        </div>
+
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-info-bg text-info-text border border-info-border shrink-0">
+          <i data-lucide="calendar-clock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+          <span class="font-caption text-caption font-semibold" data-design-text-token="caption">Reservado</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 px-space-4 py-space-4 safe-bottom-pad flex flex-col gap-space-4">
+
+      <!-- Título y modalidad -->
+      <div class="flex flex-col gap-space-2">
+        <div class="flex flex-wrap items-center justify-between gap-space-2">
+          <h1 class="font-h1-mobile text-h1-mobile text-text-primary" data-design-text-token="h1-mobile">Detalle de ticket</h1>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle text-text-primary border border-border-subtle">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-text-secondary" aria-hidden="true"></i>
+            <span class="font-caption text-caption font-semibold" data-design-text-token="caption">Reserva anticipada</span>
+          </span>
+        </div>
+
+        <!-- Aviso de reserva afectada para justificar Reasignar unidad -->
+        <div role="status" class="bg-warning-bg border border-warning-border rounded-lg p-space-3 flex items-start gap-space-2 text-warning-text">
+          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+          <p class="font-caption text-caption font-semibold" data-design-text-token="caption">
+            Reserva afectada: una unidad asignada presenta devolución vencida previa. Puedes reasignar la unidad antes de entregar.
+          </p>
+        </div>
+      </div>
+
+      <!-- Barra de operaciones del ciclo de vida -->
+      <section aria-label="Operaciones del ticket" class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-2">
+        <h2 class="font-h3-mobile text-h3-mobile text-text-primary" data-design-text-token="h3-mobile">Operaciones</h2>
+
+        <button id="btn-open-entrega-m" type="button" class="w-full inline-flex items-center justify-center gap-space-2 min-h-touch-primary px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">
+          <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Confirmar entrega</span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-space-2">
+          <button type="button" disabled aria-disabled="true" class="inline-flex items-center justify-center gap-space-1.5 min-h-touch-min px-space-3 py-space-2 rounded-md bg-disabled-bg text-disabled-text border border-border-subtle font-label-mobile text-label-mobile font-semibold cursor-not-allowed">
+            <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Registrar devolución</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center justify-center gap-space-1.5 min-h-touch-min px-space-3 py-space-2 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">
+            <i data-lucide="calendar-plus" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Prorrogar</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center justify-center gap-space-1.5 min-h-touch-min px-space-3 py-space-2 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">
+            <i data-lucide="shuffle" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Reasignar unidad</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center justify-center gap-space-1.5 min-h-touch-min px-space-3 py-space-2 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">
+            <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Comprobante</span>
+          </button>
+        </div>
+
+        <button type="button" class="w-full inline-flex items-center justify-center gap-space-2 min-h-touch-min px-space-3 py-space-2 rounded-md bg-surface text-danger border border-danger hover:bg-danger-bg font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">
+          <i data-lucide="ban" class="w-4 h-4" aria-hidden="true"></i>
+          <span>Cancelar reserva</span>
+        </button>
+      </section>
+
+      <!-- Datos generales -->
+      <section aria-labelledby="sec-datos-m" class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+        <h2 id="sec-datos-m" class="font-h2-mobile text-h2-mobile text-text-primary" data-design-text-token="h2-mobile">Datos generales</h2>
+        <dl class="grid grid-cols-2 gap-space-3">
+          <div class="col-span-2 flex flex-col">
+            <dt class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Cliente</dt>
+            <dd class="font-body text-body text-text-primary font-medium">Mateo Herrera · 099 841 2412</dd>
+          </div>
+          <div class="flex flex-col">
+            <dt class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Operador responsable</dt>
+            <dd class="font-label-mobile text-label-mobile text-text-primary">camila.lopez</dd>
+          </div>
+          <div class="flex flex-col">
+            <dt class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Entrega / Cierre</dt>
+            <dd class="font-label-mobile text-label-mobile text-text-secondary">Pendiente de retiro</dd>
+          </div>
+          <div class="flex flex-col">
+            <dt class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Fecha de retiro</dt>
+            <dd class="font-label-mobile text-label-mobile text-text-primary tabular-nums">30/12/2026</dd>
+          </div>
+          <div class="flex flex-col">
+            <dt class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Límite de devolución</dt>
+            <dd class="font-label-mobile text-label-mobile text-text-primary tabular-nums">02/01/2027</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Unidades asignadas -->
+      <section aria-labelledby="sec-unidades-m" class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+        <div class="flex items-center justify-between">
+          <h2 id="sec-unidades-m" class="font-h2-mobile text-h2-mobile text-text-primary" data-design-text-token="h2-mobile">Unidades asignadas</h2>
+          <span class="font-caption text-caption font-semibold text-text-secondary tabular-nums" data-design-text-token="caption">2 unidades</span>
+        </div>
+
+        <div class="flex flex-col divide-y divide-border-subtle">
+          <div class="py-space-2 flex flex-col gap-space-1">
+            <div class="flex items-baseline justify-between gap-space-2">
+              <span class="font-h3-mobile text-h3-mobile text-text-primary tabular-nums">CAP-EST-001</span>
+              <span class="font-label-mobile text-label-mobile font-semibold text-text-primary tabular-nums">USD 20.00</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-space-2">
+              <span class="font-label-mobile text-label-mobile text-text-secondary">Capa estelar · Talla M</span>
+              <span class="font-caption text-caption font-semibold text-text-secondary tabular-nums" data-design-text-token="caption">Garantía: USD 30.00</span>
+            </div>
+          </div>
+
+          <div class="pt-space-3 pb-space-1 flex flex-col gap-space-1">
+            <div class="flex items-baseline justify-between gap-space-2">
+              <span class="font-h3-mobile text-h3-mobile text-text-primary tabular-nums">SOM-MAG-002</span>
+              <span class="font-label-mobile text-label-mobile font-semibold text-text-primary tabular-nums">USD 12.00</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-space-2">
+              <span class="font-label-mobile text-label-mobile text-text-secondary">Sombrero de mago · Única</span>
+              <span class="font-caption text-caption font-semibold text-text-secondary tabular-nums" data-design-text-token="caption">Garantía: USD 15.00</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Piezas y componentes entregados -->
+      <section aria-labelledby="sec-piezas-m" class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+        <h2 id="sec-piezas-m" class="font-h2-mobile text-h2-mobile text-text-primary" data-design-text-token="h2-mobile">Piezas y componentes</h2>
+        <ul class="flex flex-col divide-y divide-border-subtle">
+          <li class="py-space-2 flex items-center justify-between gap-space-2">
+            <div class="flex flex-col">
+              <span class="font-label-mobile text-label-mobile font-medium text-text-primary">Capa terciopelo azul noche</span>
+              <span class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Cant. 1 · Salida: Óptima</span>
+            </div>
+            <span class="font-label-mobile text-label-mobile text-text-primary tabular-nums shrink-0">Rep. USD 25.00</span>
+          </li>
+          <li class="py-space-2 flex items-center justify-between gap-space-2">
+            <div class="flex flex-col">
+              <span class="font-label-mobile text-label-mobile font-medium text-text-primary">Broche metálico dorado</span>
+              <span class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Cant. 1 · Salida: Óptima</span>
+            </div>
+            <span class="font-label-mobile text-label-mobile text-text-primary tabular-nums shrink-0">Rep. USD 8.00</span>
+          </li>
+          <li class="py-space-2 flex items-center justify-between gap-space-2">
+            <div class="flex flex-col">
+              <span class="font-label-mobile text-label-mobile font-medium text-text-primary">Sombrero cónico bordado</span>
+              <span class="font-caption text-caption font-semibold text-text-secondary" data-design-text-token="caption">Cant. 1 · Salida: Buena</span>
+            </div>
+            <span class="font-label-mobile text-label-mobile text-text-primary tabular-nums shrink-0">Rep. USD 12.00</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Resumen financiero (#F6EDE2, tabular-nums) -->
+      <section aria-labelledby="sec-resumen-m" class="bg-surface-subtle border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+        <h2 id="sec-resumen-m" class="font-h2-mobile text-h2-mobile text-text-primary" data-design-text-token="h2-mobile">Resumen financiero</h2>
+        <dl class="flex flex-col gap-space-2">
+          <div class="flex items-center justify-between">
+            <dt class="font-label-mobile text-label-mobile text-text-secondary">Total alquiler</dt>
+            <dd class="font-label-mobile text-label-mobile font-semibold text-text-primary tabular-nums">USD 32.00</dd>
+          </div>
+          <div class="flex items-center justify-between">
+            <dt class="font-label-mobile text-label-mobile text-text-secondary">Anticipo aplicado (30.00 %)</dt>
+            <dd class="font-label-mobile text-label-mobile font-semibold text-success-text tabular-nums">USD 9.60</dd>
+          </div>
+          <div class="flex items-center justify-between">
+            <dt class="font-label-mobile text-label-mobile text-text-secondary">Garantía recibida</dt>
+            <dd class="font-label-mobile text-label-mobile font-semibold text-text-primary tabular-nums">USD 0.00</dd>
+          </div>
+          <div class="pt-space-2 border-t border-border-subtle flex items-center justify-between">
+            <dt class="font-h3-mobile text-h3-mobile text-text-primary">Saldo pendiente</dt>
+            <dd class="font-h2-mobile text-h2-mobile text-primary tabular-nums">USD 22.40</dd>
+          </div>
+          <p class="font-caption text-caption font-semibold text-text-secondary tabular-nums" data-design-text-token="caption">
+            + Garantía reembolsable al retiro: USD 45.00
+          </p>
+        </dl>
+      </section>
+
+      <!-- Historial de pagos -->
+      <section aria-labelledby="sec-pagos-m" class="bg-surface border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+        <h2 id="sec-pagos-m" class="font-h2-mobile text-h2-mobile text-text-primary" data-design-text-token="h2-mobile">Historial de pagos</h2>
+        <div class="bg-surface-subtle border border-border-subtle rounded-md p-space-3 flex flex-col gap-space-2">
+          <div class="flex items-center justify-between gap-space-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-info-bg text-info-text border border-info-border font-caption text-caption font-semibold" data-design-text-token="caption">Anticipo</span>
+            <span class="font-h3-mobile text-h3-mobile text-text-primary tabular-nums">USD 9.60</span>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <span class="font-label-mobile text-label-mobile text-text-primary">Ref: TRF-2026-8841</span>
+            <span class="font-caption text-caption font-semibold text-text-secondary tabular-nums" data-design-text-token="caption">29/12/2026 · 16:42 (EC)</span>
+          </div>
+          <div class="pt-space-1 border-t border-border-subtle flex items-center justify-between gap-space-2">
+            <span class="font-caption text-caption font-semibold text-primary" data-design-text-token="caption">Solo Administrador</span>
+            <button type="button" class="inline-flex items-center gap-1 min-h-touch-min px-space-3 rounded-md bg-surface text-danger border border-danger hover:bg-danger-bg font-label-mobile text-label-mobile font-semibold transition-colors duration-state-change">
+              <i data-lucide="undo-2" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Revertir pago</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Vista previa en flujo del modal "Confirmar entrega" -->
+      <section aria-label="Ejemplo de modal Confirmar entrega" class="pt-space-4 border-t border-border-subtle flex flex-col gap-space-2">
+        <span class="font-caption text-caption font-semibold text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Modal de operación · Confirmar entrega</span>
+        <div class="bg-surface border-2 border-border-control rounded-lg overflow-hidden flex flex-col">
+          <div class="px-space-4 py-space-3 border-b border-border-subtle flex items-center justify-between">
+            <h3 class="font-h2-mobile text-h2-mobile text-text-primary">Confirmar entrega</h3>
+            <span class="font-caption text-caption font-semibold text-text-secondary tabular-nums" data-design-text-token="caption">TK-1042</span>
+          </div>
+          <div class="p-space-4 flex flex-col gap-space-4">
+            <div class="flex flex-col gap-space-2">
+              <p class="font-label-mobile text-label-mobile font-semibold text-text-primary">Verificación de piezas entregadas</p>
+              <div class="bg-surface-subtle border border-border-subtle rounded-md p-space-3 flex items-center justify-between gap-space-2">
+                <span class="font-label-mobile text-label-mobile text-text-primary">Capa terciopelo (×1)</span>
+                <select aria-label="Condición de salida Capa terciopelo" class="w-36 shrink-0 h-10 px-space-2 rounded-md border border-border-control bg-surface text-text-primary font-label-mobile text-label-mobile">
+                  <option selected>Óptima</option>
+                  <option>Buena</option>
+                  <option>Observación leve</option>
+                </select>
+              </div>
+              <div class="bg-surface-subtle border border-border-subtle rounded-md p-space-3 flex items-center justify-between gap-space-2">
+                <span class="font-label-mobile text-label-mobile text-text-primary">Broche metálico (×1)</span>
+                <select aria-label="Condición de salida Broche metálico" class="w-36 shrink-0 h-10 px-space-2 rounded-md border border-border-control bg-surface text-text-primary font-label-mobile text-label-mobile">
+                  <option selected>Óptima</option>
+                  <option>Buena</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-space-1">
+              <label for="ref-entrega-m" class="font-label-mobile text-label-mobile font-semibold text-text-primary">Referencia de pago del saldo y garantía</label>
+              <input id="ref-entrega-m" type="text" value="EFECTIVO-CAJA-01 · USD 67.40" class="h-touch-primary px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums">
+            </div>
+          </div>
+          <div class="p-space-4 border-t border-border-subtle bg-surface-subtle grid grid-cols-2 gap-space-3">
+            <button type="button" class="min-h-touch-primary rounded-md border border-border-control bg-surface text-text-primary font-label-mobile text-label-mobile font-semibold">Cancelar</button>
+            <button type="button" class="min-h-touch-primary rounded-md bg-primary text-on-primary font-label-mobile text-label-mobile font-semibold">Confirmar entrega</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+
+
+</body></html>

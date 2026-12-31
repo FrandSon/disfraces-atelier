@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="es-EC"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Drawer — Nueva unidad | Atelier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#FFF8EF',
+        'on-canvas': '#241B20',
+        'surface': '#FFFFFF',
+        'on-surface': '#241B20',
+        'surface-subtle': '#F6EDE2',
+        'on-surface-subtle': '#241B20',
+        'surface-accent': '#F7E6EC',
+        'on-surface-accent': '#702040',
+        'text-primary': '#241B20',
+        'text-secondary': '#57464F',
+        'text-inverse': '#FFFFFF',
+        'border-control': '#77616B',
+        'border-subtle': '#D8C9CE',
+        'primary': '#702040',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#561630',
+        'primary-active': '#3F0F23',
+        'focus-ring': '#0A4DA3',
+        'danger': '#B01E28',
+        'on-danger': '#FFFFFF',
+        'danger-hover': '#8F1720',
+        'disabled-bg': '#EAE2DD',
+        'disabled-text': '#675A60',
+        'success-bg': '#E6F4EC',
+        'success-text': '#124D2E',
+        'success-border': '#1E7848',
+        'info-bg': '#E8F1FA',
+        'info-text': '#10437A',
+        'info-border': '#1D63B0',
+        'teal-bg': '#E4F3F4',
+        'teal-text': '#0F4C54',
+        'teal-border': '#19727D',
+        'rental-bg': '#F7E6EC',
+        'rental-text': '#611735',
+        'rental-border': '#8A284F',
+        'warning-bg': '#FDF2DC',
+        'warning-text': '#6B3F00',
+        'warning-border': '#9A5B00',
+        'danger-bg': '#FDEAEA',
+        'danger-text': '#8B1A1A',
+        'danger-border': '#B01E28',
+        'neutral-bg': '#EFEAE6',
+        'neutral-text': '#473C41',
+        'neutral-border': '#6F6168',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '14px',
+        'xl': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'topbar': '56px',
+        'sidebar': '248px',
+        'touch-min': '44px',
+        'touch-primary': '48px',
+      },
+      fontFamily: {
+        'brand': ['"Fraunces"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'h1': ['"Inter"', 'sans-serif'],
+        'h2': ['"Inter"', 'sans-serif'],
+        'h3': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'kpi': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'kpi-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1': ['28px', { lineHeight: '35px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h2': ['20px', { lineHeight: '26px', fontWeight: '600' }],
+        'h2-mobile': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'h3': ['17px', { lineHeight: '23px', fontWeight: '600' }],
+        'h3-mobile': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-mobile': ['15px', { lineHeight: '21px', fontWeight: '500' }],
+        'caption': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :focus-visible { outline: 3px solid #0A4DA3; outline-offset: 2px; }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased">
+  <aside role="dialog" aria-modal="true" aria-labelledby="drawer-new-title" class="w-[480px] max-w-full bg-surface border border-border-subtle rounded-xl shadow-lg flex flex-col overflow-hidden">
+    <!-- Cabecera fija del Drawer -->
+    <header class="px-space-5 py-space-4 border-b border-border-subtle flex items-center justify-between gap-space-3">
+      <div class="flex flex-col gap-0.5">
+        <h2 id="drawer-new-title" class="font-h2 text-h2 text-text-primary" data-design-text-token="h2">Nueva unidad</h2>
+        <span class="font-caption text-caption text-text-secondary">Alta de prenda física en inventario</span>
+      </div>
+      <button type="button" aria-label="Cerrar formulario de nueva unidad" class="inline-flex items-center justify-center w-touch-min h-touch-min rounded-md text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+        <i data-lucide="x" class="w-5 h-5" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <!-- Formulario -->
+    <form novalidate class="p-space-5 flex flex-col gap-space-4">
+      <div class="flex flex-col gap-space-1">
+        <label for="new-sku" class="font-label text-label font-semibold text-text-primary">SKU único</label>
+        <input id="new-sku" type="text" placeholder="Ej. CAP-EST-009" class="h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums placeholder:text-text-secondary">
+      </div>
+
+      <div class="grid grid-cols-2 gap-space-3">
+        <div class="flex flex-col gap-space-1">
+          <label for="new-modelo" class="font-label text-label font-semibold text-text-primary">Modelo</label>
+          <select id="new-modelo" class="h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body">
+            <option>Capa estelar</option>
+            <option>Traje pirata capitán</option>
+            <option>Vestido renacentista</option>
+            <option>Armadura caballero</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-space-1">
+          <label for="new-talla" class="font-label text-label font-semibold text-text-primary">Talla</label>
+          <select id="new-talla" class="h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body">
+            <option>S</option>
+            <option selected>M</option>
+            <option>L</option>
+            <option>XL</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Bloque dinámico para añadir accesorios -->
+      <section aria-label="Accesorios de la unidad" class="pt-space-3 border-t border-border-subtle flex flex-col gap-space-3">
+        <div class="flex items-center justify-between gap-space-2">
+          <h3 class="font-h3 text-h3 text-text-primary">Accesorios</h3>
+          <span class="font-caption text-caption text-primary font-medium">Costo: Solo Admin</span>
+        </div>
+
+        <div class="bg-surface-subtle border border-border-subtle rounded-md p-space-3 flex flex-col gap-space-3">
+          <div class="grid grid-cols-2 gap-space-2">
+            <div class="flex flex-col gap-space-1">
+              <label for="acc-nombre" class="font-caption text-caption font-semibold text-text-primary">Nombre</label>
+              <input id="acc-nombre" type="text" value="Broche lunar" class="h-[38px] px-space-2 rounded-md border border-border-control bg-surface text-text-primary font-label text-label">
+            </div>
+            <div class="flex flex-col gap-space-1">
+              <label for="acc-cant" class="font-caption text-caption font-semibold text-text-primary">Cantidad prevista</label>
+              <input id="acc-cant" type="number" value="1" min="1" class="h-[38px] px-space-2 rounded-md border border-border-control bg-surface text-text-primary font-label text-label tabular-nums">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-space-2">
+            <div class="flex flex-col gap-space-1">
+              <label for="acc-cond" class="font-caption text-caption font-semibold text-text-primary">Condición</label>
+              <select id="acc-cond" class="h-[38px] px-space-2 rounded-md border border-border-control bg-surface text-text-primary font-label text-label">
+                <option selected>Disponible</option>
+                <option>En reparación</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-space-1">
+              <label for="acc-costo" class="font-caption text-caption font-semibold text-text-primary">Costo reposición (USD)</label>
+              <input id="acc-costo" type="text" value="12.00" class="h-[38px] px-space-2 rounded-md border border-border-control bg-surface text-text-primary font-label text-label tabular-nums text-right">
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="inline-flex items-center justify-center gap-space-2 min-h-[40px] px-space-3 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-semibold">
+          <i data-lucide="plus" class="w-4 h-4 text-primary" aria-hidden="true"></i>
+          <span>Añadir otro accesorio</span>
+        </button>
+      </section>
+
+      <button type="button" class="w-full inline-flex items-center justify-center min-h-[44px] px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active font-label text-label font-semibold transition-colors duration-state-change">
+        Registrar unidad
+      </button>
+    </form>
+  </aside>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+
+
+</body></html>

@@ -1,0 +1,452 @@
+<!DOCTYPE html><html lang="es-EC"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administración — Tarifas (Web Escritorio) | Atelier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#FFF8EF',
+        'on-canvas': '#241B20',
+        'surface': '#FFFFFF',
+        'on-surface': '#241B20',
+        'surface-subtle': '#F6EDE2',
+        'on-surface-subtle': '#241B20',
+        'surface-accent': '#F7E6EC',
+        'on-surface-accent': '#702040',
+        'text-primary': '#241B20',
+        'text-secondary': '#57464F',
+        'text-inverse': '#FFFFFF',
+        'border-control': '#77616B',
+        'border-subtle': '#D8C9CE',
+        'primary': '#702040',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#561630',
+        'primary-active': '#3F0F23',
+        'focus-ring': '#0A4DA3',
+        'danger': '#B01E28',
+        'on-danger': '#FFFFFF',
+        'danger-hover': '#8F1720',
+        'disabled-bg': '#EAE2DD',
+        'disabled-text': '#675A60',
+        'success-bg': '#E6F4EC',
+        'success-text': '#124D2E',
+        'success-border': '#1E7848',
+        'info-bg': '#E8F1FA',
+        'info-text': '#10437A',
+        'info-border': '#1D63B0',
+        'teal-bg': '#E4F3F4',
+        'teal-text': '#0F4C54',
+        'teal-border': '#19727D',
+        'rental-bg': '#F7E6EC',
+        'rental-text': '#611735',
+        'rental-border': '#8A284F',
+        'warning-bg': '#FDF2DC',
+        'warning-text': '#6B3F00',
+        'warning-border': '#9A5B00',
+        'danger-bg': '#FDEAEA',
+        'danger-text': '#8B1A1A',
+        'danger-border': '#B01E28',
+        'neutral-bg': '#EFEAE6',
+        'neutral-text': '#473C41',
+        'neutral-border': '#6F6168',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '14px',
+        'xl': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'topbar': '56px',
+        'sidebar': '248px',
+        'touch-min': '44px',
+        'touch-primary': '48px',
+      },
+      fontFamily: {
+        'brand': ['"Fraunces"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'h1': ['"Inter"', 'sans-serif'],
+        'h2': ['"Inter"', 'sans-serif'],
+        'h3': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'kpi': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'kpi-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1': ['28px', { lineHeight: '35px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h2': ['20px', { lineHeight: '26px', fontWeight: '600' }],
+        'h2-mobile': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'h3': ['17px', { lineHeight: '23px', fontWeight: '600' }],
+        'h3-mobile': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-mobile': ['15px', { lineHeight: '21px', fontWeight: '500' }],
+        'caption': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :focus-visible {
+      outline: 3px solid #0A4DA3;
+      outline-offset: 2px;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex bg-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Sidebar lateral izquierdo de 248px colapsable (AppShell) -->
+    <aside id="atelier-sidebar" aria-label="Menú de navegación principal" class="w-sidebar shrink-0 min-h-[1024px] bg-surface border-r border-border-subtle flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="px-space-4 pt-space-5 pb-space-4 border-b border-border-subtle flex flex-col gap-space-2">
+          <div class="inline-flex items-center gap-space-2">
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true" class="text-primary shrink-0">
+              <path d="M16 5.5C16 4.12 17.12 3 18.5 3C19.88 3 21 4.12 21 5.5C21 6.72 20.12 7.74 18.96 7.96L16 10.5M16 10.5L5.5 18.5C4.55 19.22 5.06 20.75 6.26 20.75H25.74C26.94 20.75 27.45 19.22 26.5 18.5L16 10.5Z" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M12.5 25.5H19.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"></path>
+            </svg>
+            <span class="font-brand text-brand-wordmark text-primary" data-design-text-token="brand-wordmark">Atelier</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-space-2">
+            <span class="font-label text-label text-text-secondary" data-design-text-token="label">camila.lopez</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-accent text-primary border border-rental-border">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span class="font-caption text-caption font-medium" data-design-text-token="caption">Administrador</span>
+            </span>
+          </div>
+        </div>
+
+        <nav class="p-space-3 flex flex-col gap-space-5" aria-label="Módulos de Atelier">
+          <div>
+            <p class="px-space-3 mb-space-1 font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Operación</p>
+            <ul class="flex flex-col gap-space-1">
+              <li><a href="#inventario" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="shirt" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Inventario</span></a></li>
+              <li><a href="#tickets" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="receipt-text" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Tickets</span></a></li>
+              <li><a href="#devoluciones" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="undo-2" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Devoluciones</span></a></li>
+            </ul>
+          </div>
+
+          <div class="pt-space-3 border-t border-border-subtle">
+            <div class="px-space-3 mb-space-1 flex items-center justify-between gap-space-2">
+              <p class="font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Gestión</p>
+              <span class="font-caption text-caption font-medium text-primary" data-design-text-token="caption">Solo Admin</span>
+            </div>
+            <ul class="flex flex-col gap-space-1">
+              <li><a href="#tablero" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Tablero y auditoría</span></a></li>
+              <li><a href="#administracion" aria-current="page" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md bg-surface-accent text-primary border-l-[3px] border-primary font-semibold"><i data-lucide="settings" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i><span class="font-label text-label">Administración</span></a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <footer class="p-space-3 border-t border-border-subtle flex flex-col gap-space-1">
+        <a href="#cambiar-contrasena" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="key-round" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Cambiar contraseña</span></a>
+        <button type="button" class="w-full flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-danger hover:bg-danger-bg text-left"><i data-lucide="log-out" class="w-5 h-5 shrink-0 text-danger" aria-hidden="true"></i><span class="font-label text-label font-medium">Cerrar sesión</span></button>
+      </footer>
+    </aside>
+
+    <!-- Columna principal -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Barra superior ligera de 56px -->
+      <header class="sticky top-0 z-20 h-topbar bg-surface border-b border-border-subtle px-space-6 flex items-center justify-between gap-space-4">
+        <div class="flex items-center gap-space-3">
+          <button id="btn-toggle-sidebar" type="button" aria-label="Colapsar barra lateral" aria-expanded="true" aria-controls="atelier-sidebar" class="inline-flex items-center justify-center w-[40px] h-[40px] rounded-md text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+            <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+          <span class="font-h2 text-h2 text-text-primary" data-design-text-token="h2">Administración</span>
+        </div>
+
+        <button type="button" aria-label="Cuenta y opciones de sesión" class="inline-flex items-center gap-space-2 min-h-[40px] px-space-3 rounded-md border border-border-control bg-surface text-text-primary hover:bg-surface-accent">
+          <i data-lucide="user-circle" class="w-5 h-5 text-primary" aria-hidden="true"></i>
+          <span class="font-label text-label font-medium" data-design-text-token="label">camila.lopez</span>
+        </button>
+      </header>
+
+      <!-- Área de trabajo principal -->
+      <main class="flex-1 p-space-6 max-w-[1200px] w-full flex flex-col gap-space-6">
+
+        <!-- Cabecera de vista + sub-pestañas + botón primario -->
+        <div class="flex flex-wrap items-center justify-between gap-space-4">
+          <div class="flex items-center gap-space-4">
+            <h1 class="font-h1 text-h1 text-text-primary" data-design-text-token="h1">Administración</h1>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-accent text-primary border border-rental-border">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span class="font-caption text-caption font-medium" data-design-text-token="caption">Solo Administrador</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-space-4">
+            <nav aria-label="Subsecciones de administración" class="inline-flex items-center gap-space-1 p-1 bg-surface-subtle border border-border-subtle rounded-lg">
+              <a href="#personal" class="inline-flex items-center justify-center min-h-[40px] px-space-4 rounded-md text-text-secondary hover:text-text-primary font-label text-label font-medium">Personal</a>
+              <a href="#tarifas" aria-current="page" class="inline-flex items-center justify-center min-h-[40px] px-space-4 rounded-md bg-surface text-primary border border-border-subtle font-label text-label font-semibold shadow-sm">Tarifas</a>
+            </nav>
+
+            <button type="button" class="min-h-touch-min px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover inline-flex items-center gap-space-2 font-label text-label font-medium transition-colors duration-state-change">
+              <i data-lucide="plus" class="w-5 h-5 shrink-0" aria-hidden="true"></i>
+              <span>Nueva versión tarifaria</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Selector de Modelo arriba + Nota visible -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-4 items-end">
+          <div class="lg:col-span-5 flex flex-col gap-space-1">
+            <label for="select-modelo-d" class="font-label text-label font-medium text-text-primary">Modelo</label>
+            <select id="select-modelo-d" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+              <option selected>Traje pirata · Época</option>
+              <option>Vestido gala burdeos · Gala</option>
+              <option>Traje mosquetero · Época</option>
+            </select>
+          </div>
+          <div role="note" class="lg:col-span-7 bg-info-bg border border-info-border rounded-lg px-space-4 py-space-2 flex items-start gap-space-2 text-info-text">
+            <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+            <p class="font-caption text-caption font-medium text-pretty" data-design-text-token="caption">
+              Las versiones anteriores no se editan ni borran, no modifican contratos ya confirmados y la garantía es reembolsable según liquidación.
+            </p>
+          </div>
+        </div>
+
+        <!-- Layout principal: Consulta vigente + Historial (izquierda) y Drawer Nueva versión tarifaria (derecha) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-6 items-start">
+
+          <!-- Columna izquierda (7 cols): Tarifa vigente + Historial -->
+          <div class="lg:col-span-7 flex flex-col gap-space-5">
+            <!-- Tarjeta destacada "Tarifa vigente" -->
+            <section aria-labelledby="titulo-vigente-d" class="bg-surface border border-border-subtle rounded-lg p-space-5 shadow-sm flex flex-col gap-space-4">
+              <div class="flex items-center justify-between gap-space-3 pb-space-3 border-b border-border-subtle">
+                <div class="flex flex-col gap-0.5">
+                  <h2 id="titulo-vigente-d" class="font-h2 text-h2 text-text-primary" data-design-text-token="h2">Tarifa vigente</h2>
+                  <span class="font-caption text-caption font-medium text-text-secondary tabular-nums" data-design-text-token="caption">Vigente desde 01/12/2026</span>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-bg border border-success-border text-success-text font-caption text-caption font-medium" data-design-text-token="caption">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                  Vigente
+                </span>
+              </div>
+
+              <dl class="grid grid-cols-2 sm:grid-cols-4 gap-x-space-4 gap-y-space-4">
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Días incluidos</dt>
+                  <dd class="font-label text-label font-bold text-text-primary tabular-nums">2 días</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Precio base</dt>
+                  <dd class="font-label text-label font-bold text-text-primary tabular-nums">USD 15.00</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Día adicional</dt>
+                  <dd class="font-label text-label font-bold text-text-primary tabular-nums">USD 5.00</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Mora diaria</dt>
+                  <dd class="font-label text-label font-bold text-text-primary tabular-nums">USD 3.00</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Limpieza especial</dt>
+                  <dd class="font-label text-label font-bold text-text-primary tabular-nums">USD 2.00</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Reparación</dt>
+                  <dd class="font-label text-label font-bold text-text-primary tabular-nums">USD 4.00</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Anticipo</dt>
+                  <dd class="font-label text-label font-bold text-text-primary tabular-nums">30.00 %</dd>
+                </div>
+                <div class="flex flex-col gap-0.5">
+                  <dt class="font-caption text-caption font-medium text-text-secondary">Garantía por unidad</dt>
+                  <dd class="font-label text-label font-bold text-primary tabular-nums">USD 30.00</dd>
+                </div>
+              </dl>
+            </section>
+
+            <!-- Historial de versiones anteriores (colapsable, solo lectura) -->
+            <section aria-label="Historial de versiones anteriores" class="bg-surface border border-border-subtle rounded-lg overflow-hidden">
+              <button type="button" data-accordion-toggle="hist-tarifas-d" aria-expanded="true" class="w-full min-h-touch-min px-space-5 py-space-3 bg-surface-subtle flex items-center justify-between gap-space-2 text-left">
+                <span class="font-label text-label font-semibold text-text-primary">Historial de versiones anteriores</span>
+                <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-text-secondary" aria-hidden="true"></i>
+              </button>
+
+              <div id="hist-tarifas-d" class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead class="border-b border-border-subtle">
+                    <tr>
+                      <th class="px-space-4 py-space-2 font-caption text-caption font-medium text-text-secondary">Vigencia</th>
+                      <th class="px-space-4 py-space-2 font-caption text-caption font-medium text-text-secondary">Base</th>
+                      <th class="px-space-4 py-space-2 font-caption text-caption font-medium text-text-secondary">Adic. / Mora</th>
+                      <th class="px-space-4 py-space-2 font-caption text-caption font-medium text-text-secondary">Anticipo</th>
+                      <th class="px-space-4 py-space-2 text-right font-caption text-caption font-medium text-text-secondary">Garantía</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border-subtle">
+                    <tr>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-primary tabular-nums">01/06/2026 – 30/11/2026</td>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-primary tabular-nums">USD 14.00 (2d)</td>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-secondary tabular-nums">USD 4.50 / 2.50</td>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-secondary tabular-nums">30.00 %</td>
+                      <td class="px-space-4 py-space-3 text-right font-caption text-caption font-medium text-text-primary tabular-nums">USD 25.00</td>
+                    </tr>
+                    <tr>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-primary tabular-nums">01/01/2026 – 31/05/2026</td>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-primary tabular-nums">USD 12.00 (2d)</td>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-secondary tabular-nums">USD 4.00 / 2.00</td>
+                      <td class="px-space-4 py-space-3 font-caption text-caption font-medium text-text-secondary tabular-nums">25.00 %</td>
+                      <td class="px-space-4 py-space-3 text-right font-caption text-caption font-medium text-text-primary tabular-nums">USD 25.00</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- Columna derecha (5 cols): Drawer Nueva versión tarifaria -->
+          <aside aria-label="Drawer Nueva versión tarifaria" class="lg:col-span-5 bg-surface border border-border-subtle rounded-lg shadow-sm overflow-hidden flex flex-col">
+            <header class="px-space-5 py-space-4 bg-surface-subtle border-b border-border-subtle flex items-center justify-between gap-space-2">
+              <h2 class="font-h3 text-h3 text-text-primary" data-design-text-token="h3">Nueva versión tarifaria</h2>
+              <span class="inline-flex items-center justify-center w-[40px] h-[40px] text-text-secondary" aria-hidden="true">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </span>
+            </header>
+
+            <div class="p-space-5 flex flex-col gap-space-4">
+              <div class="flex flex-col gap-space-1">
+                <label for="f-modelo-d" class="font-label text-label font-medium text-text-primary">Modelo activo</label>
+                <input id="f-modelo-d" type="text" readonly value="Traje pirata · Época" class="w-full h-touch-min px-space-3 rounded-md border border-border-subtle bg-surface-subtle text-text-secondary font-body text-body">
+              </div>
+
+              <div class="grid grid-cols-2 gap-space-3">
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-fecha-d" class="font-label text-label font-medium text-text-primary">Fecha inicial</label>
+                  <input id="f-fecha-d" type="text" value="01/01/2027" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">dd/mm/aaaa</span>
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-dias-d" class="font-label text-label font-medium text-text-primary">Días incluidos</label>
+                  <input id="f-dias-d" type="number" min="1" value="2" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Entero positivo</span>
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-base-d" class="font-label text-label font-medium text-text-primary">Precio base (USD)</label>
+                  <input id="f-base-d" type="text" value="15.00" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Ej. 15.00</span>
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-adic-d" class="font-label text-label font-medium text-text-primary">Día adicional (USD)</label>
+                  <input id="f-adic-d" type="text" value="5.00" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Ej. 5.00</span>
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-mora-d" class="font-label text-label font-medium text-text-primary">Mora diaria (USD)</label>
+                  <input id="f-mora-d" type="text" value="3.00" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Ej. 3.00</span>
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-limp-d" class="font-label text-label font-medium text-text-primary">Limpieza especial (USD)</label>
+                  <input id="f-limp-d" type="text" value="2.00" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Ej. 2.00</span>
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-rep-d" class="font-label text-label font-medium text-text-primary">Reparación (USD)</label>
+                  <input id="f-rep-d" type="text" value="4.00" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Ej. 4.00</span>
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="f-gar-d" class="font-label text-label font-medium text-text-primary">Garantía reembolsable (USD)</label>
+                  <input id="f-gar-d" type="text" value="30.00" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Ej. 30.00</span>
+                </div>
+              </div>
+
+              <!-- Anticipo (%) con validación inline clara -->
+              <div class="flex flex-col gap-space-1">
+                <label for="f-ant-d" class="font-label text-label font-medium text-text-primary">Anticipo (%)</label>
+                <input id="f-ant-d" type="text" value="120.00" aria-invalid="true" aria-describedby="help-ant-d err-ant-d" class="w-full h-touch-min px-space-3 rounded-md border-2 border-danger bg-surface text-text-primary font-body text-body tabular-nums focus:border-focus-ring focus:ring-0">
+                <span id="help-ant-d" class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">
+                  De 0 a 100 % (0 % permite confirmar sin pago previo)
+                </span>
+                <div id="err-ant-d" role="alert" class="flex items-center gap-1.5 text-danger-text pt-0.5">
+                  <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-danger" aria-hidden="true"></i>
+                  <span class="font-caption text-caption font-medium" data-design-text-token="caption">Ingresa un porcentaje entre 0 y 100.</span>
+                </div>
+              </div>
+
+              <label class="min-h-touch-min flex items-center gap-space-3 cursor-pointer">
+                <input type="checkbox" class="w-5 h-5 rounded border-border-control text-primary focus:ring-focus-ring">
+                <span class="font-label text-label text-text-primary text-pretty">Confirmo los importes y la fecha de vigencia</span>
+              </label>
+
+              <button type="button" class="w-full min-h-touch-min px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label font-medium">Registrar versión tarifaria</button>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      const sidebar = document.getElementById('atelier-sidebar');
+      const toggleBtn = document.getElementById('btn-toggle-sidebar');
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', () => {
+          const isHidden = sidebar.hidden;
+          sidebar.hidden = !isHidden;
+          toggleBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+      }
+      document.querySelectorAll('[data-accordion-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-accordion-toggle');
+          const panel = targetId ? document.getElementById(targetId) : null;
+          if (!panel) return;
+          const isHidden = panel.hidden;
+          panel.hidden = !isHidden;
+          btn.setAttribute('aria-expanded', String(isHidden));
+        });
+      });
+    });
+  </script>
+
+
+</body></html>

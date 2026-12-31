@@ -1,0 +1,547 @@
+<!DOCTYPE html><html lang="es-EC"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalle del modelo — Conde Vampiro Victoriano (Web Escritorio) | Atelier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#FFF8EF',
+        'on-canvas': '#241B20',
+        'surface': '#FFFFFF',
+        'on-surface': '#241B20',
+        'surface-subtle': '#F6EDE2',
+        'on-surface-subtle': '#241B20',
+        'surface-accent': '#F7E6EC',
+        'on-surface-accent': '#702040',
+        'text-primary': '#241B20',
+        'text-secondary': '#57464F',
+        'text-inverse': '#FFFFFF',
+        'border-control': '#77616B',
+        'border-subtle': '#D8C9CE',
+        'primary': '#702040',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#561630',
+        'primary-active': '#3F0F23',
+        'focus-ring': '#0A4DA3',
+        'danger': '#B01E28',
+        'on-danger': '#FFFFFF',
+        'danger-hover': '#8F1720',
+        'disabled-bg': '#EAE2DD',
+        'disabled-text': '#675A60',
+        'success-bg': '#E6F4EC',
+        'success-text': '#124D2E',
+        'success-border': '#1E7848',
+        'info-bg': '#E8F1FA',
+        'info-text': '#10437A',
+        'info-border': '#1D63B0',
+        'teal-bg': '#E4F3F4',
+        'teal-text': '#0F4C54',
+        'teal-border': '#19727D',
+        'rental-bg': '#F7E6EC',
+        'rental-text': '#611735',
+        'rental-border': '#8A284F',
+        'warning-bg': '#FDF2DC',
+        'warning-text': '#6B3F00',
+        'warning-border': '#9A5B00',
+        'danger-bg': '#FDEAEA',
+        'danger-text': '#8B1A1A',
+        'danger-border': '#B01E28',
+        'neutral-bg': '#EFEAE6',
+        'neutral-text': '#473C41',
+        'neutral-border': '#6F6168',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '14px',
+        'xl': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'topbar': '56px',
+        'sidebar': '248px',
+        'touch-min': '44px',
+        'touch-primary': '48px',
+      },
+      fontFamily: {
+        'brand': ['"Fraunces"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'h1': ['"Inter"', 'sans-serif'],
+        'h2': ['"Inter"', 'sans-serif'],
+        'h3': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'kpi': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'kpi-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1': ['28px', { lineHeight: '35px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h2': ['20px', { lineHeight: '26px', fontWeight: '600' }],
+        'h2-mobile': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'h3': ['17px', { lineHeight: '23px', fontWeight: '600' }],
+        'h3-mobile': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-mobile': ['15px', { lineHeight: '21px', fontWeight: '500' }],
+        'caption': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :focus-visible {
+      outline: 3px solid #0A4DA3;
+      outline-offset: 2px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- ==================== DETALLE DEL MODELO ESCRITORIO (AppShell aprobado) ==================== -->
+  <div class="min-h-[1024px] flex bg-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Sidebar lateral izquierdo de 248px colapsable -->
+    <aside id="atelier-sidebar" aria-label="Menú de navegación principal" class="w-sidebar shrink-0 min-h-[1024px] bg-surface border-r border-border-subtle flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="px-space-4 pt-space-5 pb-space-4 border-b border-border-subtle flex flex-col gap-space-2">
+          <div class="inline-flex items-center gap-space-2">
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true" class="text-primary shrink-0">
+              <path d="M16 5.5C16 4.12 17.12 3 18.5 3C19.88 3 21 4.12 21 5.5C21 6.72 20.12 7.74 18.96 7.96L16 10.5M16 10.5L5.5 18.5C4.55 19.22 5.06 20.75 6.26 20.75H25.74C26.94 20.75 27.45 19.22 26.5 18.5L16 10.5Z" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M12.5 25.5H19.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"></path>
+            </svg>
+            <span class="font-brand text-brand-wordmark text-primary" data-design-text-token="brand-wordmark">Atelier</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-space-2">
+            <span class="font-label text-label font-medium text-text-secondary" data-design-text-token="label">camila.lopez</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-accent text-primary border border-rental-border">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span class="font-caption text-caption font-medium" data-design-text-token="caption">Administrador</span>
+            </span>
+          </div>
+        </div>
+
+        <nav class="p-space-3 flex flex-col gap-space-5" aria-label="Módulos de Atelier">
+          <div>
+            <p class="px-space-3 mb-space-1 font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Operación</p>
+            <ul class="flex flex-col gap-space-1">
+              <li>
+                <a href="#inventario" aria-current="page" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md bg-surface-accent text-primary border-l-[3px] border-primary font-semibold">
+                  <i data-lucide="shirt" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
+                  <span class="font-label text-label font-medium">Inventario</span>
+                </a>
+              </li>
+              <li>
+                <a href="#tickets" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle transition-colors duration-state-change">
+                  <i data-lucide="receipt-text" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i>
+                  <span class="font-label text-label font-medium">Tickets</span>
+                </a>
+              </li>
+              <li>
+                <a href="#devoluciones" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle transition-colors duration-state-change">
+                  <i data-lucide="undo-2" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i>
+                  <span class="font-label text-label font-medium">Devoluciones</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div class="pt-space-3 border-t border-border-subtle">
+            <div class="px-space-3 mb-space-1 flex items-center justify-between gap-space-2">
+              <p class="font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Gestión</p>
+              <span class="font-caption text-caption font-medium text-primary" data-design-text-token="caption">Solo Admin</span>
+            </div>
+            <ul class="flex flex-col gap-space-1">
+              <li>
+                <a href="#tablero" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle transition-colors duration-state-change">
+                  <i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i>
+                  <span class="font-label text-label font-medium">Tablero y auditoría</span>
+                </a>
+              </li>
+              <li>
+                <a href="#administracion" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle transition-colors duration-state-change">
+                  <i data-lucide="settings" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i>
+                  <span class="font-label text-label font-medium">Administración</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <footer class="p-space-3 border-t border-border-subtle flex flex-col gap-space-1">
+        <a href="#cambiar-contrasena" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle transition-colors duration-state-change">
+          <i data-lucide="key-round" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i>
+          <span class="font-label text-label font-medium">Cambiar contraseña</span>
+        </a>
+        <button type="button" class="w-full flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-danger hover:bg-danger-bg text-left transition-colors duration-state-change">
+          <i data-lucide="log-out" class="w-5 h-5 shrink-0 text-danger" aria-hidden="true"></i>
+          <span class="font-label text-label font-medium">Cerrar sesión</span>
+        </button>
+      </footer>
+    </aside>
+
+    <!-- Columna principal -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Barra superior ligera de 56px -->
+      <header class="sticky top-0 z-20 h-topbar bg-surface border-b border-border-subtle px-space-6 flex items-center justify-between gap-space-4">
+        <div class="flex items-center gap-space-3">
+          <button id="btn-toggle-sidebar" type="button" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Colapsar barra lateral" aria-expanded="true" aria-controls="atelier-sidebar" class="inline-flex items-center justify-center w-[40px] h-[40px] rounded-md text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+            <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+          <span class="font-h2 text-h2 text-text-primary" data-design-text-token="h2">Inventario</span>
+        </div>
+
+        <button type="button" aria-label="Cuenta y opciones de sesión" class="inline-flex items-center gap-space-2 min-h-[40px] px-space-3 rounded-md border border-border-control bg-surface text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+          <i data-lucide="user-circle" class="w-5 h-5 text-primary" aria-hidden="true"></i>
+          <span class="font-label text-label font-medium" data-design-text-token="label">camila.lopez</span>
+        </button>
+      </header>
+
+      <!-- Área de trabajo principal -->
+      <main class="flex-1 p-space-6 max-w-[1200px] w-full flex flex-col gap-space-5">
+
+        <!-- Cabecera contextual con botón Volver al catálogo y miga de pan -->
+        <div class="flex flex-wrap items-center justify-between gap-space-4">
+          <div class="flex flex-wrap items-center gap-space-3">
+            <a href="#catalogo-visual" class="inline-flex items-center gap-space-2 min-h-touch-min px-space-3 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-semibold transition-colors duration-state-change">
+              <i data-lucide="arrow-left" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+              <span>Volver al catálogo</span>
+            </a>
+            <nav aria-label="Ruta de navegación" class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">
+              Catálogo visual / Halloween / <span class="text-text-primary">Conde Vampiro Victoriano</span>
+            </nav>
+          </div>
+          <span class="font-caption text-caption font-medium text-text-secondary tabular-nums" data-design-text-token="caption">SKU HAL-VAM-011</span>
+        </div>
+
+        <!-- Layout en 2 columnas equilibradas: 55% galería a la izquierda, 45% ficha y reserva a la derecha -->
+        <div class="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-space-6 items-start">
+
+          <!-- COLUMNA IZQUIERDA (55%) · BLOQUE 1: Galería fotográfica multiángulo y calce real -->
+          <section aria-label="Galería fotográfica del disfraz" class="flex flex-col gap-space-3">
+            <div class="relative rounded-xl overflow-hidden bg-surface-subtle border border-border-subtle aspect-[4/3] w-full">
+              <img id="gallery-main-img-d" src="images/image_1.png" alt="Conde Vampiro Victoriano — vista frontal completa sobre maniquí" class="w-full h-full object-cover">
+
+              <!-- Botones circulares sólidos Anterior / Siguiente (44x44px, nunca depender de arrastrar) -->
+              <button id="btn-prev-photo-d" type="button" aria-label="Foto anterior" class="absolute left-4 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-touch-min h-touch-min rounded-full bg-surface text-text-primary border border-border-control shadow-sm hover:bg-surface-accent transition-colors duration-state-change">
+                <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+              </button>
+
+              <button id="btn-next-photo-d" type="button" aria-label="Foto siguiente" class="absolute right-4 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-touch-min h-touch-min rounded-full bg-surface text-text-primary border border-border-control shadow-sm hover:bg-surface-accent transition-colors duration-state-change">
+                <i data-lucide="chevron-right" class="w-5 h-5" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <!-- Indicador textual claro con fondo sólido -->
+            <div class="flex items-center justify-between gap-space-3 px-space-3 py-space-2 rounded-md bg-surface border border-border-subtle">
+              <span id="gallery-caption-d" class="font-caption text-caption font-medium text-text-primary" data-design-text-token="caption">Foto 1 de 4 · Vista frontal</span>
+              <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Selecciona una miniatura o usa las flechas</span>
+            </div>
+
+            <!-- Fila horizontal de miniaturas clicables (>= 44x44px, borde activo 2px #702040) -->
+            <div role="group" aria-label="Vistas del disfraz" class="grid grid-cols-4 gap-space-3">
+              <button type="button" data-thumb-index="0" aria-label="Ver foto 1: Vista frontal completa" aria-pressed="true" class="thumb-btn min-h-touch-min aspect-[4/3] rounded-lg overflow-hidden border-2 border-primary bg-surface-subtle p-0">
+                <img src="images/image_1.png" alt="Miniatura vista frontal" class="w-full h-full object-cover">
+              </button>
+              <button type="button" data-thumb-index="1" aria-label="Ver foto 2: Vista posterior" aria-pressed="false" class="thumb-btn min-h-touch-min aspect-[4/3] rounded-lg overflow-hidden border border-border-control bg-surface-subtle p-0 hover:border-primary">
+                <img src="images/image_2.png" alt="Miniatura vista posterior" class="w-full h-full object-cover">
+              </button>
+              <button type="button" data-thumb-index="2" aria-label="Ver foto 3: Detalle de tela y cuello" aria-pressed="false" class="thumb-btn min-h-touch-min aspect-[4/3] rounded-lg overflow-hidden border border-border-control bg-surface-subtle p-0 hover:border-primary">
+                <img src="images/image_3.png" alt="Miniatura detalle de tela y acabados" class="w-full h-full object-cover">
+              </button>
+              <button type="button" data-thumb-index="3" aria-label="Ver foto 4: Persona usándolo" aria-pressed="false" class="thumb-btn min-h-touch-min aspect-[4/3] rounded-lg overflow-hidden border border-border-control bg-surface-subtle p-0 hover:border-primary">
+                <img src="images/image_4.png" alt="Miniatura referencia de calce real" class="w-full h-full object-cover">
+              </button>
+            </div>
+          </section>
+
+          <!-- COLUMNA DERECHA (45%) · BLOQUES 2 y 3: Ficha detallada y módulo de reserva -->
+          <div class="flex flex-col gap-space-4">
+
+            <!-- BLOQUE 2 · Información del modelo, tarifas, piezas y tallas -->
+            <section aria-label="Información del modelo" class="bg-surface border border-border-subtle rounded-lg p-space-5 flex flex-col gap-space-4">
+              <div class="flex flex-col gap-space-2">
+                <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">Halloween · Época</span>
+                <h1 class="font-h1 text-h1 text-text-primary" data-design-text-token="h1">Conde Vampiro Victoriano</h1>
+                <div class="flex flex-wrap items-center gap-space-2">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-bg text-success-text border border-success-border">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                    <span class="font-caption text-caption font-medium" data-design-text-token="caption">Disponible</span>
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-bg text-success-text border border-success-border">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+                    <span class="font-caption text-caption font-medium" data-design-text-token="caption">Activo</span>
+                  </span>
+                </div>
+              </div>
+
+              <!-- Bloque de tarifas en superficie sutil #F6EDE2 -->
+              <div class="bg-surface-subtle border border-border-subtle rounded-lg p-space-4 flex flex-col gap-space-3">
+                <div class="flex items-baseline justify-between gap-space-2">
+                  <span class="font-label text-label font-medium text-text-secondary">Precio base</span>
+                  <span class="font-h2 text-h2 text-primary tabular-nums" data-design-text-token="h2">USD 22.00</span>
+                </div>
+                <p class="font-caption text-caption font-medium text-text-secondary -mt-2" data-design-text-token="caption">Incluye 2 días · Día adicional USD 5.00</p>
+
+                <div class="border-t border-border-subtle pt-space-2 flex flex-col gap-space-2">
+                  <div class="flex items-baseline justify-between gap-space-2">
+                    <span class="font-label text-label text-text-secondary">Garantía reembolsable</span>
+                    <span class="font-label text-label font-semibold text-text-primary tabular-nums">USD 20.00</span>
+                  </div>
+                  <p class="font-caption text-caption font-medium text-text-secondary -mt-1" data-design-text-token="caption">Se devuelve al finalizar la inspección sin incidencias</p>
+
+                  <div class="flex items-baseline justify-between gap-space-2 pt-1">
+                    <span class="font-label text-label text-text-secondary">Anticipo de reserva</span>
+                    <span class="font-label text-label font-semibold text-text-primary tabular-nums">30.00 %</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Descripción sobria -->
+              <p class="font-body text-body text-text-primary">
+                Conjunto teatral confeccionado en terciopelo negro de caída pesada con forro satinado burdeos, corte entallado y camisa ligera de algodón transpirable. Ideal para fiestas de Halloween, galas temáticas y presentaciones escénicas.
+              </p>
+
+              <!-- Piezas incluidas en el alquiler -->
+              <div class="flex flex-col gap-space-2 pt-space-1 border-t border-border-subtle">
+                <h2 class="font-h3 text-h3 text-text-primary pt-space-2" data-design-text-token="h3">Piezas incluidas en el alquiler</h2>
+                <ul class="grid grid-cols-1 gap-space-1">
+                  <li class="flex items-center gap-space-2 font-body text-body text-text-primary">
+                    <i data-lucide="check" class="w-4 h-4 text-success-text shrink-0" aria-hidden="true"></i>
+                    <span>1× Capa larga con cuello alto</span>
+                  </li>
+                  <li class="flex items-center gap-space-2 font-body text-body text-text-primary">
+                    <i data-lucide="check" class="w-4 h-4 text-success-text shrink-0" aria-hidden="true"></i>
+                    <span>1× Chaleco brocado</span>
+                  </li>
+                  <li class="flex items-center gap-space-2 font-body text-body text-text-primary">
+                    <i data-lucide="check" class="w-4 h-4 text-success-text shrink-0" aria-hidden="true"></i>
+                    <span>1× Camisa con chorreras</span>
+                  </li>
+                  <li class="flex items-center gap-space-2 font-body text-body text-text-primary">
+                    <i data-lucide="check" class="w-4 h-4 text-success-text shrink-0" aria-hidden="true"></i>
+                    <span>1× Medallón decorativo</span>
+                  </li>
+                </ul>
+              </div>
+
+              <!-- Selector de talla disponible -->
+              <div class="flex flex-col gap-space-2 pt-space-1 border-t border-border-subtle">
+                <span class="font-label text-label font-semibold text-text-primary pt-space-2" data-design-text-token="label">Talla disponible</span>
+                <div role="group" aria-label="Seleccionar talla" class="grid grid-cols-2 gap-space-2">
+                  <button type="button" data-size-btn="S" data-size-state="unavailable" aria-pressed="false" class="min-h-touch-min px-space-3 py-space-2 rounded-md border border-border-control bg-disabled-bg text-disabled-text font-caption text-caption font-medium text-left transition-colors duration-state-change">
+                    S · No disponible
+                  </button>
+                  <button type="button" data-size-btn="M" data-size-state="available" aria-pressed="true" class="min-h-touch-min px-space-3 py-space-2 rounded-md border border-primary bg-primary text-on-primary font-caption text-caption font-medium text-left transition-colors duration-state-change">
+                    M · Disponible
+                  </button>
+                  <button type="button" data-size-btn="L" data-size-state="available" aria-pressed="false" class="min-h-touch-min px-space-3 py-space-2 rounded-md border border-border-control bg-surface text-text-primary hover:bg-surface-accent font-caption text-caption font-medium text-left transition-colors duration-state-change">
+                    L · Disponible
+                  </button>
+                  <button type="button" data-size-btn="XL" data-size-state="rented" aria-pressed="false" class="min-h-touch-min px-space-3 py-space-2 rounded-md border border-border-control bg-surface text-text-secondary hover:bg-surface-subtle font-caption text-caption font-medium text-left transition-colors duration-state-change">
+                    XL · Alquilado
+                  </button>
+                </div>
+                <p id="size-note-d" class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">
+                  Talla M seleccionada · Unidad HAL-VAM-011 lista para retiro inmediato.
+                </p>
+              </div>
+            </section>
+
+            <!-- BLOQUE 3 · Verificación rápida de fechas y reserva -->
+            <section aria-label="Verificación de fechas y reserva" class="bg-surface border border-border-subtle rounded-lg p-space-5 flex flex-col gap-space-3">
+              <h2 class="font-h3 text-h3 text-text-primary" data-design-text-token="h3">Verificar fechas y reservar</h2>
+
+              <div class="grid grid-cols-2 gap-space-3">
+                <div class="flex flex-col gap-space-1">
+                  <label for="date-start-d" class="font-caption text-caption font-medium text-text-primary" data-design-text-token="caption">Fecha de retiro</label>
+                  <input id="date-start-d" type="text" value="31/12/2026" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-label text-label tabular-nums focus:border-focus-ring focus:ring-0">
+                </div>
+                <div class="flex flex-col gap-space-1">
+                  <label for="date-end-d" class="font-caption text-caption font-medium text-text-primary" data-design-text-token="caption">Fecha límite de devolución</label>
+                  <input id="date-end-d" type="text" value="02/01/2027" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-label text-label tabular-nums focus:border-focus-ring focus:ring-0">
+                </div>
+              </div>
+
+              <!-- Estado de disponibilidad inmediato -->
+              <div id="availability-alert-d" role="status" class="flex items-start gap-space-2 p-space-3 rounded-md bg-success-bg text-success-text border border-success-border">
+                <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+                <span class="font-caption text-caption font-medium" data-design-text-token="caption">Unidad disponible para estas fechas · 2 días de alquiler</span>
+              </div>
+
+              <!-- Botón primario ancho completo -->
+              <button id="btn-reserve-d" type="button" class="w-full inline-flex items-center justify-center gap-space-2 min-h-touch-primary px-space-4 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label font-semibold transition-colors duration-state-change">
+                <i data-lucide="calendar-plus" class="w-5 h-5 shrink-0" aria-hidden="true"></i>
+                <span>Reservar este disfraz</span>
+              </button>
+
+              <!-- Acción secundaria discreta para Empleado/Administrador -->
+              <a href="#inventario-unidades" class="w-full inline-flex items-center justify-center gap-space-2 min-h-touch-min px-space-3 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-caption text-caption font-medium transition-colors duration-state-change">
+                <i data-lucide="layers" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                <span>Ver unidades e historial en Inventario</span>
+              </a>
+            </section>
+
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script data-stitch-original-script="fb7696e5a57bb9eb===../../images/conde_vampiro.jpg|||4b77bd39ae082013===../../images/conde_vampiro_espalda.jpg|||1877975d688c05fa===../../images/conde_vampiro_detalle.jpg|||47623740f4e4d3ad===../../images/conde_vampiro_calce.jpg">
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+
+      // Sidebar toggle
+      const sidebar = document.getElementById('atelier-sidebar');
+      const toggleBtn = document.getElementById('btn-toggle-sidebar');
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', () => {
+          const isHidden = sidebar.hidden;
+          sidebar.hidden = !isHidden;
+          toggleBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+      }
+
+      // Multi-angle gallery
+      const photos = [
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBiYvsim48RrfI7V5a4oOJ6R43D-Z7Rc5eCo2aP9C43lYe2e8gT2okIef27IdGZawJQTp9CU5Qw9DgUKHQExJs6_aZNjKSFD8FRkZ3bOnpI0S-dEDZRB0viXlkrl_BXdL_mUfcDHMH7hFMAw1rnZNTtujuaFrm-Db_ImIOFlDJq9AH0QKJMESfYLVJZBsRwWhmdGHdSC3LwSYQZBklZjhy2CNbF-Ai4lq9VhwKxt7qnLcoT9jrTt_w', alt: 'Conde Vampiro Victoriano — vista frontal completa sobre maniquí', label: 'Foto 1 de 4 · Vista frontal' },
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBE-z8eQkMGi2T2kILolvsqpUlNuFeJZwGcYzOa7ZcbSMWbXH2-TIYiAyr6r6V7RdiX2JcVR564qhuSA_DM08BXeC94nmbZ_qfTnO535kkw0nUrkGXHDFZ6PzzIsm3Q55y2suQuBRjlbZUF53YOedyWTeC2qKDbb2wyGm32UkMdvt4Ku3opgD5roJR4_nomFlPpTA2D6r5MLdw2qFzhR1kTuPxdHp7GKw2oIlWKftas2b426ySHSi5c6Yf-cdFWGPA', alt: 'Conde Vampiro Victoriano — vista posterior de la capa y espalda', label: 'Foto 2 de 4 · Vista posterior' },
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrA_MC9qojKGXst-NIEzrx7vDgUpOoAWTDsJXUefOv1CSA-Mktye0FyKkO5Gn62wREHx5duL6PAK7o_ldGg3soImQrIAwGpM6G8dSOX5Ctll6K237r_wT64aoU3Jl40Fr1dRhQA5SfFKNOL3gC8PIdZf3ImOOhmWBz3c0WYlxUE5VBEPzQKUr5UPiwatX8Qeqsah4hV-8gfbpCzP2LnWOSl0BYtLWZdNYB9upJEGQSSBm64DJ8P-3YZbF-qu_4yNtHk', alt: 'Conde Vampiro Victoriano — detalle de terciopelo, cuello y medallón', label: 'Foto 3 de 4 · Detalle de tela y acabados' },
+        { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDBSxasfQvS7Dpdv2HE5iQsZ7DCzgSLv4ZhW4TjAtJoAczeOY03QSKB-wsFEr4mZrJDzapzKjA-ts43bnIntqg0XAwyMYURYLevDb5-v7XJfdvwB9eySvYGuyvMGgOTyFMg2ZA2SFm-tKDQSHx8EbeLLpN5jH4i4tlINNdCvpNeI36tBLlpdFJiO3BhpFzpa4ZTi7zYOfs4YMmb2DZqqaekDjsQSXs_xhfziRu4PsKN_6NxSkHsCInnKPcKJ38', alt: 'Conde Vampiro Victoriano — persona usándolo para referencia de calce real', label: 'Foto 4 de 4 · Calce real' }
+      ];
+      let currentIdx = 0;
+      const mainImg = document.getElementById('gallery-main-img-d');
+      const captionEl = document.getElementById('gallery-caption-d');
+      const thumbBtns = document.querySelectorAll('.thumb-btn');
+
+      function updateGallery(idx) {
+        currentIdx = (idx + photos.length) % photos.length;
+        const item = photos[currentIdx];
+        if (mainImg) {
+          mainImg.src = item.src;
+          mainImg.alt = item.alt;
+        }
+        if (captionEl) captionEl.textContent = item.label;
+        thumbBtns.forEach((btn, i) => {
+          const active = i === currentIdx;
+          btn.setAttribute('aria-pressed', String(active));
+          btn.className = active
+            ? 'thumb-btn min-h-touch-min aspect-[4/3] rounded-lg overflow-hidden border-2 border-primary bg-surface-subtle p-0'
+            : 'thumb-btn min-h-touch-min aspect-[4/3] rounded-lg overflow-hidden border border-border-control bg-surface-subtle p-0 hover:border-primary';
+        });
+      }
+
+      document.getElementById('btn-prev-photo-d')?.addEventListener('click', () => updateGallery(currentIdx - 1));
+      document.getElementById('btn-next-photo-d')?.addEventListener('click', () => updateGallery(currentIdx + 1));
+      thumbBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-thumb-index') || 0);
+          updateGallery(idx);
+        });
+      });
+
+      // Size selector
+      const sizeBtns = document.querySelectorAll('[data-size-btn]');
+      const sizeNote = document.getElementById('size-note-d');
+      const availAlert = document.getElementById('availability-alert-d');
+      const reserveBtn = document.getElementById('btn-reserve-d');
+
+      sizeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const size = btn.getAttribute('data-size-btn');
+          const state = btn.getAttribute('data-size-state');
+          sizeBtns.forEach((b) => {
+            const st = b.getAttribute('data-size-state');
+            const isSel = b === btn;
+            b.setAttribute('aria-pressed', String(isSel));
+            if (isSel) {
+              b.className = 'min-h-touch-min px-space-3 py-space-2 rounded-md border border-primary bg-primary text-on-primary font-caption text-caption font-medium text-left transition-colors duration-state-change';
+            } else if (st === 'unavailable') {
+              b.className = 'min-h-touch-min px-space-3 py-space-2 rounded-md border border-border-control bg-disabled-bg text-disabled-text font-caption text-caption font-medium text-left transition-colors duration-state-change';
+            } else if (st === 'rented') {
+              b.className = 'min-h-touch-min px-space-3 py-space-2 rounded-md border border-border-control bg-surface text-text-secondary hover:bg-surface-subtle font-caption text-caption font-medium text-left transition-colors duration-state-change';
+            } else {
+              b.className = 'min-h-touch-min px-space-3 py-space-2 rounded-md border border-border-control bg-surface text-text-primary hover:bg-surface-accent font-caption text-caption font-medium text-left transition-colors duration-state-change';
+            }
+          });
+
+          if (state === 'available') {
+            if (sizeNote) sizeNote.textContent = `Talla ${size} seleccionada · Unidad lista para retiro inmediato.`;
+            if (availAlert) {
+              availAlert.className = 'flex items-start gap-space-2 p-space-3 rounded-md bg-success-bg text-success-text border border-success-border';
+              availAlert.querySelector('span').textContent = 'Unidad disponible para estas fechas · 2 días de alquiler';
+            }
+            if (reserveBtn) {
+              reserveBtn.disabled = false;
+              reserveBtn.className = 'w-full inline-flex items-center justify-center gap-space-2 min-h-touch-primary px-space-4 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label font-semibold transition-colors duration-state-change';
+            }
+          } else if (state === 'rented') {
+            if (sizeNote) sizeNote.textContent = `Talla ${size}: alquilada actualmente, retorno previsto el 02/01/2027.`;
+            if (availAlert) {
+              availAlert.className = 'flex items-start gap-space-2 p-space-3 rounded-md bg-warning-bg text-warning-text border border-warning-border';
+              availAlert.querySelector('span').textContent = `La talla ${size} está alquilada en esas fechas. Elige M o L.`;
+            }
+            if (reserveBtn) {
+              reserveBtn.disabled = true;
+              reserveBtn.className = 'w-full inline-flex items-center justify-center gap-space-2 min-h-touch-primary px-space-4 rounded-md bg-disabled-bg text-disabled-text border border-border-subtle cursor-not-allowed font-label text-label font-semibold';
+            }
+          } else {
+            if (sizeNote) sizeNote.textContent = `Talla ${size}: sin unidades activas en inventario.`;
+            if (availAlert) {
+              availAlert.className = 'flex items-start gap-space-2 p-space-3 rounded-md bg-neutral-bg text-neutral-text border border-neutral-border';
+              availAlert.querySelector('span').textContent = `No hay unidades disponibles en talla ${size}. Elige M o L.`;
+            }
+            if (reserveBtn) {
+              reserveBtn.disabled = true;
+              reserveBtn.className = 'w-full inline-flex items-center justify-center gap-space-2 min-h-touch-primary px-space-4 rounded-md bg-disabled-bg text-disabled-text border border-border-subtle cursor-not-allowed font-label text-label font-semibold';
+            }
+          }
+        });
+      });
+    });
+  </script>
+
+
+</body></html>

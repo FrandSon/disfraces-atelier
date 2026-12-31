@@ -1,0 +1,432 @@
+<!DOCTYPE html><html lang="es-EC"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administración — Personal (Web Escritorio) | Atelier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#FFF8EF',
+        'on-canvas': '#241B20',
+        'surface': '#FFFFFF',
+        'on-surface': '#241B20',
+        'surface-subtle': '#F6EDE2',
+        'on-surface-subtle': '#241B20',
+        'surface-accent': '#F7E6EC',
+        'on-surface-accent': '#702040',
+        'text-primary': '#241B20',
+        'text-secondary': '#57464F',
+        'text-inverse': '#FFFFFF',
+        'border-control': '#77616B',
+        'border-subtle': '#D8C9CE',
+        'primary': '#702040',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#561630',
+        'primary-active': '#3F0F23',
+        'focus-ring': '#0A4DA3',
+        'danger': '#B01E28',
+        'on-danger': '#FFFFFF',
+        'danger-hover': '#8F1720',
+        'disabled-bg': '#EAE2DD',
+        'disabled-text': '#675A60',
+        'success-bg': '#E6F4EC',
+        'success-text': '#124D2E',
+        'success-border': '#1E7848',
+        'info-bg': '#E8F1FA',
+        'info-text': '#10437A',
+        'info-border': '#1D63B0',
+        'teal-bg': '#E4F3F4',
+        'teal-text': '#0F4C54',
+        'teal-border': '#19727D',
+        'rental-bg': '#F7E6EC',
+        'rental-text': '#611735',
+        'rental-border': '#8A284F',
+        'warning-bg': '#FDF2DC',
+        'warning-text': '#6B3F00',
+        'warning-border': '#9A5B00',
+        'danger-bg': '#FDEAEA',
+        'danger-text': '#8B1A1A',
+        'danger-border': '#B01E28',
+        'neutral-bg': '#EFEAE6',
+        'neutral-text': '#473C41',
+        'neutral-border': '#6F6168',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '14px',
+        'xl': '18px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'topbar': '56px',
+        'sidebar': '248px',
+        'touch-min': '44px',
+        'touch-primary': '48px',
+      },
+      fontFamily: {
+        'brand': ['"Fraunces"', 'sans-serif'],
+        'kpi': ['"Inter"', 'sans-serif'],
+        'h1': ['"Inter"', 'sans-serif'],
+        'h2': ['"Inter"', 'sans-serif'],
+        'h3': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'caption': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'kpi': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'kpi-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1': ['28px', { lineHeight: '35px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h1-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'h2': ['20px', { lineHeight: '26px', fontWeight: '600' }],
+        'h2-mobile': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'h3': ['17px', { lineHeight: '23px', fontWeight: '600' }],
+        'h3-mobile': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-mobile': ['15px', { lineHeight: '21px', fontWeight: '500' }],
+        'caption': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :focus-visible {
+      outline: 3px solid #0A4DA3;
+      outline-offset: 2px;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] flex bg-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Sidebar lateral izquierdo de 248px colapsable (AppShell) -->
+    <aside id="atelier-sidebar" aria-label="Menú de navegación principal" class="w-sidebar shrink-0 min-h-[1024px] bg-surface border-r border-border-subtle flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="px-space-4 pt-space-5 pb-space-4 border-b border-border-subtle flex flex-col gap-space-2">
+          <div class="inline-flex items-center gap-space-2">
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true" class="text-primary shrink-0">
+              <path d="M16 5.5C16 4.12 17.12 3 18.5 3C19.88 3 21 4.12 21 5.5C21 6.72 20.12 7.74 18.96 7.96L16 10.5M16 10.5L5.5 18.5C4.55 19.22 5.06 20.75 6.26 20.75H25.74C26.94 20.75 27.45 19.22 26.5 18.5L16 10.5Z" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"></path>
+              <path d="M12.5 25.5H19.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"></path>
+            </svg>
+            <span class="font-brand text-brand-wordmark text-primary" data-design-text-token="brand-wordmark">Atelier</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-space-2">
+            <span class="font-label text-label text-text-secondary" data-design-text-token="label">camila.lopez</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-accent text-primary border border-rental-border">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span class="font-caption text-caption font-medium" data-design-text-token="caption">Administrador</span>
+            </span>
+          </div>
+        </div>
+
+        <nav class="p-space-3 flex flex-col gap-space-5" aria-label="Módulos de Atelier">
+          <div>
+            <p class="px-space-3 mb-space-1 font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Operación</p>
+            <ul class="flex flex-col gap-space-1">
+              <li><a href="#inventario" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="shirt" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Inventario</span></a></li>
+              <li><a href="#tickets" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="receipt-text" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Tickets</span></a></li>
+              <li><a href="#devoluciones" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="undo-2" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Devoluciones</span></a></li>
+            </ul>
+          </div>
+
+          <div class="pt-space-3 border-t border-border-subtle">
+            <div class="px-space-3 mb-space-1 flex items-center justify-between gap-space-2">
+              <p class="font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Gestión</p>
+              <span class="font-caption text-caption font-medium text-primary" data-design-text-token="caption">Solo Admin</span>
+            </div>
+            <ul class="flex flex-col gap-space-1">
+              <li><a href="#tablero" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Tablero y auditoría</span></a></li>
+              <li><a href="#administracion" aria-current="page" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md bg-surface-accent text-primary border-l-[3px] border-primary font-semibold"><i data-lucide="settings" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i><span class="font-label text-label">Administración</span></a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <footer class="p-space-3 border-t border-border-subtle flex flex-col gap-space-1">
+        <a href="#cambiar-contrasena" class="flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-text-primary hover:bg-surface-subtle"><i data-lucide="key-round" class="w-5 h-5 shrink-0 text-text-secondary" aria-hidden="true"></i><span class="font-label text-label">Cambiar contraseña</span></a>
+        <button type="button" class="w-full flex items-center gap-space-3 min-h-touch-min px-space-3 rounded-md text-danger hover:bg-danger-bg text-left"><i data-lucide="log-out" class="w-5 h-5 shrink-0 text-danger" aria-hidden="true"></i><span class="font-label text-label font-medium">Cerrar sesión</span></button>
+      </footer>
+    </aside>
+
+    <!-- Columna principal -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Barra superior ligera de 56px -->
+      <header class="sticky top-0 z-20 h-topbar bg-surface border-b border-border-subtle px-space-6 flex items-center justify-between gap-space-4">
+        <div class="flex items-center gap-space-3">
+          <button id="btn-toggle-sidebar" type="button" aria-label="Colapsar barra lateral" aria-expanded="true" aria-controls="atelier-sidebar" class="inline-flex items-center justify-center w-[40px] h-[40px] rounded-md text-text-primary hover:bg-surface-accent transition-colors duration-state-change">
+            <i data-lucide="menu" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+          <span class="font-h2 text-h2 text-text-primary" data-design-text-token="h2">Administración</span>
+        </div>
+
+        <button type="button" aria-label="Cuenta y opciones de sesión" class="inline-flex items-center gap-space-2 min-h-[40px] px-space-3 rounded-md border border-border-control bg-surface text-text-primary hover:bg-surface-accent">
+          <i data-lucide="user-circle" class="w-5 h-5 text-primary" aria-hidden="true"></i>
+          <span class="font-label text-label font-medium" data-design-text-token="label">camila.lopez</span>
+        </button>
+      </header>
+
+      <!-- Área de trabajo principal -->
+      <main class="flex-1 p-space-6 max-w-[1200px] w-full flex flex-col gap-space-6">
+
+        <!-- Cabecera de vista + sub-pestañas + botón primario -->
+        <div class="flex flex-wrap items-center justify-between gap-space-4">
+          <div class="flex items-center gap-space-4">
+            <h1 class="font-h1 text-h1 text-text-primary" data-design-text-token="h1">Administración</h1>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-accent text-primary border border-rental-border">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span class="font-caption text-caption font-medium" data-design-text-token="caption">Solo Administrador</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-space-4">
+            <nav aria-label="Subsecciones de administración" class="inline-flex items-center gap-space-1 p-1 bg-surface-subtle border border-border-subtle rounded-lg">
+              <a href="#personal" aria-current="page" class="inline-flex items-center justify-center min-h-[40px] px-space-4 rounded-md bg-surface text-primary border border-border-subtle font-label text-label font-semibold shadow-sm">Personal</a>
+              <a href="#tarifas" class="inline-flex items-center justify-center min-h-[40px] px-space-4 rounded-md text-text-secondary hover:text-text-primary font-label text-label font-medium">Tarifas</a>
+            </nav>
+
+            <button type="button" class="min-h-touch-min px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover inline-flex items-center gap-space-2 font-label text-label font-medium transition-colors duration-state-change">
+              <i data-lucide="plus" class="w-5 h-5 shrink-0" aria-hidden="true"></i>
+              <span>Nueva cuenta</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de filtro por estado de cuenta -->
+        <div class="flex items-center justify-between gap-space-4">
+          <div role="group" aria-label="Filtrar por estado de cuenta" class="inline-flex items-center gap-space-2">
+            <button type="button" class="min-h-touch-min px-space-4 rounded-md bg-primary text-on-primary font-label text-label font-medium">Todas</button>
+            <button type="button" class="min-h-touch-min px-space-4 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-medium">Activas</button>
+            <button type="button" class="min-h-touch-min px-space-4 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-medium">Inactivas</button>
+          </div>
+          <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">4 cuentas registradas</span>
+        </div>
+
+        <!-- Tabla de cuentas del personal -->
+        <section aria-label="Listado de cuentas del personal" class="bg-surface border border-border-subtle rounded-lg overflow-hidden">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-subtle border-b border-border-subtle">
+              <tr>
+                <th class="px-space-5 py-space-3 font-caption text-caption font-medium text-text-secondary">Nombre de usuario</th>
+                <th class="px-space-5 py-space-3 font-caption text-caption font-medium text-text-secondary">Rol</th>
+                <th class="px-space-5 py-space-3 font-caption text-caption font-medium text-text-secondary">Estado</th>
+                <th class="px-space-5 py-space-3 text-right font-caption text-caption font-medium text-text-secondary">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle">
+              <tr>
+                <td class="px-space-5 py-space-3 font-label text-label font-semibold text-text-primary">camila.lopez</td>
+                <td class="px-space-5 py-space-3 font-body text-body text-text-primary">Administrador</td>
+                <td class="px-space-5 py-space-3">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-bg border border-success-border text-success-text font-caption text-caption font-medium" data-design-text-token="caption">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>Activa
+                  </span>
+                </td>
+                <td class="px-space-5 py-space-3 text-right">
+                  <button type="button" class="min-h-[40px] px-space-3 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-medium">Gestionar cuenta</button>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="px-space-5 py-space-3 font-label text-label font-semibold text-text-primary">diego.sanchez</td>
+                <td class="px-space-5 py-space-3 font-body text-body text-text-primary">Empleado</td>
+                <td class="px-space-5 py-space-3">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-bg border border-success-border text-success-text font-caption text-caption font-medium" data-design-text-token="caption">
+                    <i data-lucide="user-check" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>Activa
+                  </span>
+                </td>
+                <td class="px-space-5 py-space-3 text-right">
+                  <button type="button" class="min-h-[40px] px-space-3 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-medium">Gestionar cuenta</button>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="px-space-5 py-space-3 font-label text-label font-semibold text-text-primary">valeria.mendoza</td>
+                <td class="px-space-5 py-space-3 font-body text-body text-text-primary">Empleado</td>
+                <td class="px-space-5 py-space-3">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-danger-bg border border-danger text-danger-text font-caption text-caption font-medium" data-design-text-token="caption">
+                    <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>Bloqueada
+                  </span>
+                </td>
+                <td class="px-space-5 py-space-3 text-right">
+                  <button type="button" class="min-h-[40px] px-space-3 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-medium">Gestionar cuenta</button>
+                </td>
+              </tr>
+
+              <tr>
+                <td class="px-space-5 py-space-3 font-label text-label font-semibold text-text-primary">carlos.paredes</td>
+                <td class="px-space-5 py-space-3 font-body text-body text-text-primary">Empleado</td>
+                <td class="px-space-5 py-space-3">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-neutral-bg border border-neutral-border text-neutral-text font-caption text-caption font-medium" data-design-text-token="caption">
+                    <i data-lucide="user-minus" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>Inactiva
+                  </span>
+                </td>
+                <td class="px-space-5 py-space-3 text-right">
+                  <button type="button" class="min-h-[40px] px-space-3 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-medium">Gestionar cuenta</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- COMPOSICIÓN DE DRAWERS EN PANTALLA (2 columnas) -->
+        <section aria-label="Drawers de gestión de personal" class="pt-space-4 border-t border-border-subtle flex flex-col gap-space-4">
+          <span class="font-caption text-caption font-medium text-text-secondary uppercase tracking-wider" data-design-text-token="caption">Drawers de operación</span>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-6 items-start">
+            <!-- 1. Drawer Nueva cuenta de personal -->
+            <article class="bg-surface border border-border-subtle rounded-lg shadow-sm overflow-hidden flex flex-col">
+              <header class="px-space-5 py-space-4 bg-surface-subtle border-b border-border-subtle flex items-center justify-between gap-space-2">
+                <h2 class="font-h3 text-h3 text-text-primary" data-design-text-token="h3">Nueva cuenta de personal</h2>
+                <span class="inline-flex items-center justify-center w-[40px] h-[40px] text-text-secondary" aria-hidden="true">
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </span>
+              </header>
+
+              <div class="p-space-5 flex flex-col gap-space-4">
+                <div role="note" class="bg-info-bg border border-info-border rounded-lg p-space-3 flex items-start gap-space-2 text-info-text">
+                  <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span class="font-caption text-caption font-medium text-pretty" data-design-text-token="caption">La cuenta establecerá su contraseña mediante un código de un solo uso.</span>
+                </div>
+
+                <div class="flex flex-col gap-space-1">
+                  <label for="new-user-d" class="font-label text-label font-medium text-text-primary">Nuevo nombre de usuario</label>
+                  <input id="new-user-d" type="text" value="lucia.zambrano" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+                  <p class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">De 3 a 64 caracteres: minúsculas, números, punto, guion o guion bajo.</p>
+                </div>
+
+                <div class="flex flex-col gap-space-1">
+                  <label for="new-role-d" class="font-label text-label font-medium text-text-primary">Rol</label>
+                  <select id="new-role-d" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+                    <option selected>Empleado</option>
+                    <option>Administrador</option>
+                  </select>
+                </div>
+
+                <label class="min-h-touch-min flex items-center gap-space-3 cursor-pointer">
+                  <input type="checkbox" checked class="w-5 h-5 rounded border-border-control text-primary focus:ring-focus-ring">
+                  <span class="font-label text-label text-text-primary text-pretty">Confirmo la creación de esta cuenta operativa para el personal.</span>
+                </label>
+
+                <button type="button" class="w-full min-h-touch-min px-space-4 py-space-2 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label font-medium">Crear cuenta</button>
+
+                <!-- Estado posterior de confirmación -->
+                <div class="bg-success-bg border border-success-border rounded-lg p-space-4 flex flex-col gap-space-2">
+                  <div class="flex items-center gap-space-2 text-success-text">
+                    <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                    <span class="font-label text-label font-semibold">Cuenta creada · Código de un solo uso</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-space-2 bg-surface border border-success-border rounded-md px-space-3 py-space-2">
+                    <span class="font-body text-body font-bold text-text-primary tracking-wide tabular-nums">ATL-82N4-9Q3K</span>
+                    <button type="button" class="inline-flex items-center gap-1.5 min-h-[40px] px-space-3 rounded-md bg-surface-subtle text-primary border border-border-control hover:bg-surface-accent font-caption text-caption font-medium">
+                      <i data-lucide="copy" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                      <span>Copiar</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <!-- 2. Drawer Gestionar cuenta -->
+            <article class="bg-surface border border-border-subtle rounded-lg shadow-sm overflow-hidden flex flex-col">
+              <header class="px-space-5 py-space-4 bg-surface-subtle border-b border-border-subtle flex items-center justify-between gap-space-2">
+                <div class="flex flex-col">
+                  <h2 class="font-h3 text-h3 text-text-primary" data-design-text-token="h3">Gestionar cuenta</h2>
+                  <span class="font-caption text-caption font-medium text-text-secondary" data-design-text-token="caption">valeria.mendoza · Bloqueada</span>
+                </div>
+                <span class="inline-flex items-center justify-center w-[40px] h-[40px] text-text-secondary" aria-hidden="true">
+                  <i data-lucide="x" class="w-5 h-5"></i>
+                </span>
+              </header>
+
+              <div class="p-space-5 flex flex-col gap-space-4">
+                <div class="flex flex-col gap-space-1">
+                  <label for="edit-role-d" class="font-label text-label font-medium text-text-primary">Rol asignado</label>
+                  <select id="edit-role-d" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+                    <option selected>Empleado</option>
+                    <option>Administrador</option>
+                  </select>
+                </div>
+
+                <div class="bg-warning-bg border border-warning-border rounded-lg p-space-3 flex flex-col gap-space-3">
+                  <div class="flex items-start gap-space-2 text-warning-text">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+                    <p class="font-caption text-caption font-medium text-pretty" data-design-text-token="caption">
+                      Desactivar una cuenta revoca sus sesiones activas. Un administrador no puede cambiar su propio rol ni desactivar al último administrador.
+                    </p>
+                  </div>
+                  <button type="button" class="w-full min-h-[40px] px-space-3 rounded-md bg-surface text-danger border border-danger hover:bg-danger-bg font-label text-label font-medium">Desactivar cuenta</button>
+                </div>
+
+                <div class="pt-space-2 border-t border-border-subtle flex flex-col gap-space-2">
+                  <label for="unlock-reason-d" class="font-label text-label font-medium text-text-primary">Motivo para desbloquear (obligatorio)</label>
+                  <input id="unlock-reason-d" type="text" placeholder="Ej. Verificación presencial en mostrador" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+                  <button type="button" class="w-full min-h-touch-min px-space-4 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label font-medium">Desbloquear cuenta</button>
+                </div>
+
+                <div class="pt-space-2 border-t border-border-subtle flex flex-col gap-space-2">
+                  <label for="rec-reason-d" class="font-label text-label font-medium text-text-primary">Motivo para código de recuperación (obligatorio)</label>
+                  <input id="rec-reason-d" type="text" placeholder="Ej. Olvido de contraseña reportado" class="w-full h-touch-min px-space-3 rounded-md border border-border-control bg-surface text-text-primary font-body text-body focus:border-focus-ring focus:ring-0">
+                  <button type="button" class="w-full min-h-touch-min px-space-4 rounded-md bg-surface text-text-primary border border-border-control hover:bg-surface-accent font-label text-label font-medium">Generar código de recuperación</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      const sidebar = document.getElementById('atelier-sidebar');
+      const toggleBtn = document.getElementById('btn-toggle-sidebar');
+      if (toggleBtn && sidebar) {
+        toggleBtn.addEventListener('click', () => {
+          const isHidden = sidebar.hidden;
+          sidebar.hidden = !isHidden;
+          toggleBtn.setAttribute('aria-expanded', String(isHidden));
+        });
+      }
+    });
+  </script>
+
+
+</body></html>
