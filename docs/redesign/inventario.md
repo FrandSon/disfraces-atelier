@@ -1,6 +1,6 @@
 # Stitch · inspección estática de las 34 vistas
 
-Cada ruta corresponde a code.html y screen.png bajo design-reference. Las acciones son rótulos del prototipo, incluso variantes inertes. P indica acceso público, E personal de ambos roles y A administración. Los estados de ejemplo no se muestran simultáneamente en la aplicación. Las fotos locales corresponden a las dos galerías y sus detalles.
+Inventario histórico: cada ruta correspondía a code.html y screen.png bajo `design-reference` en el [commit de referencia](https://github.com/FrandSon/disfraces-atelier/tree/c7ab36066db6aa028450f1fce7d0018865b578ba/design-reference). El directorio se archivó fuera del árbol activo después de la implementación. Las acciones son rótulos del prototipo, incluso variantes inertes. P indica acceso público, E personal de ambos roles y A administración. Los estados de ejemplo no se muestran simultáneamente en la aplicación. Las fotos locales corresponden a las dos galerías y sus detalles.
 
 
 ## Acceso — Inicio de sesión (Móvil Android) / Atelier

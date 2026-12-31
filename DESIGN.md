@@ -1,6 +1,6 @@
 # Atelier · boutique operativa
 
-Referencia conservada en [Stitch](design-reference/atelier_design_system.md). El archivo [style.css](frontend/src/style.css) define los tokens compartidos. Las hojas de catálogo y tickets conservan reglas de formulario específicas. No se distribuyen el HTML, los CDN ni las capturas de referencia.
+Referencia original de [Stitch](https://github.com/FrandSon/disfraces-atelier/blob/c7ab36066db6aa028450f1fce7d0018865b578ba/design-reference/atelier_design_system.md) archivada fuera del árbol activo tras la implementación; la copia histórica sirve para trazabilidad. El archivo [style.css](frontend/src/style.css) define los tokens compartidos. Las hojas de catálogo y tickets conservan reglas de formulario específicas. No se distribuyen el HTML, los CDN ni las capturas de referencia.
 
 | Decisión | Aplicación |
 |---|---|

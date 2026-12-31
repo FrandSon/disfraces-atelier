@@ -24,3 +24,7 @@ Primer CI del PR #2, SHA aaa80ec: backend PASS, seed doble, 58 pytest, restaurac
 ### CAPA prueba de arranque Android
 
 Primer APK debug compiló, verificó firma, se instaló y MainActivity inició en emulador API35. El smoke falló porque buscaba el título histórico “Bienvenido a Atelier” que el rediseño sustituyó por “Iniciar sesión”. Se cambia el oráculo para exigir nodos de acceso actual (Iniciar sesión, Usuario, Comprobar conexión) y ausencia de entrada comercial. Se conserva la pulsación por bounds y comprobación de estado real de diagnóstico. YAML/bash válidos, fixtures XML local: texto viejo, incompleto y comercial rechazados; login correcto aceptado. Falta confirmar la jerarquía real de WebView y el diagnóstico en nuevo CI. No se atribuye el fallo a la aplicación sin prueba.
+
+## Limpieza del árbol activo
+
+Se archivaron, por solicitud del propietario, los 98 archivos originales de Stitch (hashes cotejados con el manifiesto original) y se eliminó exclusivamente `design-reference/` del árbol activo. El diseño implementado, los WebP de `frontend/public/coleccion`, tokens CSS, recursos de aplicación y auditorías se conservan. El histórico Git sigue recuperable; no se reescribe ni se elimina ninguna rama. El PR #2 permanece borrador; el candidato anterior `c7ab360` superó los seis gates y el laboratorio RNF-03 (p95 190/312 ms, cero fallos), y se revalida CI tras la limpieza.
