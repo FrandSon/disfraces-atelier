@@ -176,8 +176,11 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
   const [filterClients,setFilterClients]=useState<Customer[]>([]);
   const [moreClients,setMoreClients]=useState<string|null>(null);
   const [appliedTicketFilters,setAppliedTicketFilters]=useState({...blankRange,status:'' as State|'',affectedOnly:false});
+  function customerPage(cursor?:string|null){
+    return api.request<Page<Customer>>(query('/customers',{cursor,limit:'50'}));
+  }
   async function selectClients(cursor?:string){
-    const result=await api.request<Page<Customer>>(query('/customers',{cursor,limit:'50'}));
+    const result=await customerPage(cursor);
     setFilterClients(previous=>cursor?[...previous,...result.items]:result.items);
     setMoreClients(result.next_cursor);
     if(!result.items.length&&!cursor)setMessage('Todavía no hay clientes registrados.');
@@ -222,8 +225,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     busyRef.current=true;setBusy(true);setError(null);setMessage('');
     try{await fn()}catch(e){setError(problem(e))}finally{busyRef.current=false;setBusy(false)}
   }
-  async function list(cursor?:string|null,reset=false){
-    const filters=cursor?appliedTicketFilters:reset?{...blankRange,status:'' as const,affectedOnly:false}:{...range,status:statusFilter,affectedOnly};
+  async function list(cursor?:string|null,filters=appliedTicketFilters){
     if(filters.from&&filters.to&&filters.to<filters.from){
       setError({message:'El final del período debe ser igual o posterior al inicio.',fields:['filterTo']});return;
     }
@@ -232,7 +234,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     setTickets(before=>cursor?[...before,...data.items]:data.items);setNext(data.next_cursor);
   }
   async function loadCustomers(cursor?:string|null){
-    const data=await api.request<Page<Customer>>(query('/customers',{cursor,limit:'50'}));
+    const data=await customerPage(cursor);
     setCustomers(before=>cursor?[...before,...data.items]:data.items);setCustomerCursor(data.next_cursor);
   }
   async function loadUnits(cursor?:string|null){
@@ -258,7 +260,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     }
     setBusy(true);busyRef.current=true;
     const fromInventory=Boolean(initialUnitId||initialEntry.current);
-    const request=fromInventory?api.request<Page<Customer>>('/customers?limit=50'):api.request<Page<Ticket>>('/tickets?limit=25');
+    const request=fromInventory?customerPage():api.request<Page<Ticket>>('/tickets?limit=25');
     void request.then(data=>{
       if(!alive)return;
       if(fromInventory){setCustomers(data.items as Customer[]);setCustomerCursor(data.next_cursor)}
@@ -565,7 +567,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     {view==='list'&&<>
       <div className="actions"><button type="button" onClick={newTicket} disabled={locked||!editing}>Nuevo ticket</button>
         <button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>list())}>Actualizar tickets</button></div>
-      <Filters label="Filtros de tickets"><form className="ticket-form" onSubmit={e=>{e.preventDefault();void task(()=>list())}}>
+      <Filters label="Filtros de tickets"><form className="ticket-form" onSubmit={e=>{e.preventDefault();void task(()=>list(null,{...range,status:statusFilter,affectedOnly}))}}>
         <div className="grid ticket-grid"><label>Estado del ticket<select value={statusFilter} onChange={e=>setStatusFilter(e.currentTarget.value as State|'')} disabled={locked}>
           <option value="">Todos los estados</option>{Object.entries(stateText).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
           <DateField label="Período desde" value={range.from} disabled={locked} onChange={e=>setRange({...range,from:e.target.value})}/>
@@ -576,7 +578,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           {moreClients&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>selectClients(moreClients))}>Más clientes</button>}
           <label className="ticket-check"><input type="checkbox" checked={affectedOnly} onChange={e=>setAffectedOnly(e.currentTarget.checked)} disabled={locked}/> Solo reservas afectadas</label></div>
         <div className="actions"><button disabled={locked}>Aplicar filtros</button>
-        <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setRange(blankRange);setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,true))}}>Limpiar filtros de tickets</button></div>
+        <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setRange(blankRange);setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,{...blankRange,status:'',affectedOnly:false}))}}>Limpiar filtros de tickets</button></div>
       </form></Filters>
       <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}
         {appliedTicketFilters.from&&' · Desde '+businessDateLabel(appliedTicketFilters.from)}

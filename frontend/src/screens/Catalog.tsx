@@ -8,7 +8,7 @@ import type {ApiClient,Role} from '../api';
 import type {TicketEntryContext} from './Tickets';
 import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
 import {type ScreenProps,type Model,type Unit,type UnitDetail,type Piece,type Problem,
-  Field,Notice,Registration,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,withQuery,
+  Field,Notice,Registration,Offline,PageStatus,ModelPicker,useModelOptions,usePage,useMutation,useOnline,withQuery,
   moneyInput,dollars,localProblem,problem,states,conditions,physicalOptions,availability,businessToday,businessDateLabel} from './catalogShared';
 
 type CustomerSummary={id:string;name:string;masked_phone:string};
@@ -101,13 +101,17 @@ function Models({api,role,online}:{api:ApiClient;role:Role;online:boolean}){
   const [editing,setEditing]=useState<Model|null>(null);
   const [query,setQuery]=useState('');
   const results=page.data.items.filter(m=>normalize(m.name+' '+m.category).includes(normalize(query)));
+  async function modelSaved(){
+    window.dispatchEvent(new Event('atelier:models-updated'));
+    await page.reload();
+  }
   function submit(e:FormEvent){e.preventDefault();
     if(!name.trim()||!category.trim()){mutation.setError(localProblem('Indica nombre y categoría.'));return;}
-    void mutation.run(()=>api.request('/models',{method:'POST',body:{name:name.trim(),category:category.trim(),description}}),'Modelo registrado.',async()=>{setName('');setCategory('');setDescription('');await page.reload();});
+    void mutation.run(()=>api.request('/models',{method:'POST',body:{name:name.trim(),category:category.trim(),description}}),'Modelo registrado.',async()=>{setName('');setCategory('');setDescription('');await modelSaved();});
   }
   return <>
     <article className="atelier-section"><Registration heading="Modelos disponibles" label="Nuevo modelo" busy={mutation.busy}>
-      <h3>Registro de modelo</h3><p>Un modelo agrupa unidades físicas. La tarifa se establece por separado.</p>
+      <h3>Registro de modelo</h3><p>Nombre y categoría son obligatorios. La descripción es opcional. La tarifa se establece por separado.</p>
       <form onSubmit={submit}><fieldset disabled={!online||mutation.busy}><div className="atelier-grid">
         <Field label="Nombre del modelo" name="name" error={mutation.error}>{a=><input {...a} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/>}</Field>
         <Field label="Categoría" name="category" error={mutation.error}>{a=><input {...a} required maxLength={80} value={category} onChange={e=>setCategory(e.target.value)}/>}</Field>
@@ -120,7 +124,7 @@ function Models({api,role,online}:{api:ApiClient;role:Role;online:boolean}){
     <ul className="atelier-card-list directory models">
       {results.map(m=><li key={m.id} className="atelier-record"><div className="atelier-record-top"><strong>{m.name}</strong><span className={`atelier-badge ${m.active?'ready':'wait'}`}>{m.active?'Activo':'Inactivo'}</span></div><p>{m.category}{m.description?' · '+m.description:''}</p>{role==='administrador'&&<div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={!online||page.loading} aria-label={`Editar modelo ${m.name}`} onClick={()=>setEditing(m)}>Editar modelo</button></div>}</li>)}
     </ul><PageStatus page={page} online={online} more={query?'Buscar en los siguientes modelos':undefined} empty="No hay modelos registrados."/>
-    {editing&&role==='administrador'&&<ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={async()=>{await page.reload();}}/>}
+    {editing&&role==='administrador'&&<ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={modelSaved}/>}
     </article>
   </>;
 }
@@ -149,7 +153,7 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
   const [filters,setFilters]=useState(initialFilters);const [applied,setApplied]=useState(initialFilters);
   const [filterError,setFilterError]=useState<Problem|null>(null);
   const page=usePage<Unit>(api,withQuery('/units',{...applied,model_id:model?.id,limit:25}),online);
-  const models=usePage<Model>(api,'/models?limit=100',online&&!model);
+  const models=useModelOptions(api,online&&!model);
   const [selected,setSelected]=useState<string|null>(null);const [creating,setCreating]=useState(false);
 
   const onSaved=async()=>{await page.reload();};
@@ -213,18 +217,19 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
   const [model,setModel]=useState(''),[sku,setSku]=useState(''),[size,setSize]=useState('');
   const [pieces,setPieces]=useState<{key:number;draft:PieceDraft}[]>([]);const nextKey=useRef(0);
   const mutation=useMutation();
-  const [uncertain,setUncertain]=useState(false);
-  const [found,setFound]=useState(false);
+  const [check,setCheck]=useState<'idle'|'uncertain'|'found'|'absent'>('idle');
+  const uncertain=check==='uncertain'||check==='found';
   function reconcile(){
     void mutation.run(async()=>{
       const result=await api.request<{items:Unit[]}>(withQuery('/units',{sku,limit:1}));
       const exists=result.items.some(item=>item.sku===sku);
-      setFound(exists);setUncertain(exists);
+      setCheck(exists?'found':'absent');
       if(exists)await onSaved();
     },'Consulta de inventario completada.');
   }
   function submit(e:FormEvent){e.preventDefault();
     if(uncertain)return;
+    setCheck('idle');
     if(!model||!size.trim()||!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(sku)){mutation.setError(localProblem('Verifica SKU, modelo y talla.'));return;}
     const parsed=pieces.map(p=>piecePayload(p.draft));
     const bad=parsed.findIndex(p=>p===null);
@@ -242,14 +247,14 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
         return await api.request('/units',{method:'POST',body:{sku,model_id:model,size:size.trim(),components:parsed},...(parsed.length?{reauthPurpose:'createUnit'}:{})});
       }catch(e){
         const {status,code}=problem(e);
-        if(code!=='cancelled'&&(!status||status>=500||status===408))setUncertain(true);
+        if(code!=='cancelled'&&(!status||status>=500||status===408))setCheck('uncertain');
         throw e;
       }
     },'Unidad registrada.',async()=>{setSku('');setSize('');setPieces([]);await onSaved();});
   }
   return <form onSubmit={submit}><fieldset disabled={!online||mutation.busy||uncertain}>
     <div className="atelier-grid">
-      <Field label="SKU de la unidad" name="sku" error={mutation.error} hint="Letras mayúsculas, números, guion o guion bajo.">{a=><input {...a} required maxLength={40} pattern="[A-Z0-9][A-Z0-9_\-]{0,39}" value={sku} onChange={e=>setSku(e.target.value.toUpperCase())}/>}</Field>
+      <Field label="SKU de la unidad" name="sku" error={mutation.error} hint="Letras mayúsculas, números, guion o guion bajo.">{a=><input {...a} required maxLength={40} pattern="[A-Z0-9][A-Z0-9_\-]{0,39}" value={sku} onChange={e=>{setCheck('idle');setSku(e.target.value.toUpperCase())}}/>}</Field>
       <ModelPicker models={models} value={model} onChange={setModel} error={mutation.error} onlyActive disabled={!online||mutation.busy||uncertain}/>
       <Field label="Talla de la unidad" name="size" error={mutation.error}>{a=><input {...a} required maxLength={30} value={size} onChange={e=>setSize(e.target.value)}/>}</Field>
     </div>
@@ -261,11 +266,11 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
     <div className="atelier-actions"><button type="submit">{mutation.busy?'Registrando…':'Registrar unidad'}</button></div>
   </fieldset><Notice error={mutation.error} success={mutation.success}/>
     {uncertain&&<div role="status" className="atelier-warning">
-      {found?<p>{sku} ya figura en el inventario. Cierra el formulario y revisa los detalles antes de continuar.</p>:
+      {check==='found'?<p>{sku} ya figura en el inventario. Cierra el formulario y revisa los detalles antes de continuar.</p>:
         <><p>El alta pudo completarse. Consulta el SKU antes de volver a enviar.</p>
         <button type="button" disabled={!online||mutation.busy} onClick={reconcile}>Comprobar SKU</button></>}
     </div>}
-    {!uncertain&&mutation.success==='Consulta de inventario completada.'&&<p role="status">El SKU todavía no figura en el inventario. Puedes volver a intentarlo con el mismo código.</p>}
+    {check==='absent'&&<p role="status">El SKU todavía no figura en el inventario. Puedes volver a intentarlo con el mismo código.</p>}
   </form>;
 }
 

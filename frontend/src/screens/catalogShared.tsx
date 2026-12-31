@@ -82,7 +82,7 @@ export function usePage<T>(api:ApiClient,path:string|null,online:boolean){
     void load();
     return()=>{sequence.current++;busy.current=false;};
   },[load]);
-  return {data,loading,error,reload:()=>load(),more:()=>data.next_cursor?load(data.next_cursor,true):Promise.resolve()};
+  return {data,loading,error,reload:load,more:()=>data.next_cursor?load(data.next_cursor,true):Promise.resolve()};
 }
 export function useMutation(){
   const track=useContext(PendingWrites);
@@ -189,4 +189,15 @@ export function Registration({heading,label,busy,children}:{heading:string;label
     </div>
     <div id={id} hidden={!open} className="registration">{open&&children}</div>
   </>;
+}
+
+export function useModelOptions(api:ApiClient,online:boolean,limit=100){
+  const page=usePage<Model>(api,'/models?limit='+limit,online);
+  const refresh=page.reload;
+  useEffect(()=>{
+    const update=()=>void refresh();
+    window.addEventListener('atelier:models-updated',update);
+    return ()=>window.removeEventListener('atelier:models-updated',update);
+  },[refresh]);
+  return page;
 }

@@ -46,3 +46,21 @@ def test_seed_rejects_existing_business_data():
             with pytest.raises(RuntimeError):
                 already_seeded(conn)
             conn.rollback()
+
+
+def test_repeat_rejects_an_extra_customer_even_with_same_email(monkeypatch):
+    """Ejecutar sobre la muestra recién sembrada. Revertir el alta de control."""
+    import os
+    import psycopg
+    from scripts.seed_demo import already_seeded
+
+    if not os.getenv("ATELIER_TEST_SEEDED_DEMO"):
+        pytest.skip("Requiere la muestra local recién creada")
+    monkeypatch.setenv("ATELIER_DEMO_URL", os.environ["ATELIER_TEST_SEEDED_DEMO"])
+    with psycopg.connect(target()) as conn:
+        with conn.transaction(force_rollback=True):
+            assert already_seeded(conn)
+            conn.execute("""INSERT INTO atelier.customers(name,phone,email)
+                            VALUES('Control','0000000000','cliente0@example.test')""")
+            with pytest.raises(RuntimeError):
+                already_seeded(conn)

@@ -330,6 +330,9 @@ test('consulta por intervalo y cliente sin enviar el nombre, conserva filtros al
   expect(url).toContain('to=2027-01-14');
   expect(url).not.toContain('Cliente');
  }
+ click('Actualizar tickets');
+ await waitFor(()=>expect(request.mock.calls.at(-1)?.[0]).not.toContain('cursor='));
+ expect(request.mock.calls.at(-1)?.[0]).toContain('from=2027-01-12');
  click('Limpiar filtros de tickets');
  await waitFor(()=>expect(request.mock.calls.at(-1)?.[0]).toBe('/tickets?limit=25'));
 });

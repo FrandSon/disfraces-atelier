@@ -16,6 +16,9 @@ from app.security import password_hasher
 from app.settings import Settings
 
 PRODUCTS = Path(__file__).resolve().parents[2] / "frontend/src/screens/collection.json"
+CUSTOMERS = tuple((name, f"000000000{i}", f"cliente{i}@example.test")
+                  for i, name in enumerate(("Luna Telar", "Sol Botón", "Nube Seda", "Mar Lino", "Alba Hilo")))
+MODEL_IDS = json.loads(Path(__file__).with_name("demo_models.json").read_text())
 STAFF = {"admin.demo": "administrador", "empleado.demo": "empleado"}
 STAFF_IDS = {"admin.demo": "a72acb26-033a-4eee-9ab7-d0fb7c3e0803",
              "empleado.demo": "7c5bcdb5-28af-45fd-aefd-e1dd6add50ae"}
@@ -44,12 +47,12 @@ def populate(conn, passwords, today):
                           (STAFF_IDS[name], name, password_hasher().hash(passwords[name]), role))
             if role == "administrador":
                 admin = user
-        for i, name in enumerate(("Luna Telar", "Sol Botón", "Nube Seda", "Mar Lino", "Alba Hilo")):
+        for customer in CUSTOMERS:
             insert("INSERT INTO atelier.customers(name,phone,email) VALUES(%s,%s,%s) RETURNING id",
-                   (name, f"000000000{i}", f"cliente{i}@example.test"))
+                   customer)
         for p in json.loads(PRODUCTS.read_text(encoding="utf8")):
             model = insert("""INSERT INTO atelier.models(id,name,category,description)
-                VALUES(%s,%s,%s,%s) RETURNING id""", (p["demoModel"], p["name"], p["category"], p["description"]))
+                VALUES(%s,%s,%s,%s) RETURNING id""", (MODEL_IDS[str(p["id"])], p["name"], p["category"], p["description"]))
             conn.execute("""INSERT INTO atelier.tariff_versions(model_id,valid_from,base_days,
                 base_price,extra_day,late_day,cleaning,repair,advance_pct,deposit,author_id)
                 VALUES(%s,%s,2,%s,5,7,8,12,25,30,%s)""",
@@ -122,12 +125,12 @@ def already_seeded(conn):
         products = json.loads(PRODUCTS.read_text(encoding="utf8"))
         models = {row[0] for row in conn.execute("SELECT id::text FROM atelier.models")}
         units = {row for row in conn.execute("SELECT sku,model_id::text FROM atelier.units")}
-        emails = {row[0] for row in conn.execute("SELECT email FROM atelier.customers")}
+        customers = conn.execute("SELECT name,phone,email FROM atelier.customers LIMIT 6").fetchall()
         receipts = {row[0] for row in conn.execute("SELECT receipt_reference FROM atelier.payment_receipts")}
         expected = {"DEMO-" + kind.upper() for kind in SCENARIOS}
-        if (models == {p["demoModel"] for p in products}
-                and units == {(f"AT-{p['id']:02}-{size}", p["demoModel"]) for p in products for size in p["sizes"]}
-                and emails == {f"cliente{i}@example.test" for i in range(len(SCENARIOS))}
+        if (models == {MODEL_IDS[str(p["id"])] for p in products}
+                and units == {(f"AT-{p['id']:02}-{size}", MODEL_IDS[str(p["id"])]) for p in products for size in p["sizes"]}
+                and len(customers) == len(CUSTOMERS) and set(customers) == set(CUSTOMERS)
                 and receipts == expected | {"DEMO-LIMPIEZA-FIN", "DEMO-LIQUIDACION-FIN"}):
             return True
     raise RuntimeError("Datos ajenos o muestra incompleta. Usa una base local de demostración nueva.")

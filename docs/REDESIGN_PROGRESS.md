@@ -31,3 +31,7 @@ Quinto control ST-08. Un cursor previo sin model_id devolvía 422. La consulta c
 ## Entrega de la auditoría
 
 Consultar [auditoría](audits/DESIGN_QUALITY_AUDIT.md), [accesibilidad](audits/ACCESSIBILITY_AUDIT.md), [registro](audits/UX_IMPROVEMENT_LOG.md), [hallazgos](audits/QUALITY_FINDINGS.csv) y [comparador](audits/comparador.html). Esta sección actualiza la evidencia histórica de Fase 14. Las referencias se preservaron. Próxima acción de Sheldon, repetir los casos de mayor riesgo y verificar dispositivo, tecnología asistiva y aceptación humana con el propietario. No se creó PR, no se desplegó ni se modificó el piloto.
+
+## Correcciones tras la revisión en dos ejes
+
+Dos revisores de IA analizaron 015feaa..58f7342 en lectura estática. Se reprodujeron fallos de foco, filtros editados, cliente extra y selector obsoleto. Se corrigieron con pruebas. Se retiraron los UUID completos de la colección web, se explicitaron los campos obligatorios del modelo y se separó el estado de conciliación de los textos de éxito. Se verificaron los doce vínculos de imágenes contra el paquete compilado y las dos pasadas de una muestra nueva. Ver QA-04 a QA-11 y [revisión por eje](audits/UX_IMPROVEMENT_LOG.md#revisión-en-dos-ejes).

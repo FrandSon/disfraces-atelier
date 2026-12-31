@@ -23,6 +23,8 @@ test('oculta identidad y panel de inmediato y conserva el borrador al verificar'
  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
  await expect(field).toBeVisible();
  await expect(field).toHaveValue('AT-ESPERA');
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('button',{name:'Nueva unidad'})).toBeFocused();
 });
 
 test('barra compacta, navegación modal y retorno de foco',async({page})=>{
@@ -67,4 +69,22 @@ test('el listado móvil es visible antes de abrir los filtros y conserva criteri
  await expect(sku).toBeHidden();
  await btn.click();
  await expect(sku).toHaveValue('AT-PRUEBA');
+});
+
+test('un alta de modelo alimenta el selector en la misma sesión',async({page})=>{
+ const btn=(name:string)=>page.getByRole('button',{name,exact:true});
+ const created={id:'3bb0fbc4-6958-4a5f-9fff-1fe79253559d',name:'Faro',category:'Mar',active:true,version:1,description:''};
+ let saved=false;
+ await page.route('**/api/v1/models*',route=>{
+  if(route.request().method()==='POST'){saved=true;return route.fulfill({status:201,json:created})}
+  return route.fulfill({json:{items:saved?[created]:[],next_cursor:null}});
+ });
+ await btn('Modelos').click();await btn('Nuevo modelo').click();
+ await page.getByLabel('Nombre del modelo').fill('Faro');
+ await page.getByLabel('Categoría',{exact:true}).fill('Mar');
+ await btn('Registrar modelo').click();
+ await expect(page.getByText('Modelo registrado.')).toBeVisible();
+ await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario'}).click();
+ await btn('Nueva unidad').click();
+ await expect(page.getByRole('dialog').locator('option').filter({hasText:'Faro · Mar'})).toHaveCount(1);
 });

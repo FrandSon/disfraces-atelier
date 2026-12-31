@@ -123,7 +123,7 @@ it('vincula el catálogo visual al modelo real y a la disponibilidad de su unida
 it('distingue modelos homónimos y encuentra una ficha renombrada en la página siguiente',async()=>{
  const item={name:'Conde Vampiro Victoriano',category:'Terror',description:'Ilustración',active:true,version:1};
  const request=vi.fn(async(path:string)=>{
-  if(path.includes('cursor='))return {items:[{...item,id:(await import('./collection.json')).default[0]!.demoModel,name:'Nuevo título'}],next_cursor:null};
+  if(path.includes('cursor='))return {items:[{...item,id:(await import('../../../backend/scripts/demo_models.json')).default['1'],name:'Nuevo título'}],next_cursor:null};
   return {items:path==='/models?limit=25'?Array.from({length:25},(_,i)=>({...item,id:String(i)})):[],next_cursor:path==='/models?limit=25'?'pag2':null};
  });
  render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);

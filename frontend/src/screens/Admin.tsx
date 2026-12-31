@@ -1,7 +1,7 @@
 import {DateInput} from './DateInput';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {ApiClient,Role} from '../api';
-import {type ScreenProps,type Model,Field,Notice,Registration,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,
+import {type ScreenProps,Field,Notice,Registration,Offline,PageStatus,ModelPicker,useModelOptions,usePage,useMutation,useOnline,
   withQuery,moneyInput,dollars,businessToday,businessDateLabel,localProblem} from './catalogShared';
 
 type Staff={id:string;username:string;role:Role;active:boolean;locked:boolean;version:number};
@@ -144,7 +144,7 @@ type Prices=Record<PriceKey,string>;
 const blankPrices=():Prices=>({base_price:'',extra_day:'',late_day:'',cleaning:'',repair:'',advance_pct:'',deposit:''});
 
 function Tariffs({api,online}:{api:ApiClient;online:boolean}){
-  const models=usePage<Model>(api,'/models?limit=100',online);
+  const models=useModelOptions(api,online);
   const [model,setModel]=useState(''),[pendingModel,setPendingModel]=useState<string|null>(null);const [validFrom,setValidFrom]=useState(businessToday);const [days,setDays]=useState('1');
   const [values,setValues]=useState<Prices>(blankPrices);const [confirm,setConfirm]=useState(false);
   const mutation=useMutation();const page=usePage<Tariff>(api,model?withQuery('/tariffs',{model_id:model,limit:25}):null,online);

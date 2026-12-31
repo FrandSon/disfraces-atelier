@@ -1,14 +1,14 @@
 [
- {"id":1,"demoModel":"0db780c4-f6a1-4270-b9a9-c396c0a024c1","name":"Conde Vampiro Victoriano","category":"Terror","description":"Capa negra con forro carmesí, chaleco de brocado y chorrera blanca de encaje.","cents":5800,"sizes":["S","M","L"]},
- {"id":2,"demoModel":"ff5e0667-a425-4b03-a01b-107d2a8ebc77","name":"Bruja Gótica de Terciopelo","category":"Terror","description":"Vestido de falda amplia con encaje y sombrero de punta en tonos ciruela.","cents":4500,"sizes":["S","M"]},
- {"id":3,"demoModel":"5a4095bd-ca6e-4c10-817e-6136d3773e31","name":"Papá Noel de Gala","category":"Navidad","description":"Casaca roja con ribete blanco, cinturón oscuro y pantalón a juego.","cents":4900,"sizes":["L","XL"]},
- {"id":4,"demoModel":"b59f704d-4b4b-427e-a651-c4b92e85626e","name":"Duende Navideño","category":"Navidad","description":"Casaca verde de botones dorados, gorro y medias a rayas.","cents":3200,"sizes":["S","M"]},
- {"id":5,"demoModel":"f13cdcef-00e6-4f63-913d-7839cb22a42e","name":"Centinela Estelar","category":"Fantasía","description":"Armadura azul con adornos dorados y capa larga de vuelo amplio.","cents":6900,"sizes":["M","L"]},
- {"id":6,"demoModel":"9531b618-b768-4f5f-b83e-3cc872d26e3d","name":"Guardiana Escarlata","category":"Fantasía","description":"Coraza carmesí con filigrana dorada, falda y capa a juego.","cents":6500,"sizes":["S","M","L"]},
- {"id":7,"demoModel":"65154fe4-5849-41a0-8763-bf9ad094898b","name":"Capa Imperial","category":"Época","description":"Capa azul noche con cuello alto, bordado dorado y casaca marfil.","cents":4200,"sizes":["M","L"]},
- {"id":8,"demoModel":"52255773-973a-4d9a-96fd-123bb391213b","name":"Capitán Pirata","category":"Aventura","description":"Casaca negra con ribete dorado, sombrero de tres picos y cinturón.","cents":5400,"sizes":["M","L","XL"]},
- {"id":9,"demoModel":"53c8690c-a341-44b7-adb1-65b599b407f6","name":"Dama del Renacimiento","category":"Época","description":"Vestido burdeos con mangas acampanadas y corpiño bordado.","cents":6200,"sizes":["S","M","L"]},
- {"id":10,"demoModel":"d6e7cf46-69c4-498b-8b8d-46d21e61537f","name":"Caballero Medieval","category":"Aventura","description":"Armadura de teatro con peto metálico, hombreras y túnica heráldica.","cents":7200,"sizes":["M","L","XL"]},
- {"id":14,"demoModel":"48bc223f-76fd-4743-8df1-f134e90f9ec9","name":"Traje mosquetero","category":"Época","description":"Tabardo azul con bordados plateados, mangas de encaje y sombrero de ala ancha con pluma.","cents":5200,"sizes":["M","L"]},
- {"id":15,"demoModel":"fef1cb59-e067-428d-91d6-b1ac1604cdba","name":"Túnica barroca","category":"Época","description":"Terciopelo verde esmeralda con bordados dorados, chaleco de brocado y chorrera marfil.","cents":6300,"sizes":["S","M"]}
+ {"id":1,"name":"Conde Vampiro Victoriano","category":"Terror","description":"Capa negra con forro carmesí, chaleco de brocado y chorrera blanca de encaje.","cents":5800,"sizes":["S","M","L"]},
+ {"id":2,"name":"Bruja Gótica de Terciopelo","category":"Terror","description":"Vestido de falda amplia con encaje y sombrero de punta en tonos ciruela.","cents":4500,"sizes":["S","M"]},
+ {"id":3,"name":"Papá Noel de Gala","category":"Navidad","description":"Casaca roja con ribete blanco, cinturón oscuro y pantalón a juego.","cents":4900,"sizes":["L","XL"]},
+ {"id":4,"name":"Duende Navideño","category":"Navidad","description":"Casaca verde de botones dorados, gorro y medias a rayas.","cents":3200,"sizes":["S","M"]},
+ {"id":5,"name":"Centinela Estelar","category":"Fantasía","description":"Armadura azul con adornos dorados y capa larga de vuelo amplio.","cents":6900,"sizes":["M","L"]},
+ {"id":6,"name":"Guardiana Escarlata","category":"Fantasía","description":"Coraza carmesí con filigrana dorada, falda y capa a juego.","cents":6500,"sizes":["S","M","L"]},
+ {"id":7,"name":"Capa Imperial","category":"Época","description":"Capa azul noche con cuello alto, bordado dorado y casaca marfil.","cents":4200,"sizes":["M","L"]},
+ {"id":8,"name":"Capitán Pirata","category":"Aventura","description":"Casaca negra con ribete dorado, sombrero de tres picos y cinturón.","cents":5400,"sizes":["M","L","XL"]},
+ {"id":9,"name":"Dama del Renacimiento","category":"Época","description":"Vestido burdeos con mangas acampanadas y corpiño bordado.","cents":6200,"sizes":["S","M","L"]},
+ {"id":10,"name":"Caballero Medieval","category":"Aventura","description":"Armadura de teatro con peto metálico, hombreras y túnica heráldica.","cents":7200,"sizes":["M","L","XL"]},
+ {"id":14,"name":"Traje mosquetero","category":"Época","description":"Tabardo azul con bordados plateados, mangas de encaje y sombrero de ala ancha con pluma.","cents":5200,"sizes":["M","L"]},
+ {"id":15,"name":"Túnica barroca","category":"Época","description":"Terciopelo verde esmeralda con bordados dorados, chaleco de brocado y chorrera marfil.","cents":6300,"sizes":["S","M"]}
 ]

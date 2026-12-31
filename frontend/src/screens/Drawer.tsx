@@ -12,10 +12,11 @@ export function Drawer({label,onDismiss,children,resume=false}:{resume?:boolean;
  const concealed=useContext(Concealed);
  const [pending,setPending]=useState(0);
  const ref=useRef<HTMLDialogElement>(null);
+ const invoker=useRef<Element|null>(null);
  useLayoutEffect(()=>{
   if(concealed)return;
   const dialog=ref.current!;
-  const opener=document.activeElement;
+  const opener=invoker.current??=document.activeElement;
   dialog.showModal();
   return ()=>{
    dialog.close();

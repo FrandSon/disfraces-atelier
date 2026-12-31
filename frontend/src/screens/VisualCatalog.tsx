@@ -1,14 +1,16 @@
 import {useEffect,useRef,useState} from 'react';
 import {Gallery,Photo,normalize} from './Gallery';
-import {type Model,type ScreenProps,PageStatus,usePage} from './catalogShared';
-import collection from './collection.json';
+import {type Model,type ScreenProps,PageStatus,useModelOptions} from './catalogShared';
+import photoTags from './demoPhotoTags.json';
 
-const photoId=(model:Model)=>collection.find(p=>p.demoModel===model.id)?.id;
+// Etiqueta ilustrativa del laboratorio. No usar en consultas ni para autorizar.
+const photos=new Map(Object.entries(photoTags));
+const photoId=(model:Model)=>photos.get(model.id.slice(-17));
 
 export function VisualCatalog({api,online,selected,onSelect}:Pick<ScreenProps,'api'>&{
  online:boolean;selected?:Model;onSelect:(model?:Model)=>void
 }){
- const page=usePage<Model>(api,'/models?limit=25',online);
+ const page=useModelOptions(api,online,25);
  const [search,setSearch]=useState('');
  const back=useRef<HTMLButtonElement>(null);
  const source=useRef<HTMLButtonElement>(null);
