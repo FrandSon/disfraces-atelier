@@ -448,6 +448,9 @@ UNIT_READ = """WITH inventory AS (
    AND (CAST(:last AS uuid) IS NULL OR u.id>CAST(:last AS uuid))
 )
 SELECT id,sku,model_id,size,state,physical_state,
+ model_active,
+ EXISTS (SELECT 1 FROM atelier.tariff_versions tv WHERE tv.model_id=inventory.model_id
+         AND tv.valid_from<=CAST(:today AS date)) AS pricing_ready,
  (state='disponible' AND model_active AND (last_return_date IS NULL OR last_return_date<CAST(:start AS date))) AS available,
  version
 FROM inventory WHERE (CAST(:state AS text) IS NULL OR state=:state)

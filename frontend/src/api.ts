@@ -132,7 +132,7 @@ export class AtelierApi implements ApiClient {
   }
   async login(username:string,password:string):Promise<Session>{
     if(!navigator.onLine)throw publicError(0,{code:'offline'});
-    if(isNative){try{const result=await nativeLogin(username,password);if(!sessionShape(result))throw publicError(503,null);forgetLocalLogout();return result}catch(e){if(e instanceof ApiError)throw e;throw typeof e==='object'&&e!==null&&'status' in e?publicError(Number(e.status),e):publicError(0,null)}}
+    if(isNative){try{const result=await nativeLogin(username,password);if(!sessionShape(result))throw publicError(503,null);forgetLocalLogout();return {...result,username}}catch(e){if(e instanceof ApiError)throw e;throw typeof e==='object'&&e!==null&&'status' in e?publicError(Number(e.status),e):publicError(0,null)}}
     this.webContext=undefined;this.csrf=undefined;
     // A previous offline logout may have left an HttpOnly cookie on the server.
     // Revoke an existing session before requesting a fresh preauth challenge.

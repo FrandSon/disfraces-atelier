@@ -1,6 +1,6 @@
 import {Brand} from './Brand';
 import {Menu,RefreshCw,KeyRound,LogOut,Shirt,Tickets,Undo2,ChartColumn,Settings,Store} from 'lucide-react';
-import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {PasswordField,AuthError,RetryFeedback,authFailure,localAuthProblem,newPasswordRules,usernameRules,passwordLength,useRetryWait,type AuthProblem} from './AuthFields';
 import {ApiError,AtelierApi,isLocallySignedOut,type Session} from './api';
 import {checkHealth,type HealthState} from './health';
@@ -11,7 +11,7 @@ import {TicketsScreen,type TicketEntryContext} from './screens/Tickets';
 import {ReturnsScreen} from './screens/Returns';
 import {DashboardScreen} from './screens/Dashboard';
 
-const Showroom=lazy(()=>import('./screens/Showroom'));
+import Showroom from './screens/Showroom';
 type View='inventory'|'tickets'|'returns'|'dashboard'|'admin';
 const healthText:Record<HealthState,string>={
  ready:'Servidor y base de datos disponibles.',
@@ -161,7 +161,7 @@ export default function App(){
  function resolvePrompt(value:string|null){setReauthProblem(undefined);dialog.current?.querySelector('form')?.reset();const cb=prompt.current;prompt.current=null;setReauthPurpose(null);cb?.(value)}
  async function logout(){if(logoutLock.current||changeBusy)return;logoutLock.current=true;if(privateArea.current)privateArea.current.hidden=true;setLogoutBusy(true);try{const revoked=await api.logout();clear(revoked?'Sesión cerrada.':'Salida local completada. No se pudo confirmar la revocación remota.')}finally{logoutLock.current=false;setLogoutBusy(false)}}
  const role=session?.role;
- if(!session&&shopping)return <Suspense fallback={<p role="status">Abriendo catálogo…</p>}><Showroom onExit={()=>setShopping(false)}/></Suspense>;
+ if(!session&&shopping)return <Showroom onExit={()=>setShopping(false)}/>;
  const links=[
   ['inventory','Inventario',Shirt],['tickets','Tickets',Tickets],['returns','Devoluciones',Undo2],
   ['dashboard','Tablero y auditoría',ChartColumn],['admin','Administración',Settings]
@@ -170,7 +170,7 @@ export default function App(){
   <a className="skip" href="#main">Saltar al contenido</a>
   {session&&<header className="brand-bar staff"><div className="actions">
     {!changing&&!session.must_reset&&!checking&&!logoutBusy&&<button type="button" className="secondary" aria-label="Menú principal" aria-expanded={expanded} aria-controls="navigation" onClick={()=>setExpanded(!expanded)}><Menu aria-hidden="true"/></button>}
-    <Brand/></div><div className="actions"><span className="badge">{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/><span>Cambiar contraseña</span></button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/><span>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</span></button></div></header>}
+    <Brand/></div><div className="actions"><span className="badge">{!checking&&!logoutBusy&&session.username&&<>{session.username} · </>}{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/><span>Cambiar contraseña</span></button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/><span>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</span></button></div></header>}
   {offline&&<p className="global-banner" role="status">Sin conexión. No puedes registrar cambios.</p>}
   {notice&&<p className="global-banner" role="status">{notice}</p>}
   {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. El plazo máximo no se amplía. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}

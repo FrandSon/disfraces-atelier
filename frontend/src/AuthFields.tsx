@@ -71,7 +71,7 @@ export function PasswordField({id,name,label,autoComplete,help,problem,busy=fals
   {help&&<p id={id+'-help'} className="auth-help">{help}</p>}
   <div className="password-entry">
    <input ref={input} id={id} name={name} type={shown?'text':'password'} autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} required maxLength={autoComplete==='one-time-code'?129:258} disabled={busy} aria-describedby={description} aria-invalid={error?true:undefined} onChange={onChange} onBlur={onBlur}/>
-   <button type="button" className="secondary" disabled={busy} aria-label={(shown?'Ocultar ':'Mostrar ')+label.toLocaleLowerCase('es')} onClick={toggle}>{shown?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button>
+   <button type="button" className="secondary" disabled={busy} aria-pressed={shown} aria-label={(shown?'Ocultar ':'Mostrar ')+label.toLocaleLowerCase('es')} onClick={toggle}>{shown?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button>
   </div>
   <AuthError problem={error} id={id+'-error'}/>
  </div>;

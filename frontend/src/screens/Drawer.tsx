@@ -1,6 +1,14 @@
-import {useLayoutEffect,useRef,type ReactNode} from 'react';
+import {createContext,useContext,useState,useLayoutEffect,useRef,type ReactNode} from 'react';
+
+export const PendingWrites=createContext<((delta:number)=>void)|null>(null);
+const Busy=createContext(false);
+
+export function CloseDrawer({onClick,children}:{onClick:()=>void;children:ReactNode}){
+ return <button type="button" className="secondary" disabled={useContext(Busy)} onClick={onClick}>{children}</button>;
+}
 
 export function Drawer({label,onDismiss,children}:{label:string;onDismiss:()=>void;children:ReactNode}){
+ const [pending,setPending]=useState(0);
  const ref=useRef<HTMLDialogElement>(null);
  useLayoutEffect(()=>{
   const dialog=ref.current!;
@@ -13,6 +21,13 @@ export function Drawer({label,onDismiss,children}:{label:string;onDismiss:()=>vo
  },[]);
  return <dialog ref={ref} className="drawer" aria-label={label} onCancel={event=>{
   event.preventDefault();
-  onDismiss();
- }}>{children}</dialog>;
+  if(!pending||!event.isTrusted)onDismiss();
+ }}>
+  <PendingWrites.Provider value={delta=>setPending(n=>n+delta)}>
+   <Busy.Provider value={pending>0}>
+    {pending>0&&<p role="status">Guardando los cambios…</p>}
+    {children}
+   </Busy.Provider>
+  </PendingWrites.Provider>
+ </dialog>;
 }

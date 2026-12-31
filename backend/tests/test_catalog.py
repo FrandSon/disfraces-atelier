@@ -111,6 +111,7 @@ def test_catalog_permissions_versions_and_calendar_with_real_pg():
                     selected = await client.get(units_url, headers=headers, params={"model_id": mid})
                     assert selected.status_code == 200
                     assert [u["id"] for u in selected.json()["items"]] == [uid]
+                    assert selected.json()["items"][0]["pricing_ready"] is False
                     other = await client.get(units_url, headers=headers, params={"model_id": second.json()["id"]})
                     assert other.json()["items"] == []
                     assert (await client.get(units_url, headers=headers, params={"model_id":"bad"})).status_code == 422

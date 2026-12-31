@@ -1,4 +1,4 @@
-import {Drawer} from './Drawer';
+import {Drawer,CloseDrawer} from './Drawer';
 import {VisualCatalog} from './VisualCatalog';
 import {normalize} from './Gallery';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
@@ -7,7 +7,7 @@ import type {TicketEntryContext} from './Tickets';
 import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
 import {type ScreenProps,type Model,type Unit,type UnitDetail,type Piece,type Problem,
   Field,Notice,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,withQuery,
-  moneyInput,dollars,localProblem,problem,states,conditions,physicalOptions,businessToday,businessDateLabel} from './catalogShared';
+  moneyInput,dollars,localProblem,problem,states,conditions,physicalOptions,availability,businessToday,businessDateLabel} from './catalogShared';
 
 type CustomerSummary={id:string;name:string;masked_phone:string};
 type Customer=Omit<CustomerSummary,'masked_phone'>&{phone:string;email:string|null};
@@ -170,18 +170,18 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
       {applied.from&&applied.from<businessToday()&&<p>Consulta histórica: para iniciar un ticket, consulta fechas desde hoy.</p>}
       <ul className="atelier-card-list" aria-label="Unidades del inventario">
       {page.data.items.map(u=><li key={u.id} className="atelier-record">
-        <div className="atelier-record-top"><strong>{u.sku}</strong><span className={`atelier-badge ${u.available?'ready':'wait'}`}>{u.available?'✓ Disponible':'No disponible'}</span></div>
+        <div className="atelier-record-top"><strong>{u.sku}</strong><span className={`atelier-badge ${u.available&&u.pricing_ready!==false?'ready':'wait'}`}>{u.available&&u.pricing_ready!==false?'✓ Disponible':availability(u)}</span></div>
         <p>{model?.name??models.data.items.find(m=>m.id===u.model_id)?.name??'Unidad de inventario'} · Talla {u.size}</p>
-        <dl><div><dt>Agenda</dt><dd>{!u.available&&u.state==='disponible'?'Bloqueada para el período':states[u.state]??u.state}</dd></div><div><dt>Condición física</dt><dd>{states[u.physical_state]??u.physical_state}</dd></div></dl>
+        <dl><div><dt>Agenda</dt><dd>{u.state==='disponible'?availability(u):states[u.state]??u.state}</dd></div><div><dt>Condición física</dt><dd>{states[u.physical_state]??u.physical_state}</dd></div></dl>
         <div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-label={`Ver detalles de ${u.sku}`} onClick={()=>setSelected(u.id)}>Ver detalles</button>
-        {onTicket&&<button type="button" disabled={!online||!u.available||!!(applied.from&&applied.from<businessToday())||page.loading} aria-label={`Añadir a ticket: ${u.sku}`} onClick={()=>onTicket({unitId:u.id,sku:u.sku,modelId:u.model_id,size:u.size,...(applied.from&&applied.to?{pickupDate:applied.from,dueDate:applied.to}:{})})}>Añadir a ticket</button>}</div>
+        {onTicket&&<button type="button" disabled={!online||!u.available||u.pricing_ready===false||!!(applied.from&&applied.from<businessToday())||page.loading} aria-label={`Añadir a ticket: ${u.sku}`} onClick={()=>onTicket({unitId:u.id,sku:u.sku,modelId:u.model_id,size:u.size,...(applied.from&&applied.to?{pickupDate:applied.from,dueDate:applied.to}:{})})}>Añadir a ticket</button>}</div>
       </li>)}</ul><PageStatus page={page} online={online} empty="No hay unidades que coincidan con estos filtros."/>
     </article>
     {selected&&<Drawer label="Detalle de unidad" onDismiss={()=>setSelected(null)}>
       <UnitEditor key={selected} id={selected} api={api} role={role} online={online} onClose={()=>setSelected(null)} onSaved={onSaved}/>
     </Drawer>}
     {creating&&<Drawer label="Nueva unidad" onDismiss={()=>setCreating(false)}>
-      <div className="atelier-record-top"><h2>Nueva unidad</h2><button className="secondary" onClick={()=>setCreating(false)}>Cerrar formulario</button></div>
+      <div className="atelier-record-top"><h2>Nueva unidad</h2><CloseDrawer onClick={()=>setCreating(false)}>Cerrar formulario</CloseDrawer></div>
       <p>Usa un SKU único por unidad. Solo el administrador puede registrar accesorios.</p>
       <CreateUnit api={api} role={role} online={online} models={models} onSaved={onSaved}/>
     </Drawer>}
@@ -251,7 +251,7 @@ function UnitEditor({id,api,role,online,onClose,onSaved}:{id:string;api:ApiClien
   // Las dependencias definen una lectura nueva o cancelan la anterior.
   },[id,api,online]);
   async function refresh(){setDetailStatus('Consultando versión actualizada…');await reload();await onSaved();setDetailStatus('Consulta de actualización terminada.');}
-  return <article className="atelier-section"><div className="atelier-record-top"><h2 ref={titleRef} tabIndex={-1}>Detalle de unidad</h2><button type="button" className="atelier-secondary" onClick={onClose}>Cerrar detalle</button></div>
+  return <article className="atelier-section"><div className="atelier-record-top"><h2 ref={titleRef} tabIndex={-1}>Detalle de unidad</h2><CloseDrawer onClick={onClose}>Cerrar detalle</CloseDrawer></div>
     {loading&&<p role="status">Cargando detalle…</p>}{detailStatus&&<p role="status">{detailStatus}</p>}<Notice error={error}/>
     {error&&<button type="button" disabled={!online||loading} onClick={()=>void reload()}>Volver a consultar detalle</button>}
     {unit&&online&&<><div className="atelier-record"><h3>{unit.sku}</h3><p>Talla {unit.size} · {states[unit.physical_state]??unit.physical_state}</p></div>

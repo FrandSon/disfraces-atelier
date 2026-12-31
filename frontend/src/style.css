@@ -177,7 +177,7 @@ summary:focus-visible{outline:3px solid var(--at-ink)}
  .staff .actions{width:auto}
  .staff .actions button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .staff .actions button{flex:none}
- .staff .badge{display:none}
+ .staff .badge{font-size:.74rem;max-width:12rem}
  .staff{padding-block:.35rem}
  .staff .brand{font-size:1.35rem}
  .staff .brand svg{width:22px}

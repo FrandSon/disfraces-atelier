@@ -376,4 +376,3 @@ Cada ruta corresponde a code.html y screen.png bajo design-reference. Las accion
 - Acciones y navegación · Inventario · Tickets · Devoluciones · Tablero y auditoría · Administración · Cambiar contraseña · Cerrar sesión · camila.lopez · Nuevo ticket · Limpiar filtros · Aplicar filtros · Ver detalle
 - Indicadores · —
 - Estructura · nav 1 / form 0 / input 4 / select 1 / table 1 / dialog 0 / img 0 · PNG locales 0
-

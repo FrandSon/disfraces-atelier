@@ -50,3 +50,45 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
  await expect(detail).toBeFocused();
  await page.getByRole('button',{name:'Cerrar sesión'}).click();
 });
+
+test('conserva el carrito y bloquea la simulación sin conexión',async({page,context})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'Explorar catálogo'}).click();
+ await page.getByRole('button',{name:/Ver detalle de Conde/}).click();
+ await page.getByRole('button',{name:'Añadir al carrito'}).click();
+ const buy=page.getByRole('button',{name:/Simular compra/});
+ await context.setOffline(true);
+ await expect(buy).toBeDisabled();
+ await expect(page.getByText(/Sin conexión/)).toBeVisible();
+ await context.setOffline(false);
+ await expect(buy).toBeEnabled();
+ await expect(page.getByRole('status')).toContainText('USD 58.00');
+});
+
+test('el panel no se descarta durante una escritura',async({page})=>{
+ const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
+ test.skip(!username||!password,'Laboratorio aislado');
+ await page.goto('/');
+ await page.getByLabel('Usuario').fill(username!);
+ await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+ await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+ await page.getByRole('button',{name:'Nueva unidad'}).click();
+ const dialog=page.getByRole('dialog',{name:'Nueva unidad'});
+ await dialog.getByLabel('SKU de la unidad').fill('AT-PANEL');
+ await dialog.getByLabel('Modelo').selectOption({index:1});
+ await dialog.getByLabel('Talla de la unidad').fill('M');
+ let finish!:()=>void;
+ const pause=new Promise<void>(resolve=>{finish=resolve});
+ await page.route('**/api/v1/units',async route=>{
+  await pause;
+  await route.fulfill({status:409,json:{code:'conflict'}});
+ });
+ await dialog.getByRole('button',{name:'Registrar unidad'}).click();
+ try{
+  await expect(dialog.getByRole('button',{name:'Cerrar formulario'})).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+ }finally{finish()}
+ await expect(dialog.getByRole('button',{name:'Cerrar formulario'})).toBeEnabled();
+ await expect(dialog.getByLabel('SKU de la unidad')).toHaveValue('AT-PANEL');
+});

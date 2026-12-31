@@ -1,4 +1,5 @@
-import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
+import {PendingWrites} from './Drawer';
+import {useContext,useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import type {ApiClient,Role} from '../api';
 import type {TicketEntryContext} from './Tickets';
 import './catalog.css';
@@ -6,7 +7,7 @@ import './catalog.css';
 export type ScreenProps={api:ApiClient;role:Role;onTicket?:(context:TicketEntryContext)=>void};
 export type Page<T>={items:T[];next_cursor:string|null};
 export type Model={id:string;name:string;category:string;description:string;active:boolean;version:number};
-export type Unit={id:string;sku:string;model_id:string;size:string;state:string;physical_state:string;available:boolean;version:number};
+export type Unit={id:string;sku:string;model_id:string;size:string;state:string;physical_state:string;available:boolean;model_active?:boolean;pricing_ready?:boolean;version:number};
 export type Piece={id:string;name:string;expected_qty:number;condition:string;replacement_cost:string;active:boolean};
 export type UnitDetail=Unit&{components:Piece[]};
 export type Problem={status?:number;code?:string;fields:{field:string;code:string}[];message:string};
@@ -84,15 +85,16 @@ export function usePage<T>(api:ApiClient,path:string|null,online:boolean){
   return {data,loading,error,reload:()=>load(),more:()=>data.next_cursor?load(data.next_cursor,true):Promise.resolve()};
 }
 export function useMutation(){
+  const track=useContext(PendingWrites);
   const [busy,setBusy]=useState(false);const [error,setError]=useState<Problem|null>(null);const [success,setSuccess]=useState('');
   const running=useRef(false);const mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const run=async<T,>(task:()=>Promise<T>,message:string,after?:(value:T)=>void|Promise<void>)=>{
     if(running.current||!navigator.onLine)return false;
-    running.current=true;setBusy(true);setError(null);setSuccess('');
+    running.current=true;track?.(1);setBusy(true);setError(null);setSuccess('');
     try{const result=await task();if(mounted.current){setSuccess(message);await after?.(result);}return true;}
     catch(e){if(mounted.current)setError(problem(e));return false;}
-    finally{running.current=false;if(mounted.current)setBusy(false);}
+    finally{track?.(-1);running.current=false;if(mounted.current)setBusy(false);}
   };
   return {busy,error,success,run,setError,clear:()=>{setSuccess('');setError(null);}};
 }
@@ -169,4 +171,10 @@ export function ModelPicker({models,value,onChange,error,disabled=false,onlyActi
   {models.loading&&<small role="status">Cargando modelos…</small>}
   {models.error&&<Notice error={models.error}/>}
   {models.data.next_cursor&&<button type="button" disabled={disabled||models.loading} className="atelier-secondary" onClick={()=>void models.more()}>Cargar más modelos</button>}</>;
+}
+
+export function availability(u:Pick<Unit,'available'|'state'|'model_active'|'pricing_ready'>){
+ if(u.model_active===false)return 'Modelo inactivo';
+ if(!u.available)return u.state==='disponible'?'Devuelta hoy · disponible desde mañana':states[u.state]??'Bloqueada';
+ return u.pricing_ready===false?'Sin tarifa vigente':'Disponible';
 }

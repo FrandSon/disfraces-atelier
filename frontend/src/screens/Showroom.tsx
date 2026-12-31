@@ -1,3 +1,4 @@
+import {useOnline} from './catalogShared';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ShoppingBag,KeyRound} from 'lucide-react';
 import {Brand} from '../Brand';
@@ -12,6 +13,7 @@ const categories=[...new Set(products.map(p=>p.category))];
 const sizes=[...new Set(products.flatMap(p=>p.sizes))];
 
 export default function Showroom({onExit}:{onExit:()=>void}){
+ const online=useOnline();
  const [view,show]=useState<View>('list');
  const [query,search]=useState('');
  const [category,filter]=useState('');
@@ -36,11 +38,13 @@ export default function Showroom({onExit}:{onExit:()=>void}){
   setCart(old=>old.map(l=>l===line?{...l,qty}:l).filter(l=>l.qty>0));
  }
  return <>
+  <a className="skip" href="#main">Saltar al contenido</a>
   <header className="brand-bar"><Brand/><div className="actions">
    <button className="secondary" onClick={onExit}><KeyRound aria-hidden="true"/>Acceso del personal</button>
    <button onClick={()=>show('cart')}><ShoppingBag aria-hidden="true"/>Carrito ({count})</button>
   </div></header>
   <main id="main" className="shop">
+   {!online&&<p className="global-banner" role="status">Sin conexión. El carrito se conserva hasta que salgas. Los cambios están bloqueados.</p>}
    {view!=='list'&&<button className="secondary" onClick={()=>show('list')}><ArrowLeft aria-hidden="true"/>Volver al catálogo</button>}
    <p className="eyebrow">Colección de demostración</p>
    <h1 tabIndex={-1} ref={heading}>{view==='list'?'Catálogo de disfraces':view==='cart'?'Tu carrito':view==='receipt'?'Compra simulada':view.name}</h1>
@@ -62,7 +66,7 @@ export default function Showroom({onExit}:{onExit:()=>void}){
     <section className="panel stack"><h2>{view.category}</h2><p>{view.description}</p><strong>{usd(view.cents)}</strong>
      <label>Talla<select value={variant} onChange={e=>choose(e.target.value)}>{view.sizes.map(s=><option key={s}>{s}</option>)}</select></label>
      <p>Las tallas son ilustrativas. La selección no reserva prendas.</p>
-     <button onClick={()=>add(view)}>Añadir al carrito</button>
+     <button disabled={!online} onClick={()=>add(view)}>Añadir al carrito</button>
     </section>
    </div>:<section className="panel stack">
     {view==='receipt'&&<p className="success">Simulación completada. No se realizó ningún cobro ni se generó un pedido.</p>}
@@ -71,11 +75,11 @@ export default function Showroom({onExit}:{onExit:()=>void}){
      <Photo id={l.item.id} alt=""/><strong>{l.item.name} · {l.size}</strong>
      <span>{l.qty} × {usd(l.item.cents)}</span>
      {view==='cart'&&<div className="actions">{[[-1,'Restar','−'],[1,'Sumar','+'],[0,'Quitar','Quitar']].map(([delta,title,text])=>
-      <button key={title} className="secondary" disabled={delta===-1&&l.qty===1} aria-label={title+' '+l.item.name+' '+l.size} onClick={()=>change(l,delta?l.qty+Number(delta):0)}>{text}</button>)}</div>}
+      <button key={title} className="secondary" disabled={!online||(delta===-1&&l.qty===1)} aria-label={title+' '+l.item.name+' '+l.size} onClick={()=>change(l,delta?l.qty+Number(delta):0)}>{text}</button>)}</div>}
     </div>)}
     {lines.length>0&&<><p role="status">Total <strong>{usd(total)}</strong></p>
      {view==='cart'&&<><p>Solo para demostración. No se cobran importes ni se guardan pedidos. Al salir se vacía el carrito.</p>
-      <button onClick={()=>{setReceipt(cart);setCart([]);show('receipt')}}>Simular compra sin pago</button></>}</>}
+      <button disabled={!online} onClick={()=>{if(!navigator.onLine)return;setReceipt(cart);setCart([]);show('receipt')}}>Simular compra sin pago</button></>}</>}
    </section>}
   </main>
  </>;

@@ -1,7 +1,7 @@
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type ApiClient,type Role} from '../api';
 import './Tickets.css';
-import {businessToday,dollars as money,businessDateLabel} from './catalogShared';
+import {availability,businessToday,dollars as money,businessDateLabel} from './catalogShared';
 import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
 
 export type TicketEntryContext={unitId:string;sku:string;modelId:string;size:string;pickupDate?:string;dueDate?:string};
@@ -12,11 +12,11 @@ type Condition='bueno'|'manchado'|'danado'|'faltante';
 type Operation='createTicket'|'cancelTicket'|'deliverTicket'|'extendTicket'|'reassignUnit';
 type Page<T>={items:T[];next_cursor:string|null};
 type Customer={id:string;name:string;masked_phone:string};
-type Unit={id:string;sku:string;size:string;model_id:string;state:string;physical_state:string;available:boolean;version:number};
+type Unit={id:string;sku:string;size:string;model_id:string;state:string;physical_state:string;available:boolean;pricing_ready?:boolean;model_active?:boolean;version:number};
 type Component={id:string;name:string;expected_qty:number;condition:Condition;replacement_cost:string;active:boolean};
 type UnitDetail=Unit&{components:Component[]};
 type TicketUnit={unit_id:string;price:string;deposit:string;tariff_version_id:string};
-type Ticket={id:string;status:State;version:number;customer_id:string;pickup_date:string;due_date:string;units:TicketUnit[];
+type Ticket={id:string;status:State;version:number;customer_id:string;customer_name?:string;pickup_date:string;due_date:string;units:TicketUnit[];
   total:string;advance:string;balance:string;deposit:string;overdue:boolean;affected:boolean;affected_reasons:string[]};
 type Term={id:string;component_id:string;unit_id:string;name:string;expected_qty:number;replacement_cost:string};
 type Piece={id:string;component_id:string;unit_id:string;name:string;delivered_qty:number;condition_out:Condition;replacement_cost:string};
@@ -209,8 +209,8 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     busyRef.current=true;setBusy(true);setError(null);setMessage('');
     try{await fn()}catch(e){setError(problem(e))}finally{busyRef.current=false;setBusy(false)}
   }
-  async function list(cursor?:string|null){
-    const filters=cursor?appliedTicketFilters:{status:statusFilter,affectedOnly};
+  async function list(cursor?:string|null,reset=false){
+    const filters=cursor?appliedTicketFilters:reset?{status:'' as const,affectedOnly:false}:{status:statusFilter,affectedOnly};
     const data=await api.request<Page<Ticket>>(query('/tickets',{status:filters.status,affected:filters.affectedOnly?'true':undefined,cursor,limit:'25'}));
     if(!cursor)setAppliedTicketFilters(filters);
     setTickets(before=>cursor?[...before,...data.items]:data.items);setNext(data.next_cursor);
@@ -554,11 +554,12 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <option value="">Todos los estados</option>{Object.entries(stateText).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
           <label className="ticket-check"><input type="checkbox" checked={affectedOnly} onChange={e=>setAffectedOnly(e.currentTarget.checked)} disabled={locked}/> Solo reservas afectadas</label></div>
         <button disabled={locked}>Aplicar filtros</button>
+        <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,true))}}>Limpiar filtros de tickets</button>
       </form>
       <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}.</p>
       {(statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
       {!tickets.length&&!busy?<p>No se encontraron tickets con estos criterios. Consulta otros estados o crea uno nuevo.</p>:
-        <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong><p className="badge">{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
+        <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong>{t.customer_name&&<span> · {t.customer_name}</span>}<p className="badge">{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
           <p>{businessDateLabel(t.pickup_date)} a {businessDateLabel(t.due_date)} · {t.units.length} unidad(es) · {money(t.total)}</p>
           {t.affected&&<p className="notice">Reserva afectada: {t.affected_reasons.map(r=>affectedText[r]??'Revisar disponibilidad').join('; ')}</p>}</div>
           <button type="button" className="ticket-secondary" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
@@ -587,9 +588,9 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <button type="button" className="ticket-secondary" disabled={locked||!selected.length} onClick={()=>{setSelected([]);setPieces({});invalidateSelection()}}>Quitar selección</button></div>
         <fieldset className="ticket-fieldset" disabled={locked} {...invalid('unit_ids')}><legend>Seleccionar unidades disponibles ({selected.length} seleccionadas)</legend>
           {!units.length&&<p>Consulta el calendario para ver las unidades. Si llegaste desde inventario, tu selección se conserva.</p>}
-          {units.map(u=><label key={u.id} className="ticket-check"><input type="checkbox" checked={selected.includes(u.id)} disabled={!u.available&&!selected.includes(u.id)} onChange={e=>{
+          {units.map(u=><label key={u.id} className="ticket-check"><input type="checkbox" checked={selected.includes(u.id)} disabled={(!u.available||u.pricing_ready===false)&&!selected.includes(u.id)} onChange={e=>{
             const checked=e.currentTarget.checked;if(checked&&selected.length===50){setError({message:'El máximo es de 50 unidades.',fields:['unit_ids']});return}
-            if(checked)setUnitInfo(before=>({...before,[u.id]:u}));else {const removed=terms.filter(t=>t.unit_id===u.id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))))}setSelected(before=>checked?[...before,u.id]:before.filter(id=>id!==u.id));invalidateSelection()}}/> {u.sku} · Talla {u.size} · {u.available?'Disponible':('No disponible: '+u.state)}</label>)}
+            if(checked)setUnitInfo(before=>({...before,[u.id]:u}));else {const removed=terms.filter(t=>t.unit_id===u.id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))))}setSelected(before=>checked?[...before,u.id]:before.filter(id=>id!==u.id));invalidateSelection()}}/> {u.sku} · Talla {u.size} · {availability(u)}</label>)}
           {!!selected.length&&<ul className="ticket-selected">{selected.map(id=><li key={id}>{unitTitle(id)}
             <button type="button" className="ticket-secondary" aria-label={'Quitar unidad '+(unitTitle(id))} onClick={()=>{setSelected(before=>before.filter(x=>x!==id));const removed=terms.filter(t=>t.unit_id===id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))));invalidateSelection()}}>Quitar</button></li>)}</ul>}
         </fieldset>

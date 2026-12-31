@@ -4523,6 +4523,11 @@ components:
           $ref: '#/components/schemas/InventoryState'
         physical_state:
           $ref: '#/components/schemas/PhysicalState'
+        pricing_ready:
+          type: boolean
+          description: Existe tarifa vigente para cotizar hoy.
+        model_active:
+          type: boolean
         available:
           type: boolean
         version:
@@ -4571,6 +4576,11 @@ components:
           $ref: '#/components/schemas/InventoryState'
         physical_state:
           $ref: '#/components/schemas/PhysicalState'
+        pricing_ready:
+          type: boolean
+          description: Existe tarifa vigente para cotizar hoy.
+        model_active:
+          type: boolean
         available:
           type: boolean
         version:
@@ -4903,6 +4913,10 @@ components:
           $ref: '#/components/schemas/Version'
         customer_id:
           $ref: '#/components/schemas/UUIDv4'
+        customer_name:
+          type: string
+          maxLength: 120
+          description: Solo listado interno autenticado. Se omite en operaciones persistidas.
         pickup_date:
           $ref: '#/components/schemas/BusinessDate'
         due_date:
