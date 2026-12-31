@@ -1,5 +1,7 @@
 # Registro de cambios y guía de reproducción
 
+> **Corte histórico anterior a la corrección de alcance.** RD07/RD08 se descartaron; las capturas y resultados públicos se conservan sólo como historia. Para el estado vigente consultar [SRS 3.3](../requirements/Atelier_SRS_3.3-redesign.md) y el [informe de cierre de rediseño](cierre-redisenio.md).
+
 Partida 015feaa. Consultar el [CSV](QUALITY_FINDINGS.csv) para severidad, estado y aceptación. Las capturas y mediciones iniciales de revisión corresponden a la web de cf37c8c. Tras la revisión en dos ejes se actualizaron las capturas de siete vistas y el menú con la web de 20d2745. La compatibilidad del cursor se verificó por HTTP. Datos sintéticos y entornos de pruebas separados.
 
 | Punto de control | Prueba que motivó el cambio | Verificación |

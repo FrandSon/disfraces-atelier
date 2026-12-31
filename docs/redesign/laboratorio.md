@@ -21,7 +21,7 @@ python -m pip install -r backend/requirements-dev.txt -r backend/requirements-mi
 
 ## Credenciales y ejecución
 
-Crear dos contraseñas distintas con un gestor local y conservarlas allí. Usar entre 20 y 128 caracteres aleatorios. El seed pide cada contraseña sin eco. En automatización admite DEMO_ADMIN y DEMO_EMPLEADO inyectadas por el gestor. Las cuentas son admin.demo y empleado.demo según la gramática de nombres sin @. El cliente abre Explorar catálogo sin credenciales. Repetir el seed no cambia contraseñas.
+Crear dos contraseñas distintas con un gestor local y conservarlas allí. Usar entre 20 y 128 caracteres aleatorios. El seed pide cada contraseña sin eco. En automatización admite DEMO_ADMIN y DEMO_EMPLEADO inyectadas por el gestor. Las cuentas son admin.demo y empleado.demo según la gramática de nombres sin @. No existe una cuenta o catálogo para visitantes. Repetir el seed no cambia contraseñas.
 
 ```bash
 (cd backend && python -m scripts.seed_demo)
@@ -30,11 +30,11 @@ export APP_AUTH_SECRET="$(openssl rand -hex 32)"
 (cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8023)
 ```
 
-El script usa el rol de ejecución para sembrar cuentas y artículos en una transacción. Para los cinco tickets usa la aplicación en proceso, con sesión temporal, cotización y pagos de laboratorio. Un bloqueo asesor serializa ejecuciones. Los recibos identifican operaciones ya emitidas, el último indica finalización. No editar esos recibos para reiniciar la demo. Una carga nueva requiere otra base limpia. Los UUID y secretos cambian por instalación. La agenda parte de la fecha de Ecuador al crear la muestra. No se generan ventas fiscales, notificaciones externas ni ingresos de la simulación pública.
+El script usa el rol de ejecución para sembrar cuentas y artículos en una transacción. Para los cinco tickets usa la aplicación en proceso, con sesión temporal, cotización y pagos de laboratorio. Un bloqueo asesor serializa ejecuciones. Los recibos identifican operaciones ya emitidas, el último indica finalización. No editar esos recibos para reiniciar la demo. Una carga nueva requiere otra base limpia. Los UUID y secretos cambian por instalación. La agenda parte de la fecha de Ecuador al crear la muestra. No se generan ventas fiscales, notificaciones externas ni ventas comerciales.
 
-## Revisión de los tres recorridos
+## Revisión de los recorridos de acceso y los dos perfiles
 
-1. En acceso público filtrar Época y probar talla, detalle, carrito, desconexión y simulación. Regresar al acceso y comprobar que el carrito se vació.
+1. Sin sesión comprobar acceso, recuperación y diagnóstico. Confirmar ausencia de catálogo, carrito y operaciones internas.
 2. Con empleado.demo consultar Catálogo visual, una unidad y sus fechas. Iniciar un ticket y consultar un alquiler desde Devoluciones. Verificar que no hay acceso a usuarios, auditoría ni compensaciones.
 3. Con admin.demo consultar indicadores para la fecha de carga y la bitácora. Revisar el personal, la versión vigente de una tarifa y la inspección pendiente. La muestra incluye una funda faltante, retención, lavado y reparación.
 4. Para repetir las capturas ejecutar en otra consola local, con DEMO_ADMIN disponible de forma privada y Chromium de Playwright instalado o ATELIER_CHROMIUM definido. El script solo utiliza el puerto 8023 y escribe en una carpeta temporal nueva.
@@ -51,4 +51,6 @@ Usar una base nueva para los identificadores sintéticos de la colección. Ante 
 
 Para incluir axe en ambos anchos ejecutar con AXECHECK=both. El guion comprueba también 844 × 390 y los anchos internos. Para la prueba negativa adicional definir ATELIER_EMPTY_DEMO_TEST apuntando únicamente a otra base local migrada y vacía con prefijo atelier_lab_ y rol app_runtime. Las inserciones de prueba revierten en la transacción.
 
-La comprobación de una muestra repetida compara las cinco tuplas de cliente con su cantidad exacta. Para ejecutar también la regresión con cliente adicional, usar ATELIER_TEST_SEEDED_DEMO exclusivamente con la URL local de la muestra recién sembrada y APP_ENV=local. La transacción de control revierte aun cuando pase la prueba. El mapa de UUID completos se conserva en backend/scripts/demo_models.json. Las etiquetas de ilustración en demoPhotoTags.json usan únicamente un sufijo sintético y no sirven para consultar, autorizar ni identificar una unidad.
+La comprobación de una muestra repetida compara las cinco tuplas de cliente con su cantidad exacta. Para ejecutar también la regresión con cliente adicional, usar ATELIER_TEST_SEEDED_DEMO exclusivamente con la URL local de la muestra recién sembrada y APP_ENV=local. La transacción de control revierte aun cuando pase la prueba. La colección sintética de semilla se conserva en backend/scripts/demo_collection.json (no se incluye en frontend). El mapa de UUID completos se conserva en backend/scripts/demo_models.json. Las etiquetas de ilustración en demoPhotoTags.json usan únicamente un sufijo sintético y no sirven para consultar, autorizar ni identificar una unidad.
+
+Para medir el recorrido interno a 390 px, ejecutar con DEMO_EMPLEADO disponible y la muestra recién creada: `cd frontend && node scripts/performance.cjs 8023`. Las mediciones históricas del visitante no son comparables a esta secuencia autenticada.

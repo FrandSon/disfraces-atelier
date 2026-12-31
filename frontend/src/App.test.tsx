@@ -120,15 +120,19 @@ test('el formato se comprueba al salir y el error desaparece al corregir, sin en
  expect(fetcher.mock.calls.some(c=>c[0]==='/api/v1/auth/login')).toBe(false);
 });
 
-test('ofrece catálogo público y acceso del personal separados',async()=>{
- vi.stubGlobal('fetch',healthResponse(new Response('{}',{status:401})));
+test('el acceso sin sesión sólo ofrece autenticación, recuperación y diagnóstico',async()=>{
+ const fetcher=healthResponse(new Response('{}',{status:401}));
+ vi.stubGlobal('fetch',fetcher);
  render(<App/>);
- fireEvent.click(await screen.findByRole('button',{name:'Explorar catálogo'}));
- expect(await screen.findByRole('heading',{name:'Catálogo de disfraces'})).toBeTruthy();
- expect(screen.queryByLabelText('Usuario')).toBeNull();
+ expect(await screen.findByRole('heading',{name:'Iniciar sesión'})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Explorar catálogo'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Catálogo visual'})).toBeNull();
  expect(screen.queryByRole('navigation')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Acceso del personal'}));
- expect(await screen.findByLabelText('Usuario')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Activar cuenta o recuperar contraseña'}));
+ expect(await screen.findByRole('heading',{name:'Activar cuenta o recuperar acceso'})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Explorar catálogo'})).toBeNull();
+ expect(screen.getByRole('button',{name:'Comprobar conexión'})).toBeTruthy();
+ expect(fetcher.mock.calls.every(([path])=>path.startsWith('/api/v1/auth/'))).toBe(true);
 });
 
 test('el tablero no descarga registros de módulos sin visitar y conserva los visitados',async()=>{

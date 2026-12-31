@@ -109,8 +109,7 @@ main.entry{max-width:none;padding:0}
 .auth-column .field{display:flex;flex-direction:column}
 .auth-help{font-size:.82rem;order:2;margin:.35rem 0 0}
 .auth-column input,.auth-column button[type=submit]{min-height:48px}
-.auth-column>.panel>button,.auth-column .browse{width:100%;margin:.65rem auto;border:0;background:transparent}
-.auth-column .browse{border:1px solid var(--at-line);background:white;margin:1rem 0 0}
+.auth-column>.panel>button{width:100%;margin:.65rem auto;border:0;background:transparent}
 .auth-column .health-panel{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;background:var(--at-accent);border:0;border-radius:0 0 13px 13px;padding:.85rem 1rem;margin:0 calc(-1 * clamp(1rem,3vw,1.65rem));box-shadow:none}
 .health-panel .state{border:0;padding:0;background:none;margin:0;font-size:.86rem;flex:1 1 7rem}
 .health-panel button{font-size:.84rem;padding:.45rem .65rem}
@@ -163,10 +162,6 @@ dl.grid>.notice dd{font-weight:700;font-size:1.5rem}
  .staff .actions:first-child{width:auto}
  nav.navigation>button{flex-wrap:wrap;padding:.45rem}
 }
-.shop .grid{align-items:end}
-.shop .grid label{margin:0;font-weight:550}
-.shop .grid button{min-height:46px}
-.shop .eyebrow{margin-top:1rem}
 .products{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:1.25rem;margin-top:1rem}
 .products article{overflow:hidden;border-radius:var(--at-radius-panel);border:1px solid var(--at-line);background:white;box-shadow:var(--at-shadow);display:flex;flex-direction:column}
 .products article>div{padding:1rem;display:flex;flex-direction:column;flex:1;align-items:start}
@@ -180,9 +175,6 @@ dl.grid>.notice dd{font-weight:700;font-size:1.5rem}
 .angles{margin-top:1rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
 .angles button.secondary{border:2px solid transparent;padding:2px}
 .angles button[aria-pressed=true]{border-color:var(--at-primary)}
-.cart-line{display:flex;align-items:center;flex-wrap:wrap;gap:1rem;border-bottom:1px solid var(--at-line);padding-bottom:.75rem}
-.cart-line img{width:6rem;border-radius:8px}
-.cart-line strong{flex:1 1 11rem}
 @media(min-width:48rem){.product-detail{grid-template-columns:3fr 2fr}}
 dialog.drawer{position:fixed;inset:0 0 0 auto;margin:0;max-width:100vw;width:min(100vw,30rem);height:100dvh;max-height:100dvh;border:0;border-radius:0;overscroll-behavior:contain;padding:1.25rem;padding-bottom:max(1.25rem,env(safe-area-inset-bottom))}
 body:has(.drawer[open]){overflow:hidden}
@@ -269,12 +261,8 @@ main.workspace{padding-bottom:env(safe-area-inset-bottom)}
  .staff-layout [data-active-view]{padding-block:.25rem}
  .atelier-screen{gap:.8rem}
  .atelier-kicker{font-size:.75rem}
- .inventory .atelier-grid,.shop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .inventory .atelier-grid .atelier-field:has(input[type=date]),.shop .grid>:first-child,.shop .grid>button{grid-column:1/-1}
- .shop .grid{gap:.65rem}
- .brand-bar:has(+.shop){gap:.5rem}
- .brand-bar:has(+.shop) button{font-size:.85rem;padding:.5rem}
- .shop .angles{gap:.25rem}
+ .inventory .atelier-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .inventory .atelier-grid .atelier-field:has(input[type=date]){grid-column:1/-1}
  .return-search form button,.registration .atelier-actions button{width:100%}
  .directory .atelier-actions button{flex:auto}
 }

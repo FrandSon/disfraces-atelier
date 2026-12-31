@@ -1,5 +1,7 @@
 # Rediseño · registro recuperable
 
+> **Corte histórico anterior a la corrección de alcance.** RD07/RD08 se descartaron; las capturas y resultados públicos se conservan sólo como historia. Para el estado vigente consultar [SRS 3.3](requirements/Atelier_SRS_3.3-redesign.md) y el [informe de cierre de rediseño](audits/cierre-redisenio.md).
+
 **Corte vigente.** La auditoría posterior a 015feaa trabaja en un checkout separado sobre la rama exacta work/atelier-redesign. [Ir a la entrega](#entrega-de-la-auditoría). La descripción siguiente corresponde al ciclo anterior.
 
 Base 415a310, referencia 4ef8d41 (dos commits, sólo design-reference). El checkout local tiene una rama work que impide crear work/atelier-redesign sin renombrar trabajo ajeno. Se usa redesign-local desde el SHA remoto y refspec explícito HEAD:refs/heads/work/atelier-redesign. Integración exclusiva hacia work/atelier-foundation.
@@ -44,3 +46,7 @@ El crecimiento de pruebas de interfaz alcanzó el límite de solicitudes de prea
 ## Cierre de laboratorio
 
 Código revisado en 20d2745 y suite de navegador en 62104bc. Se aprobaron 58 pruebas backend, 78 frontend y 37 recorridos de navegador. Se omitieron tres casos por proyecto. El [extracto local](audits/evidence/verificacion.txt) incluye las salidas de verificación y el contrato. El comparador decodifica 46 capturas anteriores y 53 actuales. Para reanudar, verificar HEAD y la rama remota work/atelier-redesign, consultar los cinco elementos abiertos del CSV y repetir las pruebas de dispositivo y de aceptación humana. No considerar la evidencia histórica como autorización de entrega.
+
+## Cierre de alcance de rediseño
+
+RD07–08 descartados. Catálogo visual interno y recursos conservados; pruebas nuevas, semilla aislada y revisión independiente en [cierre-redisenio.md](audits/cierre-redisenio.md). Sin merge ni conexión al piloto.

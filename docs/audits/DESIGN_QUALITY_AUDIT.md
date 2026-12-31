@@ -1,5 +1,7 @@
 # Atelier · Auditoría de calidad del diseño
 
+> **Corte histórico anterior a la corrección de alcance.** RD07/RD08 se descartaron; las capturas y resultados públicos se conservan sólo como historia. Para el estado vigente consultar [SRS 3.3](../requirements/Atelier_SRS_3.3-redesign.md) y el [informe de cierre de rediseño](cierre-redisenio.md).
+
 **Candidato para revisión de Sheldon.** El mostrador puede consultar inventario, crear un alquiler, registrar la devolución y liquidar con la API local. El visitante puede explorar la colección y simular una compra. Mantener bloqueada cualquier decisión de venta persistente hasta acordar el contrato de negocio. La verificación de escritorio y navegador móvil no autoriza una publicación ni demuestra aceptación física en Android.
 
 [Comparador de 53 capturas](comparador.html) · [Registro único de hallazgos](QUALITY_FINDINGS.csv) · [Accesibilidad](ACCESSIBILITY_AUDIT.md) · [Cambios y reproducción](UX_IMPROVEMENT_LOG.md) · [Trazabilidad](../traceability.md#extensión-de-revisión-33)

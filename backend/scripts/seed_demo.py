@@ -15,7 +15,7 @@ from app.main import create_app
 from app.security import password_hasher
 from app.settings import Settings
 
-PRODUCTS = Path(__file__).resolve().parents[2] / "frontend/src/screens/collection.json"
+PRODUCTS = Path(__file__).with_name("demo_collection.json")
 CUSTOMERS = tuple((name, f"000000000{i}", f"cliente{i}@example.test")
                   for i, name in enumerate(("Luna Telar", "Sol Botón", "Nube Seda", "Mar Lino", "Alba Hilo")))
 MODEL_IDS = json.loads(Path(__file__).with_name("demo_models.json").read_text())

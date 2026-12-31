@@ -1,6 +1,6 @@
 # Atelier 3.3 · revisión de interfaz y demostración
 
-Propuesta para revisión. [3.2](Atelier_SRS_3.2.md), [RC3](RC3-addendum.md), las reglas monetarias y los ADR continúan vigentes. Se mantienen un local, USD y America/Guayaquil. El [inventario](../redesign/inventario.md) describe la referencia, incluida la separación móvil y escritorio. Cada fila siguiente es un incremento con criterio de aceptación. Los prefijos E y A indican empleado y administrador. P indica visitante sin sesión.
+Propuesta para revisión. [3.2](Atelier_SRS_3.2.md), [RC3](RC3-addendum.md), las reglas monetarias y los ADR continúan vigentes. Se mantienen un local, USD y America/Guayaquil. El [inventario](../redesign/inventario.md) describe la referencia, incluida la separación móvil y escritorio. Cada fila siguiente es un incremento con criterio de aceptación. Los prefijos E y A indican empleado y administrador. P indica personal aún sin sesión, no un tercer rol. El alcance confirmado conserva sólo administrador y empleado. Cliente es una entidad de contacto y alquiler, no una cuenta. RD07 y RD08 se descartan; se mantienen sus IDs como historial de propuesta, no requisitos activos.
 
 | ID y clase | Actor y precondición | Flujo y alternativa | Regla, riesgo y aceptación observable | Prueba |
 |---|---|---|---|---|
@@ -10,8 +10,8 @@ Propuesta para revisión. [3.2](Atelier_SRS_3.2.md), [RC3](RC3-addendum.md), las
 | RD04 · corrección RF-03 | E/A con sesión, red y permisos de la acción | Abrir detalle o alta en panel, validar datos y guardar. Ante conflicto conservar campos y permitir consulta | Prevenir cierre accidental por Escape durante envío. Al cerrar devolver foco. Solo A registra accesorios con reautenticación | redesign, test_catalog |
 | RD05 · ampliación RF-05/06 | E/A con tickets | Filtrar, limpiar, abrir detalle, entregar o inspeccionar según estado. Reconciliar respuestas perdidas | Mostrar nombre solo en listado interno, evitar copiarlo al resultado idempotente. Mantener recibos, UUID para operaciones y versión interna | test_tickets, Tickets.test, rental, keyboard, t11-lost-response |
 | RD06 · ampliación RF-07/08 | A con período válido | Consultar indicadores, avisos derivados, tasas por SKU y auditoría. Sin incidencias omitir aviso. Recuperar consultas fallidas | Evitar doble conteo. Avisos de mantenimiento suman lavandería y reparación. Sin alertas push ni nueva bitácora | ReturnsDashboard.test, DashboardUX.test, test_returns, admin |
-| RD07 · nueva vista | P en acceso | Explorar colección, filtrar sin distinguir tildes, elegir talla, ver fotos y regresar. Limpiar al quedar sin resultados | No hay lectura de API de personal. Tallas ilustrativas, sin identificadores internos ni promesa de stock | Showroom.test, redesign |
-| RD08 · nueva simulación | P con una selección | Añadir por modelo y talla, modificar cantidades y simular. Sin red conservar selección y bloquear escritura. Al salir descartar datos | Importes de ejemplo en centavos. Carrito vacío sin confirmación. Comprobante en memoria sin orden, pago, PII ni reserva | Showroom.test, redesign |
+| RD07 · propuesta descartada | N/A | Sin catálogo público | Sin ruta ni acción de catálogo sin sesión. El catálogo visual interno permanece en RD03 | App.test, redesign |
+| RD08 · propuesta descartada | N/A | Sin carrito, compra, comprobante de venta o cuenta cliente | No se entrega flujo comercial ni se añaden permisos, API o datos de ventas | App.test, redesign, inspección de bundle |
 | RD09 · cambio de entorno de prueba | Responsable con PostgreSQL de laboratorio vacío y migrado | Preparar credenciales locales, sembrar y repetir. Rechazar entorno o destino inesperado | No duplicar tickets, cobros ni auditoría al repetir. Exclusión del runtime y bloqueo local en seed | test_demo, recuentos del handoff |
 
 ## Cobertura y dependencias
@@ -22,15 +22,15 @@ Propuesta para revisión. [3.2](Atelier_SRS_3.2.md), [RC3](RC3-addendum.md), las
 
 ## Matriz efectiva
 
-| Recurso | P / cliente | E | A |
+| Recurso | Sin sesión | E | A |
 |---|---|---|---|
 | Acceso, recuperación y diagnóstico | Sí | Sí | Sí |
-| Colección, carrito y comprobante de demostración | Local | Fuera de sesión | Fuera de sesión |
+| Catálogo visual operativo | Denegado | Sí | Sí |
 | Modelos, unidades, agenda y clientes internos | Denegado | Consulta y altas permitidas por RF-03 | Sí |
 | Retiro definitivo, piezas con costo, versiones tarifarias, gestión de personal | Denegado | Denegado | Según operación y reautenticación |
 | Ticket, reserva, entrega, retorno e incidencia | Denegado | Sí | Sí |
 | Liquidación con baja o compensación financiera | Denegado | Denegado | Con reautenticación |
 | Indicadores y auditoría | Denegado | Denegado | Lectura |
-| Cobros externos, venta efectiva y cuentas de comprador | Sin contrato | Sin contrato | Sin contrato |
+| Comercio público y cuentas de comprador | Fuera de alcance | Fuera de alcance | Fuera de alcance |
 
-El cliente es una experiencia pública. No hay identidad de comprador autenticado, endpoint de pedido ni privilegio de lectura por identificador. Una venta real requiere decidir invitado frente a cuenta, separación de existencias de venta y alquiler, precios, impuestos, cancelación y devolución, prueba de titularidad y retención. Configuración crítica fuera de personal y tarifas, distribución de notificaciones e imágenes de inventario subidas por usuarios permanecen pendientes. Ningún dato original de clientes o personal alimenta la colección estática.
+El cliente es un registro interno del negocio; no inicia sesión ni accede a una interfaz propia. El personal registra alquileres y cobros manuales conforme al SRS 3.2. No se habilitan ventas, carrito, pedidos comerciales ni cuentas de comprador. Las referencias Stitch y la evidencia de la propuesta anterior se preservan para trazabilidad, no como alcance aceptado. La carga sintética permanece aislada en el laboratorio. Las ilustraciones de demostración no representan disponibilidad ni autorización.

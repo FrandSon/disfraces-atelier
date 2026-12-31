@@ -1,5 +1,7 @@
 # Accesibilidad · verificación WCAG 2.2 AA
 
+> **Corte histórico anterior a la corrección de alcance.** RD07/RD08 se descartaron; las capturas y resultados públicos se conservan sólo como historia. Para el estado vigente consultar [SRS 3.3](../requirements/Atelier_SRS_3.3-redesign.md) y el [informe de cierre de rediseño](cierre-redisenio.md).
+
 **Resultado limitado a la muestra.** Se probaron 26 estados a 320, 360, 390, 412, 768, 1024, 1280 y 1440 px con 900 px de alto y a 844 × 390 en horizontal. En 234 combinaciones no se detectó desbordamiento del documento ni de los botones, diálogos, artículos, filas, campos agrupados, etiquetas y títulos visibles inspeccionados. El menú móvil se comprobó además a 390 px. Se incluyeron vistas públicas y de administrador, y escenarios E2E separados de empleado. Ver [comparador](comparador.html) y [registro único](QUALITY_FINDINGS.csv).
 
 Se ejecutó axe en 390 y 1440 para los 26 estados, más el menú móvil, con etiquetas wcag2a, wcag2aa, wcag21a, wcag21aa y wcag22aa. **53 análisis sin infracciones detectadas** en ese conjunto. Después de las correcciones de revisión se repitieron los nueve tamaños para siete vistas y los análisis en ambos anchos más el menú, sin infracciones detectadas. Las pruebas específicas E2E también comprobaron teclado, flujo de rol, superposición de diálogos y reflow. No equivalen a una evaluación completa con lectores de pantalla, a una garantía de tamaño táctil en todos los estados ni a conformidad WCAG.

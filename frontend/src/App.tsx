@@ -1,6 +1,6 @@
 import {Brand} from './Brand';
 import {Drawer,Concealed} from './screens/Drawer';
-import {Menu,X,RefreshCw,KeyRound,LogOut,Shirt,Tickets,Undo2,ChartColumn,Settings,Store} from 'lucide-react';
+import {Menu,X,RefreshCw,KeyRound,LogOut,Shirt,Tickets,Undo2,ChartColumn,Settings} from 'lucide-react';
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {PasswordField,AuthError,RetryFeedback,authFailure,localAuthProblem,newPasswordRules,usernameRules,passwordLength,useRetryWait,type AuthProblem} from './AuthFields';
 import {ApiError,AtelierApi,isLocallySignedOut,type Session} from './api';
@@ -12,7 +12,6 @@ import {TicketsScreen,type TicketEntryContext} from './screens/Tickets';
 import {ReturnsScreen} from './screens/Returns';
 import {DashboardScreen} from './screens/Dashboard';
 
-import Showroom from './screens/Showroom';
 type View='inventory'|'tickets'|'returns'|'dashboard'|'admin';
 const healthText:Record<HealthState,string>={
  ready:'Servidor y base de datos disponibles.',
@@ -31,7 +30,7 @@ function HealthPanel(){
  </section>
 }
 
-function Login({api,onLogin,offline,browse}:{browse:()=>void;api:AtelierApi;onLogin:(s:Session)=>void;offline:boolean}){
+function Login({api,onLogin,offline}:{api:AtelierApi;onLogin:(s:Session)=>void;offline:boolean}){
  const [mode,setMode]=useState<'login'|'reset'>('login');const [busy,setBusy]=useState(false);const [problem,setProblem]=useState<AuthProblem>();const [success,setSuccess]=useState('');
  const retry=useRetryWait();const lock=useRef(false);const form=useRef<HTMLFormElement>(null);
  useEffect(()=>{if(!busy&&problem?.field&&problem.focus)(form.current?.elements.namedItem(problem.field) as HTMLElement|null)?.focus()},[problem,busy]);
@@ -73,7 +72,6 @@ function Login({api,onLogin,offline,browse}:{browse:()=>void;api:AtelierApi;onLo
    {busy&&<p role="status">Comprobando el acceso…</p>}
   </form><button className="secondary" type="button" disabled={busy} onClick={()=>{if(lock.current)return;form.current?.reset();setProblem(undefined);setSuccess('');setMode(mode==='login'?'reset':'login')}}>{mode==='login'?'Activar cuenta o recuperar contraseña':'Volver a iniciar sesión'}</button>
  <HealthPanel/></section>
-  <button className="secondary browse" disabled={busy} onClick={browse}><Store aria-hidden="true"/>Explorar catálogo</button>
  </div></div>
 }
 function PasswordChange({api,onDone,onBusyChange,offline}:{api:AtelierApi;onDone:()=>void;onBusyChange:(busy:boolean)=>void;offline:boolean}){
@@ -104,7 +102,6 @@ const reauthLabels:Record<string,string>={
 };
 
 export default function App(){
- const [shopping,setShopping]=useState(false);
  const [compact,setCompact]=useState(()=>window.matchMedia?.('(min-width:64rem)').matches===false);
  const [expanded,setExpanded]=useState(!compact);
  const badge=useRef<HTMLSpanElement>(null);
@@ -181,7 +178,6 @@ export default function App(){
  const role=session?.role;
  // Cargar al entrar por primera vez y mantener los borradores mientras dure la sesión.
  const loaded=(name:View)=>!session?.must_reset&&(view===name||visited.includes(name));
- if(!session&&shopping)return <Showroom onExit={()=>setShopping(false)}/>;
  const links=[
   ['inventory','Inventario',Shirt],['tickets','Tickets',Tickets],['returns','Devoluciones',Undo2],
   ['dashboard','Tablero y auditoría',ChartColumn],['admin','Administración',Settings]
@@ -200,7 +196,7 @@ export default function App(){
   {offline&&<p className="global-banner" role="status">Sin conexión. No puedes registrar cambios.</p>}
   {notice&&<p className="global-banner" role="status">{notice}</p>}
   {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. El plazo máximo no se amplía. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}
-  {loading?<main id="main"><p role="status">Verificando sesión…</p></main>:!session?<main id="main" className="entry"><Login browse={()=>{setNotice('');setShopping(true)}} api={api} offline={offline} onLogin={accept}/></main>:<main id="main" className="workspace">
+  {loading?<main id="main"><p role="status">Verificando sesión…</p></main>:!session?<main id="main" className="entry"><Login api={api} offline={offline} onLogin={accept}/></main>:<main id="main" className="workspace">
     {logoutBusy&&<p role="status">Cerrando sesión y protegiendo los datos de este dispositivo…</p>}
     {!logoutBusy&&checking&&<section className="panel" role="status"><h1>Sesión protegida</h1><p>Confirma la conexión antes de volver a mostrar datos privados.</p><button type="button" disabled={offline} onClick={()=>void revalidate()}>Verificar sesión</button></section>}
     {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onBusyChange={setChangeBusy} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={()=>setChanging(false)}>Cancelar</button>}</div>}
