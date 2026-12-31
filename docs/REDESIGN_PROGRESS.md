@@ -19,3 +19,5 @@ Base 415a310, referencia 4ef8d41 (dos commits, sólo design-reference). El check
 ## Auditoría posterior a 015feaa
 
 Revisión asistida por IA en work/atelier-redesign. Se conservaron las referencias y se capturaron 23 estados de partida. Primer control ST-06 y parte de ST-04. La semilla solo escribe sobre un laboratorio vacío, verifica identidad, catálogos y recibos al repetirse y asocia fotos por ID sintético. Seis pruebas de guardas en PostgreSQL y dos pasadas sobre una base nueva. Una muestra antigua, alterada o parcial requiere otro laboratorio vacío. Nunca limpiar una base para forzar el proceso.
+
+Segundo control ST-01, ST-05 y ST-09. Fallos reproducidos en Chromium y comprobados tras la corrección con tres regresiones de quality.spec.ts. El alta se conserva solo en memoria y tras la verificación de identidad y rol. Un resultado incierto se consulta por SKU sin repetir el POST. Una coincidencia no demuestra autoría.

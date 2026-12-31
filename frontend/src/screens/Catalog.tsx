@@ -180,7 +180,7 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
     {selected&&<Drawer label="Detalle de unidad" onDismiss={()=>setSelected(null)}>
       <UnitEditor key={selected} id={selected} api={api} role={role} online={online} onClose={()=>setSelected(null)} onSaved={onSaved}/>
     </Drawer>}
-    {creating&&<Drawer label="Nueva unidad" onDismiss={()=>setCreating(false)}>
+    {creating&&<Drawer resume label="Nueva unidad" onDismiss={()=>setCreating(false)}>
       <div className="atelier-record-top"><h2>Nueva unidad</h2><CloseDrawer onClick={()=>setCreating(false)}>Cerrar formulario</CloseDrawer></div>
       <p>Usa un SKU único por unidad. Solo el administrador puede registrar accesorios.</p>
       <CreateUnit api={api} role={role} online={online} models={models} onSaved={onSaved}/>
@@ -205,7 +205,18 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
   const [model,setModel]=useState(''),[sku,setSku]=useState(''),[size,setSize]=useState('');
   const [pieces,setPieces]=useState<{key:number;draft:PieceDraft}[]>([]);const nextKey=useRef(0);
   const mutation=useMutation();
+  const [uncertain,setUncertain]=useState(false);
+  const [found,setFound]=useState(false);
+  function reconcile(){
+    void mutation.run(async()=>{
+      const result=await api.request<{items:Unit[]}>(withQuery('/units',{sku,limit:1}));
+      const exists=result.items.some(item=>item.sku===sku);
+      setFound(exists);setUncertain(exists);
+      if(exists)await onSaved();
+    },'Consulta de inventario completada.');
+  }
   function submit(e:FormEvent){e.preventDefault();
+    if(uncertain)return;
     if(!model||!size.trim()||!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(sku)){mutation.setError(localProblem('Verifica SKU, modelo y talla.'));return;}
     const parsed=pieces.map(p=>piecePayload(p.draft));
     const bad=parsed.findIndex(p=>p===null);
@@ -218,12 +229,20 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
     const duplicate=names.findIndex((name,i)=>names.indexOf(name)!==i);
     if(duplicate>=0){mutation.setError(localProblem('Otro accesorio usa este nombre. Usa un nombre diferente para identificarlo.','components.'+duplicate+'.name'));return;}
     if(role!=='administrador'&&pieces.length){mutation.setError(localProblem('Solo el administrador registra accesorios.'));return;}
-    void mutation.run(()=>api.request('/units',{method:'POST',body:{sku,model_id:model,size:size.trim(),components:parsed},...(parsed.length?{reauthPurpose:'createUnit'}:{})}),'Unidad registrada.',async()=>{setSku('');setSize('');setPieces([]);await onSaved();});
+    void mutation.run(async()=>{
+      try{
+        return await api.request('/units',{method:'POST',body:{sku,model_id:model,size:size.trim(),components:parsed},...(parsed.length?{reauthPurpose:'createUnit'}:{})});
+      }catch(e){
+        const {status,code}=problem(e);
+        if(code!=='cancelled'&&(!status||status>=500||status===408))setUncertain(true);
+        throw e;
+      }
+    },'Unidad registrada.',async()=>{setSku('');setSize('');setPieces([]);await onSaved();});
   }
-  return <form onSubmit={submit}><fieldset disabled={!online||mutation.busy}>
+  return <form onSubmit={submit}><fieldset disabled={!online||mutation.busy||uncertain}>
     <div className="atelier-grid">
       <Field label="SKU de la unidad" name="sku" error={mutation.error} hint="Letras mayúsculas, números, guion o guion bajo.">{a=><input {...a} required maxLength={40} pattern="[A-Z0-9][A-Z0-9_\-]{0,39}" value={sku} onChange={e=>setSku(e.target.value.toUpperCase())}/>}</Field>
-      <ModelPicker models={models} value={model} onChange={setModel} error={mutation.error} onlyActive disabled={!online||mutation.busy}/>
+      <ModelPicker models={models} value={model} onChange={setModel} error={mutation.error} onlyActive disabled={!online||mutation.busy||uncertain}/>
       <Field label="Talla de la unidad" name="size" error={mutation.error}>{a=><input {...a} required maxLength={30} value={size} onChange={e=>setSize(e.target.value)}/>}</Field>
     </div>
     {role==='administrador'?<>
@@ -232,7 +251,14 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
       <div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={pieces.length>=100} onClick={()=>setPieces(old=>[...old,{key:nextKey.current++,draft:emptyPiece()}])}>Añadir accesorio</button></div>
     </>:<p className="atelier-warning">Registra únicamente unidades que no incluyen accesorios. Solicita al administrador el registro y valoración de piezas antes de ofrecerlas.</p>}
     <div className="atelier-actions"><button type="submit">{mutation.busy?'Registrando…':'Registrar unidad'}</button></div>
-  </fieldset><Notice error={mutation.error} success={mutation.success}/></form>;
+  </fieldset><Notice error={mutation.error} success={mutation.success}/>
+    {uncertain&&<div role="status" className="atelier-warning">
+      {found?<p>{sku} ya figura en el inventario. Cierra el formulario y revisa los detalles antes de continuar.</p>:
+        <><p>El alta pudo completarse. Consulta el SKU antes de volver a enviar.</p>
+        <button type="button" disabled={!online||mutation.busy} onClick={reconcile}>Comprobar SKU</button></>}
+    </div>}
+    {!uncertain&&mutation.success==='Consulta de inventario completada.'&&<p role="status">El SKU todavía no figura en el inventario. Puedes volver a intentarlo con el mismo código.</p>}
+  </form>;
 }
 
 function UnitEditor({id,api,role,online,onClose,onSaved}:{id:string;api:ApiClient;role:Role;online:boolean;onClose:()=>void;onSaved:()=>Promise<void>}){

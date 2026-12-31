@@ -1,3 +1,4 @@
+import {openNavigation} from './navigation';
 import {test,expect} from '@playwright/test';
 
 // Laboratorio loopback desechable: confirmar una mutación real, perder sólo la respuesta.
@@ -28,6 +29,7 @@ test('T11 recovery after the server committed but the response was lost',async({
   await page.getByLabel('Usuario').fill(username!);
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await openNavigation(page);
   await page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).click();
   await page.getByRole('button',{name:'Nuevo ticket',exact:true}).click();
   const customer=page.getByLabel('Cliente registrado');

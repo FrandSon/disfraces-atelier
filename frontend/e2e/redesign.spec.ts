@@ -1,3 +1,4 @@
+import {openNavigation} from './navigation';
 import {expect,test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -32,9 +33,11 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
  const menu=page.getByRole('button',{name:'Menú principal'});
- await menu.click();
+ await openNavigation(page);
+ if(await page.getByRole('dialog').isVisible())await page.keyboard.press('Escape');
+ else await menu.click();
  await expect(page.getByRole('navigation')).toHaveCount(0);
- await menu.click();
+ if(await menu.getAttribute('aria-haspopup')!=='dialog')await menu.click();
  const open=page.getByRole('button',{name:'Nueva unidad'});
  await open.click();
  const dialog=page.getByRole('dialog',{name:'Nueva unidad'});

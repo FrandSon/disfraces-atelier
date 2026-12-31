@@ -1,3 +1,4 @@
+import {openNavigation} from './navigation';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -9,10 +10,12 @@ test('real employee login, accessible inventory, no admin access, logout and rel
   await page.getByLabel('Usuario').fill(username!);
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
-  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
-  await expect(page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Inventario',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
+  await openNavigation(page);
+  await expect(page.getByRole('navigation').getByRole('button',{name:'Inventario',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Administración',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Tablero y auditoría'})).toHaveCount(0);
+  await page.keyboard.press('Escape');
   const denied=await page.request.get('/api/v1/audit');
   expect(denied.status()).toBe(403);
   const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
@@ -33,7 +36,7 @@ test('offline signout purges local UI and does not restore old session after rel
   await page.getByLabel('Usuario').fill(username!);
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
-  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   await page.evaluate(async()=>{await navigator.serviceWorker.ready});
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
   expect(await page.evaluate(async()=>{
@@ -56,7 +59,7 @@ test('offline signout purges local UI and does not restore old session after rel
   // Login after offline logout must explicitly revoke the previous cookie session first.
   await page.getByLabel('Usuario').fill(username!);await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
-  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   await page.getByRole('button',{name:'Cerrar sesión'}).click();
 });
 
@@ -68,7 +71,7 @@ test('local idle expiry hides all private screens and does not silently reauthen
   await page.getByLabel('Usuario').fill(username!);
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   // Let the initial real API reads finish before moving the client clock.
   await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -86,7 +89,7 @@ test('restored page masks data until valid online session check',async({page,con
   await page.getByLabel('Usuario').fill(username!);
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   // Exercise BFCache event handlers explicitly; not a claim that Chromium
   // actually used its back/forward cache in this headless context.
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
@@ -95,7 +98,7 @@ test('restored page masks data until valid online session check',async({page,con
   await expect(page.getByRole('heading',{name:'Sesión protegida'})).toBeVisible();
   await expect(page.getByRole('navigation')).not.toBeVisible();
   await context.setOffline(false);
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   await page.getByRole('button',{name:'Cerrar sesión'}).click();
   await expect(page.getByRole('navigation')).toHaveCount(0);
 });
@@ -112,11 +115,12 @@ test('a tab cannot use a different account session created in another tab',async
   // login: its shared cookie must not allow stale UI to read or mutate as admin.
   const other=await context.newPage();
   await other.goto('/');
-  await expect(other.getByRole('navigation')).toBeVisible();
+  await expect(other.getByRole('button',{name:'Menú principal'})).toBeVisible();
   await other.getByRole('button',{name:'Cerrar sesión'}).click();
   await other.getByLabel('Usuario').fill(username!+'-admin');
   await other.getByLabel('Contraseña',{exact:true}).fill(password!);
   await other.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await openNavigation(other);
   await expect(other.getByRole('button',{name:'Administración'})).toBeVisible();
   await page.bringToFront();
   // Emulate the restore signal when headless Chromium reports both tabs visible.
@@ -151,6 +155,6 @@ test('an in-flight session check cannot reveal a newer concealed page',async({pa
   await expect(page.getByRole('navigation')).not.toBeVisible();
   await page.unrouteAll({behavior:'wait'});
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   await page.getByRole('button',{name:'Cerrar sesión'}).click();
 });

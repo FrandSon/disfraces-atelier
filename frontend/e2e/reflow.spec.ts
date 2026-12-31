@@ -1,3 +1,4 @@
+import {openNavigation} from './navigation';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -12,7 +13,7 @@ test('admin views at 320px support enlarged text and user spacing',async({page},
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
   const nav=page.getByRole('navigation');
-  await expect(nav).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   const names=['Inventario','Tickets','Devoluciones','Tablero y auditoría','Administración'];
   for(const css of [
     ':root{font-size:200%!important}',
@@ -21,14 +22,16 @@ test('admin views at 320px support enlarged text and user spacing',async({page},
   ]){
     const stylesheet=await page.addStyleTag({content:css});
     for(const name of names){
-      await nav.getByRole('button',{name,exact:true}).click();
-      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+      await openNavigation(page);
       const overflow=await nav.getByRole('button').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).length);
       expect(overflow,name).toBe(0);
+      await nav.getByRole('button',{name,exact:true}).click();
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
     }
     await stylesheet.evaluate(el=>el.remove());
   }
   for(const name of names){
+    await openNavigation(page);
     await nav.getByRole('button',{name,exact:true}).click();
     const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
     expect(results.violations.filter(v=>v.impact==='critical'||v.impact==='serious'),name).toEqual([]);

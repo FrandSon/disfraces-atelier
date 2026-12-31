@@ -1,3 +1,4 @@
+import {openNavigation} from './navigation';
 import {test,expect,type Page} from '@playwright/test';
 
 // Dos sesiones HTTP verdaderas y una unidad alternativa compatible. No mocks/interceptación.
@@ -16,6 +17,7 @@ test('a committed conflicting reservation preserves draft and requotes a compati
     await p.getByLabel('Usuario').fill(operator);
     await p.getByLabel('Contraseña',{exact:true}).fill(password!);
     await p.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+    await openNavigation(p);
     await p.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).click();
     await p.getByRole('button',{name:'Nuevo ticket',exact:true}).click();
     const customer=p.getByLabel('Cliente registrado');

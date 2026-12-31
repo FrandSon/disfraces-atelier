@@ -1,5 +1,6 @@
 import {Brand} from './Brand';
-import {Menu,RefreshCw,KeyRound,LogOut,Shirt,Tickets,Undo2,ChartColumn,Settings,Store} from 'lucide-react';
+import {Drawer,Concealed} from './screens/Drawer';
+import {Menu,X,RefreshCw,KeyRound,LogOut,Shirt,Tickets,Undo2,ChartColumn,Settings,Store} from 'lucide-react';
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {PasswordField,AuthError,RetryFeedback,authFailure,localAuthProblem,newPasswordRules,usernameRules,passwordLength,useRetryWait,type AuthProblem} from './AuthFields';
 import {ApiError,AtelierApi,isLocallySignedOut,type Session} from './api';
@@ -104,7 +105,16 @@ const reauthLabels:Record<string,string>={
 
 export default function App(){
  const [shopping,setShopping]=useState(false);
- const [expanded,setExpanded]=useState(true);
+ const [compact,setCompact]=useState(()=>window.matchMedia?.('(min-width:64rem)').matches===false);
+ const [expanded,setExpanded]=useState(!compact);
+ const badge=useRef<HTMLSpanElement>(null);
+ useEffect(()=>{
+   const media=window.matchMedia?.('(min-width:64rem)');
+   if(!media)return;
+   const resize=()=>{setCompact(!media.matches);setExpanded(media.matches)};
+   media.addEventListener('change',resize);
+   return()=>media.removeEventListener('change',resize);
+ },[]);
  const api=useMemo(()=>new AtelierApi(),[]);
  const [session,setSession]=useState<Session|null>(null);const [loading,setLoading]=useState(true);const [offline,setOffline]=useState(!navigator.onLine);
  const [notice,setNotice]=useState('');const [view,setView]=useState<View>('inventory');const [unit,setUnit]=useState<TicketEntryContext|undefined>();const [detailRequest,setDetailRequest]=useState<{ticketId:string}|undefined>();const [ticket,setTicket]=useState<string|undefined>();const [changing,setChanging]=useState(false);
@@ -118,7 +128,7 @@ export default function App(){
    const resume=prompt.current;prompt.current=null;setReauthPurpose(null);resume?.(null);
    api.clearLocal();void clearPwaPrivateCaches();setSession(null);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChanging(false);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
  },[api]);
- const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setExpanded(true);setView(s.role==='administrador'?'dashboard':'inventory');setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('');setChanging(s.must_reset)},[]);
+ const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setExpanded(window.matchMedia?.('(min-width:64rem)').matches!==false);setView(s.role==='administrador'?'dashboard':'inventory');setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('');setChanging(s.must_reset)},[]);
  useEffect(()=>{let active=true;api.setActivityListener(()=>{if(active){lastActivity.current=Date.now();setActivityTick(t=>t+1);setIdleWarning(false)}});api.setSessionLost(()=>{if(active)clear('Tu sesión no es válida. Vuelve a iniciar sesión.')});api.setReauthPrompt(purpose=>new Promise(resolve=>{if(prompt.current){resolve(null);return}invoker.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReauthProblem(undefined);prompt.current=resolve;setReauthPurpose(purpose)}));
  api.restore().then(s=>{if(active&&s)accept(s)}).catch(()=>{if(active)setNotice('No se pudo confirmar la sesión. Puedes iniciar sesión de nuevo.')}).finally(()=>{if(active)setLoading(false)});
  return()=>{active=false;api.setActivityListener(()=>{});api.setSessionLost(()=>{});api.setReauthPrompt(async()=>null);if(prompt.current){prompt.current(null);prompt.current=null}};
@@ -131,16 +141,18 @@ export default function App(){
    setChecking(true);
    if(document.visibilityState!=='visible'||!navigator.onLine)return;
    const epoch=sessionEpoch.current;const conceal=concealEpoch.current;
-   try{const current=await api.request<Session>('/auth/me');if(epoch===sessionEpoch.current&&conceal===concealEpoch.current&&document.visibilityState==='visible'){if(isLocallySignedOut()){clear('Tu sesión ha expirado.');return}setSession(current);if(current.role!==session.role)setView(current.role==='administrador'?'dashboard':'inventory');setChecking(false)}}
+   try{const current=await api.request<Session>('/auth/me');if(epoch===sessionEpoch.current&&conceal===concealEpoch.current&&document.visibilityState==='visible'){if(isLocallySignedOut()||current.user_id!==session.user_id||current.role!==session.role||current.must_reset!==session.must_reset){clear('Tu sesión ha cambiado. Vuelve a iniciar sesión.');return}
+     setSession({...current,username:session.username});setChecking(false)}}
    catch(e){if(epoch!==sessionEpoch.current)return;if(e instanceof ApiError&&e.status===401)clear('Tu sesión ha expirado.');else setNotice('No se pudo verificar la sesión. Comprueba la conexión.')}
  },[api,clear,session]);
  useEffect(()=>{if(!session)return;
    const hide=()=>{
      concealEpoch.current++;
+     if(badge.current)badge.current.hidden=true;
      if(privateArea.current)privateArea.current.hidden=true;
      document.querySelectorAll<HTMLElement>('[data-private-pass]').forEach(el=>{el.hidden=true;el.querySelector('form')?.reset()});
      // Close top-layer dialogs synchronously before a possible BFCache snapshot.
-     privateArea.current?.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(node=>{node.dispatchEvent(new Event('cancel',{cancelable:true}));node.close()});
+     privateArea.current?.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(node=>{if(!node.hasAttribute('data-resume'))node.dispatchEvent(new Event('cancel',{cancelable:true}));node.close()});
      dialog.current?.querySelector('form')?.reset();if(dialog.current?.open)dialog.current.close();
      setChecking(true);if(prompt.current){const cb=prompt.current;prompt.current=null;setReauthProblem(undefined);setReauthPurpose(null);cb(null)}
    };
@@ -166,11 +178,17 @@ export default function App(){
   ['inventory','Inventario',Shirt],['tickets','Tickets',Tickets],['returns','Devoluciones',Undo2],
   ['dashboard','Tablero y auditoría',ChartColumn],['admin','Administración',Settings]
  ] as const;
+ const navigation=<nav id="navigation" hidden={!expanded} aria-label="Navegación principal" className="navigation">
+      {links.map(([id,label,Icon],index)=>index>=3&&role!=='administrador'?null:
+       <button key={id} className={view===id?'selected':'secondary'} type="button" aria-current={view===id?'page':undefined} onClick={()=>{if(compact)setExpanded(false);setView(id)}}>
+        <Icon aria-hidden="true"/>{label}
+       </button>)}
+    </nav>;
  return <>
   <a className="skip" href="#main">Saltar al contenido</a>
   {session&&<header className="brand-bar staff"><div className="actions">
-    {!changing&&!session.must_reset&&!checking&&!logoutBusy&&<button type="button" className="secondary" aria-label="Menú principal" aria-expanded={expanded} aria-controls="navigation" onClick={()=>setExpanded(!expanded)}><Menu aria-hidden="true"/></button>}
-    <Brand/></div><div className="actions"><span className="badge">{!checking&&!logoutBusy&&session.username&&<>{session.username} · </>}{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/><span>Cambiar contraseña</span></button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/><span>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</span></button></div></header>}
+    {!changing&&!session.must_reset&&!checking&&!logoutBusy&&<button type="button" className="secondary" aria-label="Menú principal" aria-expanded={expanded} aria-controls={!compact||expanded?"navigation":undefined} aria-haspopup={compact?"dialog":undefined} onClick={()=>setExpanded(!expanded)}><Menu aria-hidden="true"/></button>}
+    <Brand/></div><div className="actions"><span className="badge" ref={badge} hidden={checking||logoutBusy}>{!checking&&!logoutBusy&&session.username&&<>{session.username} · </>}{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/><span>Cambiar contraseña</span></button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/><span>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</span></button></div></header>}
   {offline&&<p className="global-banner" role="status">Sin conexión. No puedes registrar cambios.</p>}
   {notice&&<p className="global-banner" role="status">{notice}</p>}
   {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. El plazo máximo no se amplía. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}
@@ -179,16 +197,18 @@ export default function App(){
     {!logoutBusy&&checking&&<section className="panel" role="status"><h1>Sesión protegida</h1><p>Confirma la conexión antes de volver a mostrar datos privados.</p><button type="button" disabled={offline} onClick={()=>void revalidate()}>Verificar sesión</button></section>}
     {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onBusyChange={setChangeBusy} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={()=>setChanging(false)}>Cancelar</button>}</div>}
     <div className="staff-layout" ref={privateArea} hidden={logoutBusy||checking||changing||session.must_reset}>
-    <nav id="navigation" hidden={!expanded} aria-label="Navegación principal" className="navigation">
-      {links.map(([id,label,Icon],index)=>index>=3&&role!=='administrador'?null:
-       <button key={id} className={view===id?'selected':'secondary'} type="button" aria-current={view===id?'page':undefined} onClick={()=>setView(id)}>
-        <Icon aria-hidden="true"/>{label}
-       </button>)}
-    </nav>
+    {compact?expanded&&!checking&&!changing&&!session.must_reset&&!logoutBusy&&
+      <Drawer label="Navegación" onDismiss={()=>setExpanded(false)}>
+       <div className="atelier-record-top"><Brand/><button type="button" className="secondary" aria-label="Cerrar menú" onClick={()=>setExpanded(false)}><X aria-hidden="true"/></button></div>
+       <p>{session.username} · {role==='administrador'?'Administrador':'Empleado'}</p>
+       {navigation}
+      </Drawer>:navigation}
+    <Concealed.Provider value={checking||logoutBusy||changing||session.must_reset}>
     <div hidden={view!=='inventory'} data-active-view={view==='inventory'}><CatalogScreen api={api} role={session.role} activeView={view==='inventory'&&!logoutBusy&&!checking&&!changing&&!session.must_reset} onTicket={id=>{setUnit(id);setView('tickets')}}/></div>
     <div hidden={view!=='tickets'} data-active-view={view==='tickets'}><TicketsScreen api={api} role={session.role} entryContext={unit} detailRequest={detailRequest} onReturn={id=>{setTicket(id);setView('returns')}}/></div>
     <div hidden={view!=='returns'} data-active-view={view==='returns'}><ReturnsScreen api={api} role={session.role} initialTicketId={ticket}/></div>
     {role==='administrador'&&<><div hidden={view!=='dashboard'} data-active-view={view==='dashboard'}><DashboardScreen api={api} role={session.role} onOpenTicket={id=>{setDetailRequest({ticketId:id});setView('tickets')}}/></div><div hidden={view!=='admin'} data-active-view={view==='admin'}><AdminScreen api={api} role={session.role} currentUserId={session.user_id} activeView={view==='admin'&&!logoutBusy&&!checking&&!changing&&!session.must_reset}/></div></>}
+    </Concealed.Provider>
     </div>
   </main>}
   <dialog ref={dialog} aria-labelledby="reauth-title" aria-describedby="reauth-purpose" onCancel={e=>{e.preventDefault();resolvePrompt(null)}}><h2 id="reauth-title">Confirma tu identidad</h2><p id="reauth-purpose">Por seguridad, confirma tu contraseña actual para {reauthLabels[reauthPurpose??'']??'autorizar esta operación sensible'}.</p><form className="stack" noValidate onSubmit={e=>{e.preventDefault();if(!prompt.current)return;const value=String(new FormData(e.currentTarget).get('password')??'');if(passwordLength(value)>128||!value){setReauthProblem({field:'password',text:'Introduce una contraseña de 1 a 128 caracteres.'});document.getElementById('reauth-password')?.focus();return}e.currentTarget.reset();resolvePrompt(value)}}>

@@ -177,12 +177,18 @@ summary:focus-visible{outline:3px solid var(--at-ink)}
  .staff .actions{width:auto}
  .staff .actions button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .staff .actions button{flex:none}
- .staff .badge{font-size:.74rem;max-width:12rem}
- .staff{padding-block:.35rem}
+ .staff .badge{display:none}
+ .staff{padding-block:max(.35rem,env(safe-area-inset-top)) .35rem}
  .staff .brand{font-size:1.35rem}
  .staff .brand svg{width:22px}
- nav.navigation button{font-size:.8rem}
- nav.navigation>button{flex:1 1 7rem}
+ nav.navigation button{font-size:1rem}
+ nav.navigation>button{flex:none}
  .atelier-selector button[aria-pressed]{font-size:.88rem;padding:.4rem}
  .atelier-selector{gap:.2rem}
 }
+
+.staff{padding-inline:max(.75rem,env(safe-area-inset-left)) max(.75rem,env(safe-area-inset-right))}
+.staff button.secondary{min-width:var(--at-control-min)}
+dialog.drawer:has(nav){inset:0 auto 0 0;width:min(90vw,22rem);padding:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+.drawer nav.navigation{display:grid;grid-template-columns:minmax(0,1fr);border:none;padding:0;margin-top:1.25rem}
+.drawer nav.navigation button{justify-content:start;text-align:left;flex-wrap:nowrap;padding:.65rem}

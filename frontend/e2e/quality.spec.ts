@@ -1,0 +1,56 @@
+import {expect,test} from '@playwright/test';
+
+test.beforeEach(async({page})=>{
+ const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
+ test.skip(!username||!password,'Laboratorio aislado');
+ await page.goto('/');
+ await page.getByLabel('Usuario').fill(username!);
+ await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+ await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Nueva unidad'})).toBeVisible();
+});
+
+test('oculta identidad y panel de inmediato y conserva el borrador al verificar',async({page})=>{
+ await page.getByRole('button',{name:'Nueva unidad'}).click();
+ const field=page.getByLabel('SKU de la unidad');
+ await field.fill('AT-ESPERA');
+ const visible=await page.evaluate(()=>{
+  window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+  return [!!document.querySelector('.staff .badge')?.getClientRects().length,!!document.querySelector('dialog[open]')];
+ });
+ expect(visible).toEqual([false,false]);
+ await expect(page.getByText('Sesión protegida')).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+ await expect(field).toBeVisible();
+ await expect(field).toHaveValue('AT-ESPERA');
+});
+
+test('barra compacta, navegación modal y retorno de foco',async({page})=>{
+ await page.setViewportSize({width:320,height:568});
+ const menu=page.getByRole('button',{name:'Menú principal'});
+ await expect(menu).toHaveAttribute('aria-expanded','false');
+ expect((await page.locator('.staff').boundingBox())!.height).toBeLessThanOrEqual(58);
+ await menu.click();
+ await expect(page.getByRole('dialog').getByRole('navigation')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(menu).toBeFocused();
+ await expect(page.getByRole('navigation')).toHaveCount(0);
+});
+
+test('respuesta de alta perdida exige verificar el SKU antes de repetir',async({page})=>{
+ await page.getByRole('button',{name:'Nueva unidad'}).click();
+ const panel=page.getByRole('dialog');
+ const sku='AT-PERDIDO';
+ await panel.getByLabel('SKU de la unidad').fill(sku);
+ await panel.getByLabel('Modelo').selectOption({index:1});
+ await panel.getByLabel('Talla de la unidad').fill('S');
+ let posts=0;
+ await page.route('**/api/v1/units',route=>{posts++;return route.abort()});
+ await page.route('**/api/v1/units?sku=AT-PERDIDO*',route=>route.fulfill({json:{items:[{sku}],next_cursor:null}}));
+ const submit=panel.getByRole('button',{name:'Registrar unidad'});
+ await submit.click();
+ await panel.getByRole('button',{name:'Comprobar SKU'}).click();
+ await expect(panel.getByText(/ya figura en el inventario/)).toBeVisible();
+ await expect(submit).toBeDisabled();
+ expect(posts).toBe(1);
+});

@@ -1,3 +1,4 @@
+import {openNavigation} from './navigation';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -9,11 +10,12 @@ test('real administrator dashboard, personnel reauth and private audit',async({p
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
-  await expect(nav).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   await page.getByRole('button',{name:'Consultar indicadores'}).click();
   await expect(page.getByRole('heading',{name:'Indicadores del período'})).toBeVisible();
   await page.getByRole('button',{name:'Consultar bitácora'}).click();
   await expect(page.getByText('Inicio de sesión · Éxito').first()).toBeVisible();
+  await openNavigation(page);
   await nav.getByRole('button',{name:'Administración'}).click();
   await page.getByLabel('Nuevo nombre de usuario').fill(username!+(info.project.name==='mobile-320'?'-new-m':'-new-d'));
   await page.getByRole('checkbox',{name:'Confirmo la creación de esta cuenta.'}).check();
@@ -31,7 +33,7 @@ test('real administrator dashboard, personnel reauth and private audit',async({p
   const proof=page.waitForResponse(r=>r.url().endsWith('/api/v1/auth/reauthenticate')&&r.request().method()==='POST');
   await dialog.getByRole('button',{name:'Confirmar',exact:true}).click();
   expect((await proof).status()).toBe(403);
-  await expect(nav).toBeVisible();
+  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   await expect(page.getByLabel('Nuevo nombre de usuario')).toHaveValue(username!+(info.project.name==='mobile-320'?'-new-m':'-new-d'));
   await expect(page.getByRole('button',{name:'Crear cuenta',exact:true})).toBeEnabled();
   await page.getByRole('button',{name:'Crear cuenta',exact:true}).click();

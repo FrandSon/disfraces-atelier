@@ -1,3 +1,4 @@
+import {openNavigation} from './navigation';
 import {test,expect} from '@playwright/test';
 
 test('real direct rental, missing piece and deposit settlement through UI',async({page},info)=>{
@@ -8,6 +9,7 @@ test('real direct rental, missing piece and deposit settlement through UI',async
   await page.getByLabel('Usuario').fill(username!);await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
+  await openNavigation(page);
   await nav.getByRole('button',{name:'Tickets',exact:true}).click();
   await page.getByRole('button',{name:'Nuevo ticket',exact:true}).click();
   const customer=page.getByLabel('Cliente registrado');
