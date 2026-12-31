@@ -66,7 +66,7 @@ final class ApiPolicy {
         get("/models", "category,cursor,limit"),
         write("POST", "/models", false, null, false),
         write("PATCH", "/models/{id}", false, "updateModel", true),
-        get("/units", "sku,size,category,state,from,to,cursor,limit"),
+        get("/units", "model_id,sku,size,category,state,from,to,cursor,limit"),
         write("POST", "/units", false, "createUnit", false),
         get("/units/{id}", ""),
         write("PATCH", "/units/{id}", false, "updateUnit", false),

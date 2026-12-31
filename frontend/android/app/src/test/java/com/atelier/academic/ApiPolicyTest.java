@@ -43,6 +43,7 @@ public class ApiPolicyTest {
     }
 
     @Test public void allowOnlyDeclaredUniqueQueryKeys() {
+        assertNotNull(ApiPolicy.find("GET","/api/v1/units?model_id=13f27a11-436a-4f69-b548-f4da41bdbf71"));
         assertNotNull(ApiPolicy.find("GET","/api/v1/units?size=M&category=Danza%20moderna&limit=25"));
         assertNull(ApiPolicy.find("GET","/api/v1/units?limit=1&limit=2"));
         assertNull(ApiPolicy.find("GET","/api/v1/units?unknown=1"));

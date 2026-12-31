@@ -104,3 +104,15 @@ it('revalida la confirmación de edición al cambiar un valor de modelo',async()
   fireEvent.change(screen.getByLabelText('Nombre',{exact:true}),{target:{value:'Capa nueva'}});
   expect(button.disabled).toBe(true);
 });
+
+it('vincula el catálogo visual al modelo real y a la disponibilidad de su unidad',async()=>{
+ const request=vi.fn(async(path:string)=>({next_cursor:null,items:path.startsWith('/models')?
+  [{id:'m1',name:'Capa de prueba',category:'Época',active:true}]:
+  path.includes('model_id=m1')?[{id:'u1',sku:'PRUEBA',model_id:'m1',available:true,size:'M',state:'disponible',physical_state:'disponible'}]:[]}));
+ const onTicket=vi.fn();
+ render(<CatalogScreen role="empleado" api={{request} as unknown as ApiClient} onTicket={onTicket}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Catálogo visual'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Ver modelo Capa de prueba'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Añadir a ticket: PRUEBA'}));
+ expect(onTicket).toHaveBeenCalledWith({unitId:'u1',modelId:'m1',sku:'PRUEBA',size:'M'});
+});

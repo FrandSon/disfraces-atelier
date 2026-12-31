@@ -1519,6 +1519,11 @@ paths:
       - RS-06
       x-reject-unknown-query: true
       parameters:
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
       - name: sku
         in: query
         required: false

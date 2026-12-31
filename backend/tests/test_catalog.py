@@ -105,6 +105,15 @@ def test_catalog_permissions_versions_and_calendar_with_real_pg():
                 response = await client.post(base + "/units", headers=E, json=unit)
                 assert response.status_code == 201 and response.json()["version"] == 1
                 uid = response.json()["id"]
+                units_url = base + "/units"
+                assert (await client.get(units_url, params={"model_id": mid})).status_code == 401
+                for headers in (E,A):
+                    selected = await client.get(units_url, headers=headers, params={"model_id": mid})
+                    assert selected.status_code == 200
+                    assert [u["id"] for u in selected.json()["items"]] == [uid]
+                    other = await client.get(units_url, headers=headers, params={"model_id": second.json()["id"]})
+                    assert other.json()["items"] == []
+                    assert (await client.get(units_url, headers=headers, params={"model_id":"bad"})).status_code == 422
                 assert (await client.post(base + "/units", headers=E, json=unit)).status_code == 409
                 piece = {"name": "Capa", "expected_qty": 2, "condition": "bueno", "replacement_cost": "12.30"}
                 assert (await client.post(base + "/units", headers=E,

@@ -1,3 +1,5 @@
+import {VisualCatalog} from './VisualCatalog';
+import {normalize} from './Gallery';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {ApiClient,Role} from '../api';
 import type {TicketEntryContext} from './Tickets';
@@ -11,10 +13,11 @@ type Customer=Omit<CustomerSummary,'masked_phone'>&{phone:string;email:string|nu
 type PieceDraft={name:string;expected_qty:string;condition:string;replacement_cost:string};
 const emptyPiece=():PieceDraft=>({name:'',expected_qty:'1',condition:'bueno',replacement_cost:''});
 const initialFilters={sku:'',size:'',category:'',state:'',from:'',to:''};
-type Choice='inventory'|'models'|'customers';
+type Choice='visual'|'inventory'|'models'|'customers';
 
 export function CatalogScreen({api,role,onTicket,activeView=true}:ScreenProps&{activeView?:boolean}){
   const online=useOnline();const [view,setView]=useState<Choice>('inventory');
+  const [model,setModel]=useState<Model>();
   const [visited,setVisited]=useState<Choice[]>(['inventory']);
   function visit(next:Choice){setVisited(before=>before.includes(next)?before:[...before,next]);setView(next)}
 
@@ -22,15 +25,20 @@ export function CatalogScreen({api,role,onTicket,activeView=true}:ScreenProps&{a
     <div><p className="atelier-kicker">Operaciones del local</p><h1 id="catalog-title">Catálogo y clientes</h1><p>Consulta las prendas, su agenda y los datos mínimos de contacto.</p></div>
     <Offline online={online}/>
     <div className="atelier-selector" role="group" aria-label="Apartados del catálogo">
-      {([['inventory','Inventario'],['models','Modelos'],['customers','Clientes']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={view===value} onClick={()=>visit(value)}>{label}</button>)}
+      {([['inventory','Inventario'],['visual','Catálogo visual'],['models','Modelos'],['customers','Clientes']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={view===value} onClick={()=>visit(value)}>{label}</button>)}
     </div>
     {visited.includes('inventory')&&<div hidden={view!=='inventory'}><Inventory api={api} role={role} online={online} onTicket={onTicket}/></div>}
+    {visited.includes('visual')&&<div className="stack" hidden={view!=='visual'}>
+      <VisualCatalog api={api} online={online} selected={model} onSelect={setModel}/>
+      {model&&<Inventory key={model.id} model={model} api={api} role={role} online={online} onTicket={model.active?onTicket:undefined}/>}
+    </div>}
     {visited.includes('models')&&<div hidden={view!=='models'}><Models api={api} role={role} online={online}/></div>}
     {visited.includes('customers')&&<div hidden={view!=='customers'}><Customers api={api} online={online} activeView={activeView&&view==='customers'}/></div>}
   </section>;
 }
 
 function Customers({api,online,activeView}:{api:ApiClient;online:boolean;activeView:boolean}){
+  const [query,setQuery]=useState('');
   const page=usePage<CustomerSummary>(api,'/customers?limit=25',online);
   const [name,setName]=useState('');const [phone,setPhone]=useState('');const [email,setEmail]=useState('');
   const mutation=useMutation();
@@ -64,6 +72,14 @@ function Customers({api,online,activeView}:{api:ApiClient;online:boolean;activeV
     });
   }
   return <>
+    <article className="atelier-section"><h2>Clientes registrados</h2><p>El teléfono se muestra enmascarado hasta consultar los detalles.</p>
+      <label>Buscar entre clientes cargados<input type="search" value={query} onChange={e=>{setQuery(e.target.value);generation.current++;setDetail(null);setDetailBusy(false)}}/></label>
+      {query&&!page.data.items.some(c=>normalize(c.name).includes(normalize(query)))&&<p role="status">Sin coincidencias en los clientes cargados.</p>}
+      <ul className="atelier-card-list">{page.data.items.filter(c=>normalize(c.name).includes(normalize(query))).map(c=><li className="atelier-record" key={c.id}><div className="atelier-record-top"><strong>{c.name}</strong><span>{c.masked_phone}</span></div><div className="atelier-actions"><button type="button" disabled={!online||detailBusy} className="atelier-secondary" aria-label={`Ver contacto de ${c.name}`} onClick={()=>void viewCustomer(c.id)}>Ver contacto</button></div></li>)}</ul>
+      <PageStatus page={page} online={online} empty="Todavía no hay clientes registrados."/>
+      {detailBusy&&<p role="status">Consultando contacto…</p>}<Notice error={detailError}/>
+      {detail&&online&&activeView&&<section className="atelier-record" aria-label="Contacto del cliente"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{generation.current++;setDetail(null);}}>Ocultar contacto</button></div></section>}
+    </article>
     <article className="atelier-section"><h2>Registrar cliente</h2><p>No solicites documentos de identidad, domicilio ni datos de pago.</p>
       <form onSubmit={submit}><fieldset disabled={!online||mutation.busy||!!customerPending}>
         <div className="atelier-grid">
@@ -71,12 +87,6 @@ function Customers({api,online,activeView}:{api:ApiClient;online:boolean;activeV
         </div><div className="atelier-actions"><button type="submit">{mutation.busy?'Registrando…':'Registrar cliente'}</button></div>
       </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
       {customerPending&&<div className="atelier-warning" role="status"><p>Registro de cliente pendiente de comprobar. No lo crees por segunda vez. Consultaremos su resultado antes de enviar la intención original.</p><button type="button" disabled={!online||mutation.busy} onClick={()=>finishCustomer(customerPending,true)}>Comprobar registro de cliente</button></div>}
-    </article>
-    <article className="atelier-section"><h2>Clientes registrados</h2><p>El teléfono se muestra enmascarado hasta consultar los detalles.</p>
-      <ul className="atelier-card-list">{page.data.items.map(c=><li className="atelier-record" key={c.id}><div className="atelier-record-top"><strong>{c.name}</strong><span>{c.masked_phone}</span></div><div className="atelier-actions"><button type="button" disabled={!online||detailBusy} className="atelier-secondary" aria-label={`Ver contacto de ${c.name}`} onClick={()=>void viewCustomer(c.id)}>Ver contacto</button></div></li>)}</ul>
-      <PageStatus page={page} online={online} empty="Todavía no hay clientes registrados."/>
-      {detailBusy&&<p role="status">Consultando contacto…</p>}<Notice error={detailError}/>
-      {detail&&online&&activeView&&<section className="atelier-record" aria-label="Contacto del cliente"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{generation.current++;setDetail(null);}}>Ocultar contacto</button></div></section>}
     </article>
   </>;
 }
@@ -90,6 +100,11 @@ function Models({api,role,online}:{api:ApiClient;role:Role;online:boolean}){
     void mutation.run(()=>api.request('/models',{method:'POST',body:{name:name.trim(),category:category.trim(),description}}),'Modelo registrado.',async()=>{setName('');setCategory('');setDescription('');await page.reload();});
   }
   return <>
+    <article className="atelier-section"><h2>Modelos disponibles</h2><ul className="atelier-card-list">
+      {page.data.items.map(m=><li key={m.id} className="atelier-record"><div className="atelier-record-top"><strong>{m.name}</strong><span className={`atelier-badge ${m.active?'ready':'wait'}`}>{m.active?'Activo':'Inactivo'}</span></div><p>{m.category}{m.description?' · '+m.description:''}</p>{role==='administrador'&&<div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={!online||page.loading} aria-label={`Editar modelo ${m.name}`} onClick={()=>setEditing(m)}>Editar modelo</button></div>}</li>)}
+    </ul><PageStatus page={page} online={online} empty="No hay modelos registrados."/>
+    {editing&&role==='administrador'&&<ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={async()=>{await page.reload();}}/>}
+    </article>
     <article className="atelier-section"><h2>Registro de modelo</h2><p>Un modelo agrupa unidades físicas. La tarifa se establece por separado.</p>
       <form onSubmit={submit}><fieldset disabled={!online||mutation.busy}><div className="atelier-grid">
         <Field label="Nombre del modelo" name="name" error={mutation.error}>{a=><input {...a} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/>}</Field>
@@ -97,11 +112,6 @@ function Models({api,role,online}:{api:ApiClient;role:Role;online:boolean}){
         </div><Field label="Descripción" name="description" error={mutation.error}>{a=><textarea {...a} maxLength={1000} value={description} onChange={e=>setDescription(e.target.value)}/>}</Field>
         <div className="atelier-actions"><button type="submit">{mutation.busy?'Registrando…':'Registrar modelo'}</button></div>
       </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
-    </article>
-    <article className="atelier-section"><h2>Modelos disponibles</h2><ul className="atelier-card-list">
-      {page.data.items.map(m=><li key={m.id} className="atelier-record"><div className="atelier-record-top"><strong>{m.name}</strong><span className={`atelier-badge ${m.active?'ready':'wait'}`}>{m.active?'Activo':'Inactivo'}</span></div><p>{m.category}{m.description?' · '+m.description:''}</p>{role==='administrador'&&<div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={!online||page.loading} aria-label={`Editar modelo ${m.name}`} onClick={()=>setEditing(m)}>Editar modelo</button></div>}</li>)}
-    </ul><PageStatus page={page} online={online} empty="No hay modelos registrados."/>
-    {editing&&role==='administrador'&&<ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={async()=>{await page.reload();}}/>}
     </article>
   </>;
 }
@@ -126,11 +136,11 @@ function ModelEditor({model,api,online,onClose,onSaved}:{model:Model;api:ApiClie
   </section>;
 }
 
-function Inventory({api,role,online,onTicket}:{api:ApiClient;role:Role;online:boolean;onTicket?:(entry:TicketEntryContext)=>void}){
+function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;role:Role;online:boolean;onTicket?:(entry:TicketEntryContext)=>void}){
   const [filters,setFilters]=useState(initialFilters);const [applied,setApplied]=useState(initialFilters);
   const [filterError,setFilterError]=useState<Problem|null>(null);
-  const page=usePage<Unit>(api,withQuery('/units',{...applied,limit:25}),online);
-  const models=usePage<Model>(api,'/models?limit=100',online);
+  const page=usePage<Unit>(api,withQuery('/units',{...applied,model_id:model?.id,limit:25}),online);
+  const models=usePage<Model>(api,'/models?limit=100',online&&!model);
   const [selected,setSelected]=useState<string|null>(null);const [creating,setCreating]=useState(false);
   const detailTrigger=useRef<HTMLButtonElement|null>(null);
   const onSaved=async()=>{await page.reload();};
@@ -147,7 +157,7 @@ function Inventory({api,role,online,onTicket}:{api:ApiClient;role:Role;online:bo
         <div className="atelier-grid">
           <Field label="SKU" name="sku">{a=><input {...a} maxLength={40} value={filters.sku} onChange={e=>setFilters({...filters,sku:e.target.value.toUpperCase()})}/>}</Field>
           <Field label="Talla" name="size">{a=><input {...a} maxLength={30} value={filters.size} onChange={e=>setFilters({...filters,size:e.target.value})}/>}</Field>
-          <Field label="Categoría del inventario" name="category">{a=><input {...a} maxLength={80} value={filters.category} onChange={e=>setFilters({...filters,category:e.target.value})}/>}</Field>
+          {!model&&<Field label="Categoría del inventario" name="category">{a=><input {...a} maxLength={80} value={filters.category} onChange={e=>setFilters({...filters,category:e.target.value})}/>}</Field>}
           <Field label="Estado" name="state">{a=><select {...a} value={filters.state} onChange={e=>setFilters({...filters,state:e.target.value})}><option value="">Todos</option>{Object.entries(states).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>}</Field>
           <Field label="Desde (salida)" name="from" error={filterError}>{a=><input {...a} type="date" value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/>}</Field>
           <Field label="Hasta (devolución incluida)" name="to" error={filterError}>{a=><input {...a} type="date" min={filters.from||undefined} value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/>}</Field>
@@ -159,18 +169,18 @@ function Inventory({api,role,online,onTicket}:{api:ApiClient;role:Role;online:bo
       <ul className="atelier-card-list" aria-label="Unidades del inventario">
       {page.data.items.map(u=><li key={u.id} className="atelier-record">
         <div className="atelier-record-top"><strong>{u.sku}</strong><span className={`atelier-badge ${u.available?'ready':'wait'}`}>{u.available?'✓ Disponible':'No disponible'}</span></div>
-        <p>{models.data.items.find(m=>m.id===u.model_id)?.name??'Unidad de inventario'} · Talla {u.size}</p>
+        <p>{model?.name??models.data.items.find(m=>m.id===u.model_id)?.name??'Unidad de inventario'} · Talla {u.size}</p>
         <dl><div><dt>Agenda</dt><dd>{states[u.state]??u.state}</dd></div><div><dt>Condición física</dt><dd>{states[u.physical_state]??u.physical_state}</dd></div></dl>
         <div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-label={`Ver detalles de ${u.sku}`} onClick={e=>{detailTrigger.current=e.currentTarget;setSelected(u.id);}}>Ver detalles</button>
         {onTicket&&<button type="button" disabled={!online||!u.available||!!(applied.from&&applied.from<businessToday())||page.loading} aria-label={`Añadir a ticket: ${u.sku}`} onClick={()=>onTicket({unitId:u.id,sku:u.sku,modelId:u.model_id,size:u.size,...(applied.from&&applied.to?{pickupDate:applied.from,dueDate:applied.to}:{})})}>Añadir a ticket</button>}</div>
       </li>)}</ul><PageStatus page={page} online={online} empty="No hay unidades que coincidan con estos filtros."/>
     </article>
     {selected&&<UnitEditor key={selected} id={selected} api={api} role={role} online={online} onClose={()=>{setSelected(null);detailTrigger.current?.focus();}} onSaved={onSaved}/>}
-    <article className="atelier-section"><h2>Registrar ejemplar físico</h2>
+    {!model&&<article className="atelier-section"><h2>Registrar ejemplar físico</h2>
       <p>Usa un SKU único por unidad. Los accesorios con valor requieren autorización del administrador.</p>
       <div className="atelier-actions"><button type="button" aria-expanded={creating} onClick={()=>setCreating(!creating)} disabled={!online}>{creating?'Cerrar formulario':'Nueva unidad'}</button></div>
       {creating&&<CreateUnit api={api} role={role} online={online} models={models} onSaved={onSaved}/>}
-    </article>
+    </article>}
   </>;
 }
 
@@ -179,7 +189,7 @@ function PieceInputs({draft,setDraft,error,prefix,path=''}:{draft:PieceDraft;set
     <Field label={`${prefix}: nombre`} name={path+"name"} error={error}>{a=><input {...a} required maxLength={120} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/>}</Field>
     <Field label={`${prefix}: cantidad`} name={path+"expected_qty"} error={error}>{a=><input {...a} type="number" required min="1" max="1000" step="1" value={draft.expected_qty} onChange={e=>setDraft({...draft,expected_qty:e.target.value})}/>}</Field>
     <Field label={`${prefix}: condición`} name={path+"condition"} error={error}>{a=><select {...a} value={draft.condition} onChange={e=>setDraft({...draft,condition:e.target.value})}>{Object.entries(conditions).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>}</Field>
-    <Field label={`${prefix}: reposición USD`} name={path+"replacement_cost"} error={error} hint="Ej. 12,50">{a=><input {...a} inputMode="decimal" required maxLength={14} value={draft.replacement_cost} onChange={e=>setDraft({...draft,replacement_cost:e.target.value})}/>}</Field>
+    <Field label={`${prefix}: reposición USD`} name={path+"replacement_cost"} error={error} hint="Ej. 12.50">{a=><input {...a} inputMode="decimal" required maxLength={14} value={draft.replacement_cost} onChange={e=>setDraft({...draft,replacement_cost:e.target.value})}/>}</Field>
   </div>;
 }
 function piecePayload(draft:PieceDraft){
@@ -240,7 +250,7 @@ function UnitEditor({id,api,role,online,onClose,onSaved}:{id:string;api:ApiClien
   return <article className="atelier-section"><div className="atelier-record-top"><h2 ref={titleRef} tabIndex={-1}>Detalle de unidad</h2><button type="button" className="atelier-secondary" onClick={onClose}>Cerrar detalle</button></div>
     {loading&&<p role="status">Cargando detalle…</p>}{detailStatus&&<p role="status">{detailStatus}</p>}<Notice error={error}/>
     {error&&<button type="button" disabled={!online||loading} onClick={()=>void reload()}>Volver a consultar detalle</button>}
-    {unit&&online&&<><div className="atelier-record"><h3>{unit.sku}</h3><p>Talla {unit.size} · {states[unit.physical_state]??unit.physical_state} · Versión {unit.version}</p></div>
+    {unit&&online&&<><div className="atelier-record"><h3>{unit.sku}</h3><p>Talla {unit.size} · {states[unit.physical_state]??unit.physical_state}</p></div>
       <UnitChange key={unit.id+':'+unit.version} unit={unit} api={api} role={role} online={online&&!loading} onSaved={refresh}/>
       <h3>Accesorios</h3>
       {!unit.components.length&&<p>No hay accesorios registrados.</p>}

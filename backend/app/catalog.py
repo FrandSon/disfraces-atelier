@@ -441,6 +441,7 @@ UNIT_READ = """WITH inventory AS (
     m.active AS model_active,u.last_return_date
  FROM atelier.units u JOIN atelier.models m ON m.id=u.model_id
  WHERE (CAST(:id AS uuid) IS NULL OR u.id=CAST(:id AS uuid))
+   AND (CAST(:model_id AS uuid) IS NULL OR u.model_id=CAST(:model_id AS uuid))
    AND (CAST(:sku AS text) IS NULL OR u.sku=:sku)
    AND (CAST(:size AS text) IS NULL OR u.size=:size)
    AND (CAST(:category AS text) IS NULL OR m.category=:category)
@@ -464,9 +465,9 @@ def range_params(start: str | None, end: str | None):
     return first, last, current
 
 
-def unit_args(*, id=None, sku=None, size=None, category=None, state=None, last=None, count=1,
+def unit_args(*, id=None, model_id=None, sku=None, size=None, category=None, state=None, last=None, count=1,
               start=None, end=None, current=None):
-    return {"id": id, "sku": sku, "size": size, "category": category, "state": state,
+    return {"id": id, "model_id": model_id, "sku": sku, "size": size, "category": category, "state": state,
             "last": last, "count": count, "start": start or today(), "end": end or today(), "today": current or today()}
 
 
@@ -475,7 +476,7 @@ async def unit_state(conn, id):
 
 
 @router.get("/units", operation_id="listUnits")
-async def list_units(request: Request, principal: User,
+async def list_units(request: Request, principal: User, model_id: UUID4 | None = None,
                      sku: Annotated[str | None, Query(pattern=r"^[A-Z0-9][A-Z0-9_-]{0,39}$")] = None,
                      size: Annotated[str | None, Query(min_length=1, max_length=30)] = None,
                      category: Annotated[str | None, Query(min_length=1, max_length=80)] = None,
@@ -483,14 +484,14 @@ async def list_units(request: Request, principal: User,
                      from_date: Annotated[str | None, Query(alias="from", pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")] = None,
                      to_date: Annotated[str | None, Query(alias="to", pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")] = None,
                      cursor: Cursor = None, limit: Limit = 25):
-    forbid_extra_query(request, {"sku","size","category","state","from","to","cursor","limit"})
+    forbid_extra_query(request, {"model_id","sku","size","category","state","from","to","cursor","limit"})
     first, final, current = range_params(from_date, to_date)
-    filters = {"sku": sku, "size": size, "category": category, "state": state, "from": str(first), "to": str(final)}
+    filters = {"model_id": str(model_id) if model_id else None, "sku": sku, "size": size, "category": category, "state": state, "from": str(first), "to": str(final)}
     last = cursor_read(request, cursor, "units", filters, principal)
     async with transaction(request) as conn:
         await lock_principal(conn, principal)
         rows = await many(conn, UNIT_READ,
-             unit_args(sku=sku,size=size,category=category,state=state,last=last,count=limit+1,
+             unit_args(model_id=model_id,sku=sku,size=size,category=category,state=state,last=last,count=limit+1,
                        start=first,end=final,current=current))
     return page(request, rows, limit, "units", filters, principal, row_dict)
 
