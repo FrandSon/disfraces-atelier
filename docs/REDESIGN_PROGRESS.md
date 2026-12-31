@@ -1,5 +1,7 @@
 # Rediseño · registro recuperable
 
+**Corte vigente.** La auditoría posterior a 015feaa trabaja en un checkout separado sobre la rama exacta work/atelier-redesign. [Ir a la entrega](#entrega-de-la-auditoría). La descripción siguiente corresponde al ciclo anterior.
+
 Base 415a310, referencia 4ef8d41 (dos commits, sólo design-reference). El checkout local tiene una rama work que impide crear work/atelier-redesign sin renombrar trabajo ajeno. Se usa redesign-local desde el SHA remoto y refspec explícito HEAD:refs/heads/work/atelier-redesign. Integración exclusiva hacia work/atelier-foundation.
 
 ## Auditoría inicial
@@ -35,3 +37,5 @@ Consultar [auditoría](audits/DESIGN_QUALITY_AUDIT.md), [accesibilidad](audits/A
 ## Correcciones tras la revisión en dos ejes
 
 Dos revisores de IA analizaron 015feaa..58f7342 en lectura estática. Se reprodujeron fallos de foco, filtros editados, cliente extra y selector obsoleto. Se corrigieron con pruebas. Se retiraron los UUID completos de la colección web, se explicitaron los campos obligatorios del modelo y se separó el estado de conciliación de los textos de éxito. Se verificaron los doce vínculos de imágenes contra el paquete compilado y las dos pasadas de una muestra nueva. Ver QA-04 a QA-11 y [revisión por eje](audits/UX_IMPROVEMENT_LOG.md#revisión-en-dos-ejes).
+
+El crecimiento de pruebas de interfaz alcanzó el límite de solicitudes de preautenticación al final de una corrida. Se reagruparon los pasos de quality.spec.ts en sesiones de trabajo coherentes con las mismas veinte aserciones y sin cambiar el límite del servidor. QA-12 registra la corrección.
