@@ -6,6 +6,12 @@ on:
       - 'frontend/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
+    inputs:
+      redesign_test:
+        description: 'APK aislado para el piloto sintético de rediseño'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,7 +25,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      VITE_ATELIER_API_ORIGIN: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_API_ORIGIN || '' }}
+      ATELIER_ANDROID_REDESIGN_TEST: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && '1' || '0' }}
+      VITE_ATELIER_API_ORIGIN: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_API_ORIGIN || github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && 'https://atelier-redesign-test.onrender.com' || '' }}
     defaults:
       run:
         shell: bash
@@ -160,8 +167,11 @@ jobs:
           adb -e shell settings put global transition_animation_scale 0
           adb -e shell settings put global animator_duration_scale 0
           adb -e install android/app/build/outputs/apk/debug/app-debug.apk
-          adb -e shell am start -W -n com.atelier.academic/.MainActivity
-          adb -e shell pidof com.atelier.academic >/dev/null
+          package_id=com.atelier.academic
+          if [[ "$ATELIER_ANDROID_REDESIGN_TEST" == 1 ]]; then package_id=com.atelier.academic.redesign; fi
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging ../build-evidence/atelier-debug.apk | grep -F "package: name='$package_id'"
+          adb -e shell am start -W -n "$package_id/com.atelier.academic.MainActivity"
+          adb -e shell pidof "$package_id" >/dev/null
           # Verificación de superficie real WebView sin credenciales, datos ni red externos.
           ready=0
           for i in {1..12}; do
@@ -202,7 +212,7 @@ jobs:
             echo 'PASS diagnóstico nativo: origen no configurado, no hay conexión externa.' | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Asegurar artefacto APK pequeño y sin secretos
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
         run: |
           test "$(stat -c%s ../build-evidence/atelier-debug.apk)" -le 10485760
           python - <<'PYAPK'
@@ -215,7 +225,7 @@ jobs:
           print('APK: tamaño <=10MiB y patrones sensibles ausentes en assets/Dex')
           PYAPK
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.event_name == 'workflow_dispatch' && github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && inputs.redesign_test && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
         with:
           name: atelier-android-debug
           path: |
