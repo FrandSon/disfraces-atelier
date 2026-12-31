@@ -1,0 +1,22 @@
+import {cleanup,fireEvent,render,screen} from '@testing-library/react';
+import {afterEach,expect,it,vi} from 'vitest';
+import Showroom from './Showroom';
+afterEach(cleanup);
+it('filtra sin acentos, recupera resultados y mantiene una simulación local',()=>{
+ const network=vi.spyOn(globalThis,'fetch');
+ render(<Showroom onExit={()=>{}}/>);
+ const search=screen.getByLabelText('Buscar disfraz');
+ fireEvent.change(search,{target:{value:'sin coincidencias'}});
+ expect(screen.getByText(/No encontramos/)).toBeTruthy();
+ fireEvent.change(search,{target:{value:'gotica'}});
+ expect(screen.getAllByRole('article')).toHaveLength(1);
+ fireEvent.click(screen.getByRole('button',{name:/Ver detalle/}));
+ fireEvent.click(screen.getByRole('button',{name:'Añadir al carrito'}));
+ fireEvent.click(screen.getByRole('button',{name:/Carrito/}));
+ fireEvent.click(screen.getByRole('button',{name:/Sumar/}));
+ expect(screen.getByText('USD 90.00')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:/Quitar/}));
+ expect(screen.getByText('Tu carrito está vacío.')).toBeTruthy();
+ expect(network).not.toHaveBeenCalled();
+ network.mockRestore();
+});
