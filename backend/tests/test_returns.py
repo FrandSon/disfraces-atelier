@@ -115,9 +115,22 @@ def test_return_settlement_real_postgres():
                     from datetime import datetime
                     from zoneinfo import ZoneInfo
                     day=datetime.now(ZoneInfo("America/Guayaquil")).date().isoformat()
-                    dashboard=await client.get(f"/api/v1/dashboard?from={day}&to={day}&limit=100",headers=admin_headers)
-                    assert dashboard.status_code==200,dashboard.json()
-                    assert any(row["unit_id"]==str(unit) and row["sku"]=="RET-"+unit.hex[:10].upper() and row["rate"]=="1.0000" for row in dashboard.json()["incidents_by_unit"])
+                    # El orden por UUID no garantiza que la nueva unidad esté en la primera página.
+                    params = {"from": day, "to": day, "limit": 100}
+                    seen = set()
+                    while True:
+                        dashboard = await client.get("/api/v1/dashboard", headers=admin_headers, params=params)
+                        assert dashboard.status_code == 200, dashboard.json()
+                        data = dashboard.json()
+                        match = next((r for r in data["incidents_by_unit"] if r["unit_id"] == str(unit)), None)
+                        if match:
+                            assert match["sku"] == "RET-" + unit.hex[:10].upper()
+                            assert match["rate"] == "1.0000"
+                            break
+                        cursor = data["next_cursor"]
+                        assert cursor and cursor not in seen, "Unidad ausente o cursor repetido"
+                        seen.add(cursor)
+                        params["cursor"] = cursor
                     logs=await client.get(f"/api/v1/audit?from={day}&to={day}&actor_id={u}",headers=admin_headers)
                     assert logs.status_code==200,logs.json()
                     assert any(row["action"]=="return.settle" for row in logs.json()["items"])

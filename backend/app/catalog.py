@@ -489,7 +489,10 @@ async def list_units(request: Request, principal: User, model_id: UUID4 | None =
                      cursor: Cursor = None, limit: Limit = 25):
     forbid_extra_query(request, {"model_id","sku","size","category","state","from","to","cursor","limit"})
     first, final, current = range_params(from_date, to_date)
-    filters = {"model_id": str(model_id) if model_id else None, "sku": sku, "size": size, "category": category, "state": state, "from": str(first), "to": str(final)}
+    filters = {"sku": sku, "size": size, "category": category, "state": state, "from": str(first), "to": str(final)}
+    # Conservar la forma anterior de la consulta sin filtro de modelo.
+    if model_id is not None:
+        filters["model_id"] = str(model_id)
     last = cursor_read(request, cursor, "units", filters, principal)
     async with transaction(request) as conn:
         await lock_principal(conn, principal)

@@ -78,6 +78,21 @@ def test_catalog_permissions_versions_and_calendar_with_real_pg():
                 assert detail.status_code == 200
                 assert detail.json() == {"id": cid, **customer, "email": None}
                 assert (await client.get(base + "/customers/" + str(uuid4()), headers=E)).status_code == 404
+                # El cliente anterior no enviaba model_id. El cursor conserva
+                # la misma identidad y criterios, nunca autoriza otro filtro.
+                from types import SimpleNamespace
+                from app.catalog import page as catalog_page
+                legacy = dict(sku=None, size=None, category=None, state=None,
+                              **{"from": str(today), "to": str(today)})
+                sample = [{"id": uuid4()}, {"id": uuid4()}]
+                previous = catalog_page(SimpleNamespace(app=app), sample, 1, "units",
+                                        legacy, SimpleNamespace(user_id=admin_id), dict)
+                params = {"cursor": previous["next_cursor"], "from": str(today), "to": str(today)}
+                assert (await client.get(base + "/units", headers=A, params=params)).status_code == 200
+                assert (await client.get(base + "/units", headers=E, params=params)).status_code == 422
+                assert (await client.get(base + "/units", headers=A,
+                                         params={**params, "model_id": str(uuid4())})).status_code == 422
+
                 # Listado no expone teléfono ni correo completo.
                 # Usar una página suficientemente grande para localizar fixture limitado.
                 listing = await client.get(base + "/customers", headers=E, params={"limit": 100})
