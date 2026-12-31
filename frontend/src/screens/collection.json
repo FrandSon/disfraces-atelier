@@ -8,5 +8,7 @@
  {"id":7,"name":"Capa Imperial","category":"Época","description":"Capa azul noche con cuello alto, bordado dorado y casaca marfil.","cents":4200,"sizes":["M","L"]},
  {"id":8,"name":"Capitán Pirata","category":"Aventura","description":"Casaca negra con ribete dorado, sombrero de tres picos y cinturón.","cents":5400,"sizes":["M","L","XL"]},
  {"id":9,"name":"Dama del Renacimiento","category":"Época","description":"Vestido burdeos con mangas acampanadas y corpiño bordado.","cents":6200,"sizes":["S","M","L"]},
- {"id":10,"name":"Caballero Medieval","category":"Aventura","description":"Armadura de teatro con peto metálico, hombreras y túnica heráldica.","cents":7200,"sizes":["M","L","XL"]}
+ {"id":10,"name":"Caballero Medieval","category":"Aventura","description":"Armadura de teatro con peto metálico, hombreras y túnica heráldica.","cents":7200,"sizes":["M","L","XL"]},
+ {"id":14,"name":"Traje mosquetero","category":"Época","description":"Tabardo azul con bordados plateados, mangas de encaje y sombrero de ala ancha con pluma.","cents":5200,"sizes":["M","L"]},
+ {"id":15,"name":"Túnica barroca","category":"Época","description":"Terciopelo verde esmeralda con bordados dorados, chaleco de brocado y chorrera marfil.","cents":6300,"sizes":["S","M"]}
 ]

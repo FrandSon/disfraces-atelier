@@ -75,17 +75,17 @@ def scenario(client, conn, today, i, kind):
     existing = conn.execute("SELECT ticket_id FROM atelier.payment_receipts WHERE receipt_reference=%s",
                             (ref,)).fetchone()
     if not existing:
-        start = today + timedelta(days=3 if i == 0 else 0)
+        start = today + timedelta(days=3 if kind == "reserva" else 0)
         terms = dict(unit_ids=[str(unit)], pickup_date=str(start), due_date=str(start + timedelta(days=i%3)),
-                     mode="reservation" if i == 0 else "immediate")
+                     mode="reservation" if kind == "reserva" else "immediate")
         quote = call("/quotes", terms)
-        if i:
+        if kind != "reserva":
             terms["components"] = [dict(component_id=str(piece), qty=1, condition="bueno")]
         ticket = call("/tickets", dict(**terms, customer_id=str(customer),
                       quote_hash=quote["quote_hash"], payment_reference=ref))["id"]
     else:
         ticket = str(existing[0])
-    if i < 2:
+    if kind in {"reserva", "alquiler"}:
         return
     detail = call("/tickets/" + ticket)
     if detail["settlement_id"]:
@@ -94,17 +94,18 @@ def scenario(client, conn, today, i, kind):
         result = call("/returns/" + detail["return_id"])
     else:
         item = dict(ticket_component_id=detail["components"][0]["id"],
-                    qty=0 if i == 3 else 1, condition="faltante" if i == 3 else "bueno")
+                    qty=0 if kind == "liquidacion" else 1, condition="faltante" if kind == "liquidacion" else "bueno")
         result = call("/tickets/" + ticket + "/return",
                       dict(version=detail["version"], items=[item], incidents=[]))
-    if i > 2:
-        disposition = dict(unit_id=str(unit), physical_state="en_reparacion" if i == 3 else "en_lavanderia",
-                           reason="Reponer funda" if i == 3 else "Lavado ordinario")
+    if kind in {"liquidacion", "limpieza"}:
+        disposition = dict(unit_id=str(unit), physical_state="en_reparacion" if kind == "liquidacion" else "en_lavanderia",
+                           reason="Reponer funda" if kind == "liquidacion" else "Lavado ordinario")
         call("/returns/" + result["return_id"] + "/settle",
              dict(version=result["version"], confirmed=True, reference=ref+"-FIN", dispositions=[disposition]))
 
 
-def seed(url, passwords):
+def seed(passwords):
+    url = target()
     parsed = make_url(url)
     with psycopg.connect(host="127.0.0.1", port=parsed.port or 5432, user=parsed.username,
                          dbname=parsed.database, password=parsed.password, autocommit=True) as conn:
@@ -137,8 +138,8 @@ def seed(url, passwords):
 
 
 if __name__ == "__main__":
-    destination = target()
+    target()
     credentials = {name: os.getenv("DEMO_" + name.split(".")[0].upper()) or getpass(name + " · contraseña local ") for name in STAFF}
     if len(set(credentials.values())) != 2 or any(not 20 <= len(p) <= 128 for p in credentials.values()):
         raise SystemExit("Usa dos contraseñas aleatorias distintas de 20 a 128 caracteres.")
-    seed(destination, credentials)
+    seed(credentials)

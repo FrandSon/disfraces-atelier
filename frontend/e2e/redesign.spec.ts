@@ -5,7 +5,7 @@ test('catálogo y compra simulada no acceden a operaciones internas',async({page
  await page.goto('/');
  const button=(name:string)=>page.getByRole('button',{name,exact:true});
  await button('Explorar catálogo').click();
- await expect(page.getByRole('article')).toHaveCount(10);
+ await expect(page.getByRole('article')).toHaveCount(12);
  const requests:string[]=[];
  page.on('request',r=>{if(r.url().includes('/api/'))requests.push(r.url())});
  await page.getByLabel('Buscar disfraz').fill('conde');

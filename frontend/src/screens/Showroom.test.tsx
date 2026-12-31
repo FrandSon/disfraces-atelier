@@ -20,3 +20,11 @@ it('filtra sin acentos, recupera resultados y mantiene una simulación local',()
  expect(network).not.toHaveBeenCalled();
  network.mockRestore();
 });
+it('incluye las dos prendas de época con fotografía y búsquedas por talla',()=>{
+ render(<Showroom onExit={()=>{}}/>);
+ fireEvent.change(screen.getByLabelText('Categoría'),{target:{value:'Época'}});
+ expect(screen.getByRole('button',{name:'Ver detalle de Traje mosquetero'})).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Talla'),{target:{value:'S'}});
+ expect(screen.queryByRole('button',{name:'Ver detalle de Traje mosquetero'})).toBeNull();
+ expect(screen.getByRole('button',{name:'Ver detalle de Túnica barroca'})).toBeTruthy();
+});

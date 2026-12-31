@@ -29,7 +29,7 @@ type Intent={key:string;operation:Operation;path:string;body:Record<string,unkno
 type Confirmation={intent:Intent;title:string;summary:string};
 type Problem={message:string;fields:string[]};
 
-const stateText:Record<State,string>={reservado:'Reservado',alquilado:'Alquilado',en_inspeccion:'En inspección',liquidado:'Liquidado',cancelado:'Cancelado',expirado:'Vencido sin retiro'};
+const stateText:Record<State,string>={reservado:'Reservado',alquilado:'Alquilado',en_inspeccion:'En inspección',liquidado:'Liquidado',cancelado:'Cancelado',expirado:'Expirado'};
 const conditionText:Record<Condition,string>={bueno:'Bueno',manchado:'Manchado',danado:'Dañado',faltante:'Faltante'};
 const affectedText:Record<string,string>={overdue_previous_rental:'Alquiler anterior vencido',pending_inspection:'Pendiente de inspección',unsuitable_physical_state:'Condición física no apta'};
 const paymentText:Record<string,string>={advance:'Anticipo',rent:'Alquiler',deposit_received:'Garantía recibida',deposit_retained:'Garantía retenida',deposit_refunded:'Garantía devuelta',reversal:'Compensación'};

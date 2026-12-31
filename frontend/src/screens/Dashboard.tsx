@@ -137,6 +137,11 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
       <div className="notice"><dt>En reparación</dt><dd>{dashboard.repair}</dd></div>
       <div className="notice"><dt>Ingreso neto de alquiler</dt><dd>{dollars(dashboard.rental_income)}</dd></div>
       <div className="notice"><dt>Garantías retenidas netas</dt><dd>{dollars(dashboard.retained)}</dd></div></dl>
+     {(dashboard.overdue>0||dashboard.repair+dashboard.laundry>0)&&<section className="notice" aria-label="Avisos operativos">
+      <h3>Seguimiento de hoy</h3>
+      {dashboard.overdue>0&&<p>{dashboard.overdue===1?'1 alquiler vencido':dashboard.overdue+' alquileres vencidos'} · Revisa las entregas pendientes en Tickets.</p>}
+      {dashboard.repair+dashboard.laundry>0&&<p>{dashboard.repair+dashboard.laundry===1?'1 unidad':(dashboard.repair+dashboard.laundry)+' unidades'} en mantenimiento · Consulta su estado en Inventario.</p>}
+     </section>}
      <h3>Tasa de incidencias por unidad</h3>
      {dashboard.incidents_by_unit.length?<ul className="rates">{dashboard.incidents_by_unit.map(row=><li key={row.unit_id}><span>Unidad {row.sku??row.unit_id.slice(0,8)}</span>: {(Number(row.rate)*100).toFixed(2)} %</li>)}</ul>:<p>No hay unidades en la consulta.</p>}
      {dashboard.next_cursor&&<button disabled={disabled||dashDirty} type="button" onClick={()=>void load('dashboard',true)}>Cargar más unidades</button>}
