@@ -1,3 +1,4 @@
+import {DateField} from './DateInput';
 import {useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import type {ApiClient,Role} from '../api';
@@ -65,7 +66,7 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
  const [dashFilters,setDashFilters]=useState(''),[auditFilters,setAuditFilters]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
  const lock=useRef(false);
- if(role!=='administrador')return <section className="panel"><h1>Administración</h1><p role="alert">Acceso reservado al personal administrador.</p></section>;
+ if(role!=='administrador')return <section className="panel dashboard"><h1>Administración</h1><p role="alert">Acceso reservado al personal administrador.</p></section>;
  const query=(includeAudit:boolean)=>{
    const params=new URLSearchParams({from,to});
    if(includeAudit){if(actor.trim())params.set('actor_id',actor.trim());if(action.trim())params.set('action',action.trim());if(result)params.set('result',result);}
@@ -118,14 +119,14 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
  const actorName=(id:string|null)=>id===null?'Sistema / no identificado':actors?.items.find(u=>u.id===id)?.username??'Cuenta (nombre no cargado)';
  function onDashboard(e:FormEvent){e.preventDefault();void load('dashboard');}
  function onAudit(e:FormEvent){e.preventDefault();void load('audit');}
- return <section className="panel">
+ return <section className="panel dashboard">
    <h1>Tablero y auditoría</h1>
    <p>Indicadores de operación y movimientos netos. Los depósitos reembolsables no son ingresos.</p>
    {!online&&<p className="notice" role="status">Sin conexión. Los resultados anteriores pueden estar desactualizados.</p>}
    <form onSubmit={onDashboard}>
      <fieldset disabled={disabled}><legend>Período de consulta (Ecuador)</legend><div className="grid">
-       <label className="field">Desde<input type="date" required value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
-       <label className="field">Hasta<input type="date" required value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
+       <DateField label="Desde" required value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/>
+       <DateField label="Hasta" required value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/>
      </div><p>Indicadores: hasta 366 días; bitácora: hasta 31 días.</p>
      <button type="submit">Consultar indicadores</button></fieldset>
    </form>

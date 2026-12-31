@@ -17,6 +17,7 @@ test('real administrator dashboard, personnel reauth and private audit',async({p
   await expect(page.getByText('Inicio de sesión · Éxito').first()).toBeVisible();
   await openNavigation(page);
   await nav.getByRole('button',{name:'Administración'}).click();
+  await page.getByRole('button',{name:'Nueva cuenta',exact:true}).click();
   await page.getByLabel('Nuevo nombre de usuario').fill(username!+(info.project.name==='mobile-320'?'-new-m':'-new-d'));
   await page.getByRole('checkbox',{name:'Confirmo la creación de esta cuenta.'}).check();
   await page.getByRole('button',{name:'Crear cuenta',exact:true}).click();

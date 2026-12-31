@@ -118,11 +118,11 @@ export function Notice({error,success}:{error?:Problem|null;success?:string}){
 export function Offline({online}:{online:boolean}){
   return !online?<p className="atelier-warning" role="status">Sin conexión. Los cambios y las consultas están bloqueados hasta que vuelva la conexión.</p>:null;
 }
-export function PageStatus<T>({page,online,empty='No se encontraron resultados.'}:{page:ReturnType<typeof usePage<T>>;online:boolean;empty?:string}){
+export function PageStatus<T>({page,online,more='Cargar más resultados',empty='No se encontraron resultados.'}:{page:ReturnType<typeof usePage<T>>;online:boolean;more?:string;empty?:string}){
   return <><span role="status" aria-live="polite">{page.loading?'Consultando servidor…':online&&!page.error&&!page.data.items.length?empty:''}</span>
     <Notice error={page.error}/>
     {page.error&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.reload()}>Volver a consultar</button>}
-    {page.data.next_cursor&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.more()}>Cargar más resultados</button>}</>;
+    {page.data.next_cursor&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.more()}>{more}</button>}</>;
 }
 export type FieldAttrs={id:string;'aria-invalid'?:true;'aria-describedby'?:string};
 type NativeField=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
@@ -177,4 +177,16 @@ export function availability(u:Pick<Unit,'available'|'state'|'model_active'|'pri
  if(u.model_active===false)return 'Modelo inactivo';
  if(!u.available)return u.state==='disponible'?'Devuelta hoy · disponible desde mañana':states[u.state]??'Bloqueada';
  return u.pricing_ready===false?'Sin tarifa vigente':'Disponible';
+}
+
+export function Registration({heading,label,busy,children}:{heading:string;label:string;busy:boolean;children:ReactNode}){
+  const [open,setOpen]=useState(false);
+  const id=useId();
+  return <>
+    <div className="atelier-record-top"><h2>{heading}</h2>
+      <button type="button" aria-expanded={open} aria-controls={id} disabled={busy}
+        onClick={()=>setOpen(!open)}>{open?'Ocultar formulario':label}</button>
+    </div>
+    <div id={id} hidden={!open} className="registration">{open&&children}</div>
+  </>;
 }

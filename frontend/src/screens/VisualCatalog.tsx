@@ -28,7 +28,7 @@ export function VisualCatalog({api,online,selected,onSelect}:Pick<ScreenProps,'a
       <button aria-label={'Ver modelo '+m.name} onClick={e=>{source.current=e.currentTarget;onSelect(m)}}>Ver modelo</button></div>
     </article>;
    })}</div>
-   <PageStatus page={page} online={online} empty="Todavía no hay modelos registrados."/>
+   <PageStatus page={page} online={online} more={search?'Buscar en los siguientes modelos':undefined} empty="Todavía no hay modelos registrados."/>
   </div>
   {selected&&<><button className="secondary" ref={back} onClick={()=>onSelect()}>Volver al catálogo visual</button>
    <div className="product-detail">

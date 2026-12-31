@@ -1,3 +1,4 @@
+import {DateField} from './DateInput';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type ApiClient,type Role} from '../api';
 import './Tickets.css';
@@ -33,7 +34,7 @@ const stateText:Record<State,string>={reservado:'Reservado',alquilado:'Alquilado
 const conditionText:Record<Condition,string>={bueno:'Bueno',manchado:'Manchado',danado:'Dañado',faltante:'Faltante'};
 const affectedText:Record<string,string>={overdue_previous_rental:'Alquiler anterior vencido',pending_inspection:'Pendiente de inspección',unsuitable_physical_state:'Condición física no apta'};
 const paymentText:Record<string,string>={advance:'Anticipo',rent:'Alquiler',deposit_received:'Garantía recibida',deposit_retained:'Garantía retenida',deposit_refunded:'Garantía devuelta',reversal:'Compensación'};
-const labels:Record<string,string>={customer_id:'Cliente',unit_ids:'Unidades',pickup_date:'Fecha de retiro',due_date:'Fecha límite',components:'Piezas',payment_reference:'Referencia del recibo',version:'Versión del ticket',new_due:'Nueva fecha límite',consent_note:'Consentimiento',reason:'Motivo',old_unit_id:'Unidad anterior',new_unit_id:'Unidad de reemplazo',phone:'Teléfono',name:'Nombre',email:'Correo'};
+const labels:Record<string,string>={filterTo:"Período hasta",customer_id:'Cliente',unit_ids:'Unidades',pickup_date:'Fecha de retiro',due_date:'Fecha límite',components:'Piezas',payment_reference:'Referencia del recibo',version:'Versión del ticket',new_due:'Nueva fecha límite',consent_note:'Consentimiento',reason:'Motivo',old_unit_id:'Unidad anterior',new_unit_id:'Unidad de reemplazo',phone:'Teléfono',name:'Nombre',email:'Correo'};
 const receiptPattern='[A-Za-z0-9][A-Za-z0-9._\\/\\-]{0,63}';
 const positive=(value:string)=>value!=='0.00';
 function sumMoney(a:string,b:string){
@@ -168,7 +169,17 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
   const [recoveryOptions,setRecoveryOptions]=useState<Unit[]>([]);
   const [recoveryCursor,setRecoveryCursor]=useState<string|null>(null);
   const [conflictRecovery,setConflictRecovery]=useState(false);
-  const [appliedTicketFilters,setAppliedTicketFilters]=useState({status:'' as State|'',affectedOnly:false});
+  const blankRange={from:'',to:'',customerId:''};
+  const [range,setRange]=useState(blankRange);
+  const [filterClients,setFilterClients]=useState<Customer[]>([]);
+  const [moreClients,setMoreClients]=useState<string|null>(null);
+  const [appliedTicketFilters,setAppliedTicketFilters]=useState({...blankRange,status:'' as State|'',affectedOnly:false});
+  async function selectClients(cursor?:string){
+    const result=await api.request<Page<Customer>>(query('/customers',{cursor,limit:'50'}));
+    setFilterClients(previous=>cursor?[...previous,...result.items]:result.items);
+    setMoreClients(result.next_cursor);
+    if(!result.items.length&&!cursor)setMessage('Todavía no hay clientes registrados.');
+  }
   const [appliedUnitSearch,setAppliedUnitSearch]=useState('');
   const [quoted,setQuoted]=useState<Quote|null>(null);
   const [terms,setTerms]=useState<Term[]>([]);
@@ -210,8 +221,11 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     try{await fn()}catch(e){setError(problem(e))}finally{busyRef.current=false;setBusy(false)}
   }
   async function list(cursor?:string|null,reset=false){
-    const filters=cursor?appliedTicketFilters:reset?{status:'' as const,affectedOnly:false}:{status:statusFilter,affectedOnly};
-    const data=await api.request<Page<Ticket>>(query('/tickets',{status:filters.status,affected:filters.affectedOnly?'true':undefined,cursor,limit:'25'}));
+    const filters=cursor?appliedTicketFilters:reset?{...blankRange,status:'' as const,affectedOnly:false}:{...range,status:statusFilter,affectedOnly};
+    if(filters.from&&filters.to&&filters.to<filters.from){
+      setError({message:'El final del período debe ser igual o posterior al inicio.',fields:['filterTo']});return;
+    }
+    const data=await api.request<Page<Ticket>>(query('/tickets',{status:filters.status,from:filters.from,to:filters.to,customer_id:filters.customerId,affected:filters.affectedOnly?'true':undefined,cursor,limit:'25'}));
     if(!cursor)setAppliedTicketFilters(filters);
     setTickets(before=>cursor?[...before,...data.items]:data.items);setNext(data.next_cursor);
   }
@@ -552,12 +566,21 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
       <form className="ticket-form" onSubmit={e=>{e.preventDefault();void task(()=>list())}}>
         <div className="grid ticket-grid"><label>Estado del ticket<select value={statusFilter} onChange={e=>setStatusFilter(e.currentTarget.value as State|'')} disabled={locked}>
           <option value="">Todos los estados</option>{Object.entries(stateText).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+          <DateField label="Período desde" value={range.from} disabled={locked} onChange={e=>setRange({...range,from:e.target.value})}/>
+          <DateField label="Período hasta" {...invalid('filterTo')} value={range.to} disabled={locked} onChange={e=>setRange({...range,to:e.target.value})}/>
+          {filterClients.length?<label>Filtrar por cliente<select value={range.customerId} disabled={locked} onChange={e=>setRange({...range,customerId:e.target.value})}>
+            <option value="">Todos los clientes</option>{filterClients.map(c=><option key={c.id} value={c.id}>{c.name} · {c.masked_phone}</option>)}
+          </select></label>:<button type="button" className="ticket-secondary choose-client" disabled={locked} onClick={()=>void task(()=>selectClients())}>Elegir cliente</button>}
+          {moreClients&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>selectClients(moreClients))}>Más clientes</button>}
           <label className="ticket-check"><input type="checkbox" checked={affectedOnly} onChange={e=>setAffectedOnly(e.currentTarget.checked)} disabled={locked}/> Solo reservas afectadas</label></div>
-        <button disabled={locked}>Aplicar filtros</button>
-        <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,true))}}>Limpiar filtros de tickets</button>
+        <div className="actions"><button disabled={locked}>Aplicar filtros</button>
+        <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setRange(blankRange);setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,true))}}>Limpiar filtros de tickets</button></div>
       </form>
-      <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}.</p>
-      {(statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
+      <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}
+        {appliedTicketFilters.from&&' · Desde '+businessDateLabel(appliedTicketFilters.from)}
+        {appliedTicketFilters.to&&' · Hasta '+businessDateLabel(appliedTicketFilters.to)}
+        {appliedTicketFilters.customerId&&' · '+filterClients.find(c=>c.id===appliedTicketFilters.customerId)?.name}.</p>
+      {(range.from!==appliedTicketFilters.from||range.to!==appliedTicketFilters.to||range.customerId!==appliedTicketFilters.customerId||statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
       {!tickets.length&&!busy?<p>No se encontraron tickets con estos criterios. Consulta otros estados o crea uno nuevo.</p>:
         <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong>{t.customer_name&&<span> · {t.customer_name}</span>}<p className="badge">{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
           <p>{businessDateLabel(t.pickup_date)} a {businessDateLabel(t.due_date)} · {t.units.length} unidad(es) · {money(t.total)}</p>
@@ -578,8 +601,8 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
         <h2>2. Modalidad y fechas</h2><div className="grid ticket-grid">
           <label>Modalidad<select value={mode} onChange={e=>{const m=e.currentTarget.value as Mode;setMode(m);if(m==='immediate'){const now=businessToday();setPickup(now);if(due<now)setDue(now);setUnits([]);setUnitCursor(null)}invalidateSelection()}} disabled={locked}>
             <option value="reservation">Reserva anticipada</option><option value="immediate">Alquiler directo (entregar hoy)</option></select></label>
-          <label>Fecha de retiro<input type="date" required min={businessToday()} value={pickup} disabled={locked||mode==='immediate'} onChange={e=>{setPickup(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('pickup_date')}/></label>
-          <label>Fecha límite de devolución<input type="date" required min={pickup} value={due} disabled={locked} onChange={e=>{setDue(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('due_date')}/></label></div>
+          <DateField label="Fecha de retiro" required min={businessToday()} value={pickup} disabled={locked||mode==='immediate'} onChange={e=>{setPickup(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('pickup_date')}/>
+          <DateField label="Fecha límite de devolución" required min={pickup} value={due} disabled={locked} onChange={e=>{setDue(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('due_date')}/></div>
         <p>Ambas fechas están incluidas en el período del alquiler. Horario del negocio: Ecuador continental.</p>
         {(!isDateRange(pickup,due)||pickup<businessToday())&&<p role="status" className="notice">Las fechas del contexto ya no son válidas. Conservamos el rango seleccionado; corrige las fechas antes de cotizar.</p>}
         <h2>3. Unidades</h2>
@@ -605,7 +628,14 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
         </section>}
         <button disabled={locked||!editing}>Obtener cotización</button>
       </form>
-      </div>{quoted&&<form className="ticket-form summary" onSubmit={createTicket}><h2>4. Confirmar cotización</h2>
+      </div>{!quoted&&<aside className="summary draft-summary" aria-label="Resumen del borrador">
+        <h2>Resumen del ticket</h2>
+        <p>{mode==='immediate'?'Alquiler directo':'Reserva anticipada'} · {customers.find(c=>c.id===customer)?.name||'Cliente por seleccionar'}</p>
+        <p>{businessDateLabel(pickup)} a {businessDateLabel(due)}</p>
+        <h3>Unidades elegidas ({selected.length})</h3>
+        <ul>{selected.map(id=><li key={id}>{unitTitle(id)}</li>)}</ul>
+        <p>Al cotizar verás el alquiler, el anticipo y la garantía. La disponibilidad se confirma al registrar el ticket.</p>
+      </aside>}{quoted&&<form className="ticket-form summary" onSubmit={createTicket}><h2>4. Confirmar cotización</h2>
         <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(quoted.total)}</dd><dt>Anticipo</dt><dd>{money(quoted.advance)}</dd><dt>Saldo de alquiler</dt><dd>{money(quoted.balance)}</dd><dt>Garantía reembolsable</dt><dd>{money(quoted.deposit)}</dd>
           <dt><strong>A registrar ahora</strong></dt><dd><strong>{money(mode==='immediate'?sumMoney(quoted.total,quoted.deposit):quoted.advance)}</strong></dd></dl>
         <p>Válida hasta {new Date(quoted.expires_at).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil'})}. Una cotización no reserva una unidad.</p>
@@ -618,12 +648,12 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     {view==='detail'&&detail&&<>
       <div className="actions"><button type="button" className="ticket-secondary" onClick={showList} disabled={locked}>Volver a tickets</button>
         <button type="button" disabled={locked} onClick={()=>void task(()=>openDetail(detail.id))}>Actualizar detalle</button></div>
-      <h2>Ticket {detail.id.slice(0,8)}</h2><details><summary>Identificador completo</summary><p className="ticket-id">{detail.id}</p></details>
+      <div className="ticket-facts"><div><h2>Ticket {detail.id.slice(0,8)}</h2><details><summary>Identificador completo</summary><p className="ticket-id">{detail.id}</p></details>
       <p><strong>{stateText[detail.status]}</strong>{detail.overdue?' · Vencido':''}</p>
       <p>Retiro {businessDateLabel(detail.pickup_date)} · Devolución {businessDateLabel(detail.due_date)}</p>
       {detail.affected&&<p className="notice">Reserva afectada: {detail.affected_reasons.map(x=>affectedText[x]??'Revisar unidades').join('; ')}</p>}
-      <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(detail.total)}</dd><dt>Anticipo</dt><dd>{money(detail.advance)}</dd><dt>Saldo</dt><dd>{money(detail.balance)}</dd><dt>Garantía</dt><dd>{money(detail.deposit)}</dd></dl>
-      <h2>Unidades y piezas</h2><ul className="ticket-list">{detail.units.map(u=><li key={u.unit_id}>{unitTitle(u.unit_id)} · {money(u.price)} · Garantía {money(u.deposit)}</li>)}</ul>
+      </div><dl className="ticket-money"><dt>Alquiler</dt><dd>{money(detail.total)}</dd><dt>Anticipo</dt><dd>{money(detail.advance)}</dd><dt>Saldo</dt><dd>{money(detail.balance)}</dd><dt>Garantía</dt><dd>{money(detail.deposit)}</dd></dl>
+      </div><h2>Unidades y piezas</h2><ul className="ticket-list">{detail.units.map(u=><li key={u.unit_id}>{unitTitle(u.unit_id)} · {money(u.price)} · Garantía {money(u.deposit)}</li>)}</ul>
       {detail.components.length>0?<ul>{detail.components.map(p=><li key={p.id}>{p.name}: {p.delivered_qty} entregadas · {conditionText[p.condition_out]} · {unitTitle(p.unit_id)}</li>)}</ul>:
         detail.component_terms.length>0?<ul>{detail.component_terms.map(p=><li key={p.id}>{p.name}: {p.expected_qty} previstas · {unitTitle(p.unit_id)}</li>)}</ul>:<p>Sin piezas registradas.</p>}
       <h2>Movimientos y recibos</h2>{detail.payments.length===0?<p>No hay cobros registrados.</p>:<ul className="ticket-list">{detail.payments.map(p=>
@@ -648,7 +678,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
             <input required value={receipt} pattern={receiptPattern} maxLength={64} disabled={locked} onChange={e=>setReceipt(e.currentTarget.value)} {...invalid('payment_reference')}/></label>}
         </>}
         {action==='extendTicket'&&<>
-          <label>Nueva fecha límite<input type="date" required min={detail.due_date} value={newDue} onChange={e=>{setNewDue(e.currentTarget.value);setExtensionEstimate(null);setConsent(false)}} disabled={locked} {...invalid('new_due')}/></label>
+          <DateField label="Nueva fecha límite" required min={detail.due_date} value={newDue} onChange={e=>{setNewDue(e.currentTarget.value);setExtensionEstimate(null);setConsent(false)}} disabled={locked} {...invalid('new_due')}/>
           <button type="button" onClick={estimateExtension} disabled={locked}>Consultar importe de prórroga</button>
           {extensionEstimate!==null&&<p>Importe adicional según tarifa pactada: <strong>{money(extensionEstimate)}</strong>. El servidor lo recalcula al confirmar.</p>}
           <label className="ticket-check"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.currentTarget.checked)} disabled={locked||extensionEstimate===null}/> El cliente consiente la nueva fecha y el costo acordado.</label>

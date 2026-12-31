@@ -303,3 +303,33 @@ test('expired inventory date context remains explicit and cannot create a quote 
   fireEvent.submit(screen.getByRole('button',{name:'Obtener cotización'}).closest('form')!);
   expect(request.mock.calls.some(([p])=>p==='/quotes')).toBe(false);
 });
+
+test('consulta por intervalo y cliente sin enviar el nombre, conserva filtros al paginar y limpia',async()=>{
+ const request=vi.fn(async(path:string)=>path.startsWith('/customers')?{items:[customer],next_cursor:null}:{items:[ticket],next_cursor:path.includes('from=')&&!path.includes('cursor=')?'pag2':null});
+ render(<TicketsScreen api={{request} as unknown as ApiClient} {...screenRole}/>);
+ const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}));
+ await screen.findByText(/Ticket 33333333/);
+ click('Elegir cliente');
+ await screen.findByRole('option',{name:/Cliente de prueba/});
+ const fill=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
+ fill('Filtrar por cliente',cid);
+ fill('Período desde','2027-01-15');
+ fill('Período hasta','2027-01-14');
+ click('Aplicar filtros');
+ await screen.findByText(/El final del período/);
+ expect(request.mock.calls).toHaveLength(2);
+ fill('Período desde','2027-01-12');
+ click('Aplicar filtros');
+ await screen.findByRole('button',{name:'Cargar más tickets'});
+ fill('Período desde','2027-01-11');
+ click('Cargar más tickets');
+ await waitFor(()=>expect(request.mock.calls.at(-1)?.[0]).toContain('cursor=pag2'));
+ for(const [url] of request.mock.calls.slice(-2)){
+  expect(url).toContain('customer_id='+cid);
+  expect(url).toContain('from=2027-01-12');
+  expect(url).toContain('to=2027-01-14');
+  expect(url).not.toContain('Cliente');
+ }
+ click('Limpiar filtros de tickets');
+ await waitFor(()=>expect(request.mock.calls.at(-1)?.[0]).toBe('/tickets?limit=25'));
+});

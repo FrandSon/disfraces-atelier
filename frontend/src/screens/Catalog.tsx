@@ -1,3 +1,4 @@
+import {DateInput} from './DateInput';
 import {Drawer,CloseDrawer} from './Drawer';
 import {VisualCatalog} from './VisualCatalog';
 import {normalize} from './Gallery';
@@ -6,7 +7,7 @@ import type {ApiClient,Role} from '../api';
 import type {TicketEntryContext} from './Tickets';
 import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
 import {type ScreenProps,type Model,type Unit,type UnitDetail,type Piece,type Problem,
-  Field,Notice,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,withQuery,
+  Field,Notice,Registration,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,withQuery,
   moneyInput,dollars,localProblem,problem,states,conditions,physicalOptions,availability,businessToday,businessDateLabel} from './catalogShared';
 
 type CustomerSummary={id:string;name:string;masked_phone:string};
@@ -73,21 +74,22 @@ function Customers({api,online,activeView}:{api:ApiClient;online:boolean;activeV
     });
   }
   return <>
-    <article className="atelier-section"><h2>Clientes registrados</h2><p>El teléfono se muestra enmascarado hasta consultar los detalles.</p>
-      <label>Buscar entre clientes cargados<input type="search" value={query} onChange={e=>{setQuery(e.target.value);generation.current++;setDetail(null);setDetailBusy(false)}}/></label>
-      {query&&!page.data.items.some(c=>normalize(c.name).includes(normalize(query)))&&<p role="status">Sin coincidencias en los clientes cargados.</p>}
-      <ul className="atelier-card-list">{page.data.items.filter(c=>normalize(c.name).includes(normalize(query))).map(c=><li className="atelier-record" key={c.id}><div className="atelier-record-top"><strong>{c.name}</strong><span>{c.masked_phone}</span></div><div className="atelier-actions"><button type="button" disabled={!online||detailBusy} className="atelier-secondary" aria-label={`Ver contacto de ${c.name}`} onClick={()=>void viewCustomer(c.id)}>Ver contacto</button></div></li>)}</ul>
-      <PageStatus page={page} online={online} empty="Todavía no hay clientes registrados."/>
-      {detailBusy&&<p role="status">Consultando contacto…</p>}<Notice error={detailError}/>
-      {detail&&online&&activeView&&<section className="atelier-record" aria-label="Contacto del cliente"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{generation.current++;setDetail(null);}}>Ocultar contacto</button></div></section>}
-    </article>
-    <article className="atelier-section"><h2>Registrar cliente</h2><p>No solicites documentos de identidad, domicilio ni datos de pago.</p>
+    <article className="atelier-section"><Registration heading="Clientes registrados" label="Nuevo cliente" busy={mutation.busy||!!customerPending}>
+      <h3>Registrar cliente</h3><p>No solicites documentos de identidad, domicilio ni datos de pago.</p>
       <form onSubmit={submit}><fieldset disabled={!online||mutation.busy||!!customerPending}>
         <div className="atelier-grid">
           <CustomerFields values={{name,phone,email}} update={(field,value)=>{if(field==='name')setName(value);else if(field==='phone')setPhone(value);else setEmail(value)}} error={mutation.error} disabled={!online||mutation.busy||!!customerPending}/>
         </div><div className="atelier-actions"><button type="submit">{mutation.busy?'Registrando…':'Registrar cliente'}</button></div>
       </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
       {customerPending&&<div className="atelier-warning" role="status"><p>Registro de cliente pendiente de comprobar. No lo crees por segunda vez. Consultaremos su resultado antes de enviar la intención original.</p><button type="button" disabled={!online||mutation.busy} onClick={()=>finishCustomer(customerPending,true)}>Comprobar registro de cliente</button></div>}
+    </Registration>
+<p>{page.data.items.length} clientes cargados · Teléfonos protegidos hasta consultar el contacto.</p>
+      <label>Buscar entre clientes cargados<input type="search" value={query} onChange={e=>{setQuery(e.target.value);generation.current++;setDetail(null);setDetailBusy(false)}}/></label>
+      {query&&!page.data.items.some(c=>normalize(c.name).includes(normalize(query)))&&<p role="status">Sin coincidencias en los clientes cargados.</p>}
+      <ul className="atelier-card-list directory customers">{page.data.items.filter(c=>normalize(c.name).includes(normalize(query))).map(c=><li className="atelier-record" key={c.id}><div className="atelier-record-top"><strong>{c.name}</strong><span>{c.masked_phone}</span></div><div className="atelier-actions"><button type="button" disabled={!online||detailBusy} className="atelier-secondary" aria-label={`Ver contacto de ${c.name}`} onClick={()=>void viewCustomer(c.id)}>Ver contacto</button></div></li>)}</ul>
+      <PageStatus page={page} online={online} more={query?'Buscar en los siguientes clientes':undefined} empty="Todavía no hay clientes registrados."/>
+      {detailBusy&&<p role="status">Consultando contacto…</p>}<Notice error={detailError}/>
+      {detail&&online&&activeView&&<section className="atelier-record" aria-label="Contacto del cliente"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{generation.current++;setDetail(null);}}>Ocultar contacto</button></div></section>}
     </article>
   </>;
 }
@@ -96,23 +98,28 @@ function Models({api,role,online}:{api:ApiClient;role:Role;online:boolean}){
   const page=usePage<Model>(api,'/models?limit=25',online);const mutation=useMutation();
   const [name,setName]=useState('');const [category,setCategory]=useState('');const [description,setDescription]=useState('');
   const [editing,setEditing]=useState<Model|null>(null);
+  const [query,setQuery]=useState('');
+  const results=page.data.items.filter(m=>normalize(m.name+' '+m.category).includes(normalize(query)));
   function submit(e:FormEvent){e.preventDefault();
     if(!name.trim()||!category.trim()){mutation.setError(localProblem('Indica nombre y categoría.'));return;}
     void mutation.run(()=>api.request('/models',{method:'POST',body:{name:name.trim(),category:category.trim(),description}}),'Modelo registrado.',async()=>{setName('');setCategory('');setDescription('');await page.reload();});
   }
   return <>
-    <article className="atelier-section"><h2>Modelos disponibles</h2><ul className="atelier-card-list">
-      {page.data.items.map(m=><li key={m.id} className="atelier-record"><div className="atelier-record-top"><strong>{m.name}</strong><span className={`atelier-badge ${m.active?'ready':'wait'}`}>{m.active?'Activo':'Inactivo'}</span></div><p>{m.category}{m.description?' · '+m.description:''}</p>{role==='administrador'&&<div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={!online||page.loading} aria-label={`Editar modelo ${m.name}`} onClick={()=>setEditing(m)}>Editar modelo</button></div>}</li>)}
-    </ul><PageStatus page={page} online={online} empty="No hay modelos registrados."/>
-    {editing&&role==='administrador'&&<ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={async()=>{await page.reload();}}/>}
-    </article>
-    <article className="atelier-section"><h2>Registro de modelo</h2><p>Un modelo agrupa unidades físicas. La tarifa se establece por separado.</p>
+    <article className="atelier-section"><Registration heading="Modelos disponibles" label="Nuevo modelo" busy={mutation.busy}>
+      <h3>Registro de modelo</h3><p>Un modelo agrupa unidades físicas. La tarifa se establece por separado.</p>
       <form onSubmit={submit}><fieldset disabled={!online||mutation.busy}><div className="atelier-grid">
         <Field label="Nombre del modelo" name="name" error={mutation.error}>{a=><input {...a} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/>}</Field>
         <Field label="Categoría" name="category" error={mutation.error}>{a=><input {...a} required maxLength={80} value={category} onChange={e=>setCategory(e.target.value)}/>}</Field>
         </div><Field label="Descripción" name="description" error={mutation.error}>{a=><textarea {...a} maxLength={1000} value={description} onChange={e=>setDescription(e.target.value)}/>}</Field>
         <div className="atelier-actions"><button type="submit">{mutation.busy?'Registrando…':'Registrar modelo'}</button></div>
       </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
+    </Registration>
+<label>Buscar en la lista de modelos<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
+    <p role="status">{results.length} de {page.data.items.length} modelos cargados</p>
+    <ul className="atelier-card-list directory models">
+      {results.map(m=><li key={m.id} className="atelier-record"><div className="atelier-record-top"><strong>{m.name}</strong><span className={`atelier-badge ${m.active?'ready':'wait'}`}>{m.active?'Activo':'Inactivo'}</span></div><p>{m.category}{m.description?' · '+m.description:''}</p>{role==='administrador'&&<div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={!online||page.loading} aria-label={`Editar modelo ${m.name}`} onClick={()=>setEditing(m)}>Editar modelo</button></div>}</li>)}
+    </ul><PageStatus page={page} online={online} more={query?'Buscar en los siguientes modelos':undefined} empty="No hay modelos registrados."/>
+    {editing&&role==='administrador'&&<ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={async()=>{await page.reload();}}/>}
     </article>
   </>;
 }
@@ -153,7 +160,7 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
     if(JSON.stringify(filters)===JSON.stringify(applied))void page.reload();else setApplied({...filters});
   }
   return <>
-    <article className="atelier-section"><div className="atelier-record-top"><h2>Disponibilidad del inventario</h2>
+    <article className="atelier-section inventory"><div className="atelier-record-top"><h2>Disponibilidad del inventario</h2>
       {!model&&<button type="button" aria-haspopup="dialog" disabled={!online} onClick={()=>setCreating(true)}>Nueva unidad</button>}</div><p>La agenda y la condición física son distintas. La confirmación del ticket verifica disponibilidad nuevamente.</p>
       <form onSubmit={filterSubmit}><fieldset disabled={!online||page.loading}>
         <div className="atelier-grid">
@@ -161,8 +168,8 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
           <Field label="Talla" name="size">{a=><input {...a} maxLength={30} value={filters.size} onChange={e=>setFilters({...filters,size:e.target.value})}/>}</Field>
           {!model&&<Field label="Categoría del inventario" name="category">{a=><input {...a} maxLength={80} value={filters.category} onChange={e=>setFilters({...filters,category:e.target.value})}/>}</Field>}
           <Field label="Estado" name="state">{a=><select {...a} value={filters.state} onChange={e=>setFilters({...filters,state:e.target.value})}><option value="">Todos</option>{Object.entries(states).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>}</Field>
-          <Field label="Desde (salida)" name="from" error={filterError}>{a=><input {...a} type="date" value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/>}</Field>
-          <Field label="Hasta (devolución incluida)" name="to" error={filterError}>{a=><input {...a} type="date" min={filters.from||undefined} value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/>}</Field>
+          <Field label="Desde (salida)" name="from" error={filterError}>{a=><DateInput {...a} value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/>}</Field>
+          <Field label="Hasta (devolución incluida)" name="to" error={filterError}>{a=><DateInput {...a} min={filters.from||undefined} value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/>}</Field>
         </div><div className="atelier-actions"><button type="submit">Consultar disponibilidad</button><button type="button" className="atelier-secondary" onClick={()=>{setFilters(initialFilters);setApplied(initialFilters);setFilterError(null);}}>Limpiar filtros</button></div>
       </fieldset><Notice error={filterError}/></form>
       <p role="status">Consulta aplicada: {applied.from&&applied.to?businessDateLabel(applied.from)+' a '+businessDateLabel(applied.to):'hoy'}{applied.sku?' · SKU '+applied.sku:''}{applied.size?' · Talla '+applied.size:''}{applied.category?' · Categoría '+applied.category:''}{applied.state?' · '+(states[applied.state]??applied.state):''}.</p>

@@ -1,6 +1,7 @@
+import {DateInput} from './DateInput';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {ApiClient,Role} from '../api';
-import {type ScreenProps,type Model,Field,Notice,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,
+import {type ScreenProps,type Model,Field,Notice,Registration,Offline,PageStatus,ModelPicker,usePage,useMutation,useOnline,
   withQuery,moneyInput,dollars,businessToday,businessDateLabel,localProblem} from './catalogShared';
 
 type Staff={id:string;username:string;role:Role;active:boolean;locked:boolean;version:number};
@@ -16,14 +17,14 @@ function AdminContent({api,currentUserId,activeView}:{api:ApiClient;currentUserI
   const online=useOnline(),[view,setView]=useState<'staff'|'tariffs'>('staff');
   const [tariffsVisited,setTariffsVisited]=useState(false);
   return <section className="atelier-screen" aria-labelledby="admin-title">
-    <div><p className="atelier-kicker">Gestión interna · administrador</p><h1 id="admin-title">Administración</h1><p>Gestiona cuentas del personal y conserva un historial de versiones de tarifas.</p></div>
+    <div><p className="atelier-kicker">Gestión interna · administrador</p><h1 id="admin-title" tabIndex={-1}>Administración</h1><p>Gestiona cuentas del personal y conserva un historial de versiones de tarifas.</p></div>
     <Offline online={online}/>
     <div className="atelier-selector" role="group" aria-label="Apartados de administración">
       <button type="button" aria-pressed={view==='staff'} onClick={()=>setView('staff')}>Personal</button>
       <button type="button" aria-pressed={view==='tariffs'} onClick={()=>{setTariffsVisited(true);setView('tariffs');}}>Tarifas</button>
     </div>
     <div hidden={view!=='staff'}><Personnel api={api} online={online} currentUserId={currentUserId} activeView={activeView&&view==='staff'}/></div>
-    {tariffsVisited&&<div hidden={view!=='tariffs'}><Tariffs api={api} online={online}/></div>}
+    {tariffsVisited&&<div className="tariff-layout" hidden={view!=='tariffs'}><Tariffs api={api} online={online}/></div>}
   </section>;
 }
 function Personnel({api,online,currentUserId,activeView}:{api:ApiClient;online:boolean;currentUserId?:string;activeView:boolean}){
@@ -64,15 +65,8 @@ function Personnel({api,online,currentUserId,activeView}:{api:ApiClient;online:b
     });
   }
   return <>
-    <article className="atelier-section"><h2>Cuentas del personal</h2>
-      <Field label="Filtrar por estado de cuenta" name="active">{a=><select {...a} value={activeFilter} disabled={!online} onChange={e=>{setActiveFilter(e.target.value);setSelected(null);}}><option value="">Todas</option><option value="true">Activas</option><option value="false">Inactivas</option></select>}</Field>
-      <ul className="atelier-card-list">{page.data.items.map(u=><li className="atelier-record" key={u.id}>
-        <div className="atelier-record-top"><strong>{u.username}</strong><span className={`atelier-badge ${u.active&&!u.locked?'ready':'wait'}`}>{u.active?'Activa':'Inactiva'}{u.locked?' · Bloqueada':''}</span></div><p>{roleLabel[u.role]}</p>
-        <div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={selected===u.id} aria-label={selected===u.id?`Cerrar gestión de ${u.username}`:`Gestionar cuenta ${u.username}`} disabled={!online} onClick={()=>setSelected(selected===u.id?null:u.id)}>{selected===u.id?'Cerrar gestión':'Gestionar cuenta'}</button></div>
-        {selected===u.id&&<StaffEditor key={u.id+':'+u.version} api={api} user={u} online={online} ownAccount={currentUserId===u.id} onCode={acceptCode} onSaved={async()=>await page.reload()}/>}
-      </li>)}</ul><PageStatus page={page} online={online} empty="No se encontraron cuentas."/>
-    </article>
-    <article className="atelier-section"><h2 ref={createHeading} tabIndex={-1}>Nueva cuenta de personal</h2><p>La cuenta requiere establecer una contraseña con un código de un solo uso. No se genera ni solicita una contraseña temporal.</p>
+    <article className="atelier-section"><Registration heading="Cuentas del personal" label="Nueva cuenta" busy={mutation.busy}>
+      <h3 ref={createHeading} tabIndex={-1}>Nueva cuenta de personal</h3><p>La cuenta requiere establecer una contraseña con un código de un solo uso. No se genera ni solicita una contraseña temporal.</p>
       <form onSubmit={create}><fieldset disabled={!online||mutation.busy}>
         <div className="atelier-grid">
           <Field label="Nuevo nombre de usuario" name="username" error={mutation.error} hint="De 3 a 64 caracteres, letras minúsculas, números, punto, guion o guion bajo.">{a=><input {...a} autoComplete="off" autoCapitalize="none" spellCheck={false} required minLength={3} maxLength={64} pattern="[a-z0-9][a-z0-9._\\-]{2,63}" value={username} onChange={e=>{setUsername(e.target.value);setConfirm(false);}}/>}</Field>
@@ -83,10 +77,18 @@ function Personnel({api,online,currentUserId,activeView}:{api:ApiClient;online:b
         <div className="atelier-actions"><button type="submit" disabled={!confirm}>{mutation.busy?'Creando…':'Crear cuenta'}</button></div>
       </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
       {mutation.success&&!code&&activeView&&<p role="status">El código ya no se muestra. Si necesitas otro, usa la recuperación de la cuenta.</p>}
+</Registration>
       {code&&online&&activeView&&<section className="atelier-secret" aria-labelledby="one-time-code-heading"><h3 id="one-time-code-heading" tabIndex={-1} ref={codeHeading}>Código de {code.kind} de {code.username}</h3>
         <p>Válido una sola vez durante 15 minutos. Entrégalo únicamente al titular por un canal seguro autorizado; no se volverá a mostrar al cerrar.</p>
-        <code aria-label={`Código de ${code.kind}`}>{code.value}</code><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{discardCode();createHeading.current?.focus();}}>Ocultar código</button></div>
+        <code aria-label={`Código de ${code.kind}`}>{code.value}</code><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{discardCode();document.getElementById("admin-title")?.focus();}}>Ocultar código</button></div>
       </section>}
+
+      <Field label="Filtrar por estado de cuenta" name="active">{a=><select {...a} value={activeFilter} disabled={!online} onChange={e=>{setActiveFilter(e.target.value);setSelected(null);}}><option value="">Todas</option><option value="true">Activas</option><option value="false">Inactivas</option></select>}</Field>
+      <ul className="atelier-card-list directory staff-rows">{page.data.items.map(u=><li className="atelier-record" key={u.id}>
+        <div className="atelier-record-top"><strong>{u.username}</strong><span className={`atelier-badge ${u.active&&!u.locked?'ready':'wait'}`}>{u.active?'Activa':'Inactiva'}{u.locked?' · Bloqueada':''}</span></div><p>{roleLabel[u.role]}</p>
+        <div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={selected===u.id} aria-label={selected===u.id?`Cerrar gestión de ${u.username}`:`Gestionar cuenta ${u.username}`} disabled={!online} onClick={()=>setSelected(selected===u.id?null:u.id)}>{selected===u.id?'Cerrar gestión':'Gestionar cuenta'}</button></div>
+        {selected===u.id&&<StaffEditor key={u.id+':'+u.version} api={api} user={u} online={online} ownAccount={currentUserId===u.id} onCode={acceptCode} onSaved={async()=>await page.reload()}/>}
+      </li>)}</ul><PageStatus page={page} online={online} empty="No se encontraron cuentas."/>
     </article>
   </>;
 }
@@ -182,7 +184,7 @@ function Tariffs({api,online}:{api:ApiClient;online:boolean}){
       {!selection?.active&&<p className="atelier-warning">Selecciona un modelo activo para registrar una nueva versión.</p>}
       <form onSubmit={submit}><fieldset disabled={!online||!selection?.active||mutation.busy||pendingModel!==null}>
         <div className="atelier-grid">
-          <Field label="Fecha inicial de vigencia" name="valid_from" error={mutation.error}>{a=><input {...a} type="date" required min={businessToday()} value={validFrom} onChange={e=>{setValidFrom(e.target.value);setConfirm(false);}}/>}</Field>
+          <Field label="Fecha inicial de vigencia" name="valid_from" error={mutation.error}>{a=><DateInput {...a} required min={businessToday()} value={validFrom} onChange={e=>{setValidFrom(e.target.value);setConfirm(false);}}/>}</Field>
           <Field label="Días incluidos en tarifa base" name="base_days" error={mutation.error}>{a=><input {...a} type="number" required min="1" max="366" step="1" value={days} onChange={e=>{setDays(e.target.value);setConfirm(false);}}/>}</Field>
           {prices.map(([key,label])=><Field key={key} label={label} name={key} error={mutation.error} hint={key==='advance_pct'?'0–100, ej. 30':'Ej. 15,00'}>{a=><input {...a} required inputMode="decimal" maxLength={14} value={values[key]} onChange={e=>{setValues({...values,[key]:e.target.value});setConfirm(false);}}/>}</Field>)}
         </div>

@@ -39,6 +39,7 @@ it('registra cliente mínimo sin enviar campos vacíos y mantiene errores del se
   });
   render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
   fireEvent.click(screen.getByRole('button',{name:'Clientes'}));
+  fireEvent.click(screen.getByRole('button',{name:'Nuevo cliente'}));
   fireEvent.change(screen.getByLabelText('Nombre del cliente'),{target:{value:'Persona sintética'}});
   fireEvent.change(screen.getByLabelText('Teléfono'),{target:{value:'0990000012'}});
   fireEvent.click(screen.getByRole('button',{name:'Registrar cliente'}));
@@ -55,6 +56,7 @@ it('conserva el formulario cuando el servidor rechaza un campo', async()=>{
   });
   render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
   fireEvent.click(screen.getByRole('button',{name:'Clientes'}));
+  fireEvent.click(screen.getByRole('button',{name:'Nuevo cliente'}));
   fireEvent.change(screen.getByLabelText('Nombre del cliente'),{target:{value:'Persona de ensayo'}});
   fireEvent.change(screen.getByLabelText('Teléfono'),{target:{value:'0990000012'}});
   fireEvent.click(screen.getByRole('button',{name:'Registrar cliente'}));
@@ -84,6 +86,7 @@ it('preserva el formulario de cliente entre apartados sin repetir automáticamen
   const request=vi.fn(async()=>({items:[],next_cursor:null}));
   render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
   fireEvent.click(screen.getByRole('button',{name:'Clientes'}));
+  fireEvent.click(screen.getByRole('button',{name:'Nuevo cliente'}));
   const name=screen.getByLabelText('Nombre del cliente') as HTMLInputElement;
   fireEvent.change(name,{target:{value:'Persona ficticia'}});
   fireEvent.click(screen.getByRole('button',{name:'Modelos'}));
@@ -115,4 +118,24 @@ it('vincula el catálogo visual al modelo real y a la disponibilidad de su unida
  fireEvent.click(await screen.findByRole('button',{name:'Ver modelo Capa de prueba'}));
  fireEvent.click(await screen.findByRole('button',{name:'Añadir a ticket: PRUEBA'}));
  expect(onTicket).toHaveBeenCalledWith({unitId:'u1',modelId:'m1',sku:'PRUEBA',size:'M'});
+});
+
+it('distingue modelos homónimos y encuentra una ficha renombrada en la página siguiente',async()=>{
+ const item={name:'Conde Vampiro Victoriano',category:'Terror',description:'Ilustración',active:true,version:1};
+ const request=vi.fn(async(path:string)=>{
+  if(path.includes('cursor='))return {items:[{...item,id:(await import('./collection.json')).default[0]!.demoModel,name:'Nuevo título'}],next_cursor:null};
+  return {items:path==='/models?limit=25'?Array.from({length:25},(_,i)=>({...item,id:String(i)})):[],next_cursor:path==='/models?limit=25'?'pag2':null};
+ });
+ render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
+ const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}));
+ click('Modelos');
+ expect(screen.queryByLabelText('Nombre del modelo')).toBeNull();
+ click('Nuevo modelo');
+ expect(screen.getByLabelText('Nombre del modelo')).toBeTruthy();
+ click('Catálogo visual');
+ await screen.findByText(/25 coincidencias/);
+ expect(screen.queryByRole('img')).toBeNull();
+ fireEvent.change(screen.getByLabelText('Buscar en modelos cargados'),{target:{value:'titulo'}});
+ click('Buscar en los siguientes modelos');
+ expect(await screen.findByRole('img',{name:'Nuevo título'})).toBeTruthy();
 });
