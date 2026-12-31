@@ -5,7 +5,9 @@ WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
-RUN npm run build
+# El build de producción no importa fixtures backend de las pruebas.
+# CI sigue ejecutando npm run build (typecheck completo) y npm test.
+RUN npx --no-install tsc --noEmit --project tsconfig.build.json && npx --no-install vite build
 
 # Remediación RDS-03: Alpine 3.25 oficial, Python 3.12.16, digest OCI verificado.
 # Las ruedas CP312 musllinux de requirements.txt se verificaron sin compilador.

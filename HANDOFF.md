@@ -14,3 +14,9 @@ La versión funcional RC3 sigue separada del rediseño. Rama de revisión indepe
 - [Requisitos 3.2](docs/requirements/Atelier_SRS_3.2.md), [glosario](GLOSSARY.md), [trazabilidad](docs/traceability.md) y [ADR](docs/adr/).
 - [Rediseño e historial de verificación](docs/REDESIGN_PROGRESS.md), [auditoría de cierre](docs/audits/cierre-redisenio.md).
 - Evidencias anteriores se conservan en el historial técnico y el expediente privado. Los datos operativos de infraestructura y recuperación no forman parte de este documento público.
+
+## Corrección del gate de contenedor
+
+PR #2: primer CI pasó frontend, PostgreSQL y seguridad; el contenedor falló TS2307 porque el typecheck completo veía una prueba que importa una fixture sintética de backend, ausente en el stage frontend de Docker. Reproducido con una copia aislada de frontend. Se añadió tsconfig.build.json para compilar sólo código de aplicación en Docker; CI y npm run build mantienen typecheck de pruebas completo. Compilación aislada y completa PASS, Catalog.test 8/8, dist idéntico (diff -qr). Pendiente retest real del contenedor, Trivy y Compose; no se relajaron controles.
+
+Primer CI del PR #2, SHA aaa80ec: backend PASS, seed doble, 58 pytest, restauración cifrada de 28 tablas, 37 E2E PASS / 3 omisiones en una única corrida, contrato y SCA PASS; frontend, SQL y seguridad PASS. Android compiló y verificó firma debug; emulador aún en curso al registrar este corte. Contenedor FAIL original preservado; no presentar resto como gate completo.

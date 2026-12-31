@@ -41,3 +41,9 @@ S-SDLC y DevSecOps, gestión de riesgo y cambios conforme a principios ISO 9001 
 5. ¿Qué diferencia hay entre revisión y entrega estable? PR y CI son evidencia del candidato. APK con firma custodial, retorno seguro, TalkBack, escritorio y tiempos humanos se prueban antes de autorización de despliegue. Main y piloto quedan intactos.
 
 **Decisión:** corrección de alcance local verificada; encaminada a PR de revisión, no aprobación de integración, publicación de APK ni despliegue.
+
+### CAPA contenedor · primer CI del PR #2
+
+TS2307 al compilar el stage frontend aislado: prueba Catalog.test.tsx importa la fixture de backend. No es un fallo de runtime. Se reprodujo localmente sin backend; el nuevo tsconfig.build.json excluye únicamente tests del typecheck de producción del Dockerfile, manteniendo el typecheck normal completo, npm test y lint de CI. Compilación aislada y completa correcta, Catalog.test 8/8, ambos dist idénticos. Docker real, Trivy y Compose requieren nuevo gate.
+
+Primer CI del PR #2, SHA aaa80ec: backend PASS, seed doble, 58 pytest, restauración cifrada de 28 tablas, 37 E2E PASS / 3 omisiones en una única corrida, contrato y SCA PASS; frontend, SQL y seguridad PASS. Android compiló y verificó firma debug; emulador aún en curso al registrar este corte. Contenedor FAIL original preservado; no presentar resto como gate completo.
