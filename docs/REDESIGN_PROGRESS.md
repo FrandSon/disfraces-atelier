@@ -8,3 +8,10 @@ Base 415a310, referencia 4ef8d41 (dos commits, sólo design-reference). El check
 - SRS adjunto idéntico a 3.2. Datos, Acciones y Roles describe 14 vistas del ámbito interno. Faltan reglas de venta y cuenta de cliente. No crear un tercer rol SQL ni publicar existencias.
 - Línea base en Node 24 y PostgreSQL local. Vitest 70/70, build JS 386,96 kB y CSS 20,26 kB. pytest directo no encontró app. python -m pytest dio 50/51 por reutilizar la base CLI y 51/51 al provisionar base CLI independiente vacía.
 - Siguiente incremento desde 4ef8d41 · acceso y navegación, catálogo, laboratorio y verificación. Consultar git log y git diff --stat 4ef8d41 para checkpoints y archivos.
+
+## Fase 14 · entrega para revisión
+
+- e49fc56 inventario, caa9689 acceso y navegación, 15321bb catálogo y carrito, a6354a0 consulta integrada, 7c5f37e seed, b630e2c paneles e indicadores, 846b98c recuperación y correcciones, 79e5628 colección y avisos, e45d5ff evidencia y especificación. Último código probado 79e5628.
+- Archivos principales en frontend/src, frontend/public/coleccion, frontend/e2e, frontend/scripts, ApiPolicy y su test, backend/app/{catalog,tickets,reporting}.py, backend/scripts/seed_demo.py, backend/tests, contrato, diseño y evidencias. Originales de Stitch intactos.
+- [RD01–09 y decisiones pendientes](requirements/Atelier_SRS_3.3-redesign.md). [Handoff, defectos y resultados](redesign/SHELDON.md). 56 backend, 75 frontend y 31 E2E aprobadas con tres omisiones por dispositivo. Gitleaks sin hallazgos en los nueve commits hasta e45d5ff.
+- Sheldon debe verificar CI del PR desde work/atelier-redesign hacia work/atelier-foundation y ejecutar el recorrido Android del handoff. Mantener en revisión hasta cerrar las comprobaciones físicas y las decisiones comerciales que correspondan.
