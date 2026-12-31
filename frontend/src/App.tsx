@@ -1,4 +1,6 @@
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {Brand} from './Brand';
+import {Menu,RefreshCw,KeyRound,LogOut,Shirt,Tickets,Undo2,ChartColumn,Settings,Store} from 'lucide-react';
+import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {PasswordField,AuthError,RetryFeedback,authFailure,localAuthProblem,newPasswordRules,usernameRules,passwordLength,useRetryWait,type AuthProblem} from './AuthFields';
 import {ApiError,AtelierApi,isLocallySignedOut,type Session} from './api';
 import {checkHealth,type HealthState} from './health';
@@ -9,6 +11,7 @@ import {TicketsScreen,type TicketEntryContext} from './screens/Tickets';
 import {ReturnsScreen} from './screens/Returns';
 import {DashboardScreen} from './screens/Dashboard';
 
+const Showroom=lazy(()=>import('./screens/Showroom'));
 type View='inventory'|'tickets'|'returns'|'dashboard'|'admin';
 const healthText:Record<HealthState,string>={
  ready:'Servidor y base de datos disponibles.',
@@ -21,13 +24,13 @@ function HealthPanel(){
  const [state,setState]=useState<HealthState|'loading'|'idle'>('idle');
  async function refresh(){setState('loading');setState(await checkHealth())}
  return <section aria-labelledby="health-title" className="panel health-panel">
-   <h2 id="health-title">Diagnóstico de conexión</h2>
-   <p className={'state state-'+state} role="status">{state==='idle'?'Conexión aún no comprobada.':state==='loading'?'Comprobando conexión… Si el servidor gratuito estaba inactivo, puede tardar alrededor de un minuto.':healthText[state]}</p>
-   <button type="button" disabled={state==='loading'} onClick={()=>void refresh()}>Comprobar conexión</button>
+   <h2 className="sr-only" id="health-title">Diagnóstico de conexión</h2>
+   <p className={'state state-'+state} role="status">{state==='idle'?'Sin verificar':state==='loading'?'Comprobando conexión… Si el servidor gratuito estaba inactivo, puede tardar alrededor de un minuto.':healthText[state]}</p>
+   <button type="button" disabled={state==='loading'} onClick={()=>void refresh()}><RefreshCw aria-hidden="true"/>Comprobar conexión</button>
  </section>
 }
 
-function Login({api,onLogin,offline}:{api:AtelierApi;onLogin:(s:Session)=>void;offline:boolean}){
+function Login({api,onLogin,offline,browse}:{browse:()=>void;api:AtelierApi;onLogin:(s:Session)=>void;offline:boolean}){
  const [mode,setMode]=useState<'login'|'reset'>('login');const [busy,setBusy]=useState(false);const [problem,setProblem]=useState<AuthProblem>();const [success,setSuccess]=useState('');
  const retry=useRetryWait();const lock=useRef(false);const form=useRef<HTMLFormElement>(null);
  useEffect(()=>{if(!busy&&problem?.field&&problem.focus)(form.current?.elements.namedItem(problem.field) as HTMLElement|null)?.focus()},[problem,busy]);
@@ -45,10 +48,13 @@ function Login({api,onLogin,offline}:{api:AtelierApi;onLogin:(s:Session)=>void;o
    if(mode==='reset'&&e instanceof ApiError&&e.status===401){const token=form.current?.querySelector<HTMLInputElement>('#reset-token');if(token)token.value=''}
   }finally{lock.current=false;setBusy(false)}
  }
- return <div className="login-layout"><section className="panel">
+ return <div className="login-layout">
+ <div className="identity" aria-hidden="true"><Brand/><div><strong>Gestión ágil de inventario, reservas y devoluciones.</strong><p>Controla los trajes, las piezas y las garantías desde el mostrador. Prepara cada entrega con precisión.</p></div><footer>Boutique operativa · Ecuador <span>Acceso seguro</span></footer></div>
+ <div className="auth-column"><section className="panel">
+  <Brand/>
   <p className="eyebrow">Gestión de alquileres</p>
-  <h1>{mode==='login'?'Bienvenido a Atelier':'Activar cuenta o recuperar acceso'}</h1>
-  <p>{mode==='login'?'Ingresa con tu cuenta de empleado o administrador.':'Utiliza el código de activación o recuperación entregado por el administrador; es de un solo uso y dura 15 minutos.'}</p>
+  <h1>{mode==='login'?'Iniciar sesión':'Activar cuenta o recuperar acceso'}</h1>
+  {mode==='reset'&&<p>{'Utiliza el código de activación o recuperación entregado por el administrador; es de un solo uso y dura 15 minutos.'}</p>}
   <AuthError problem={problem&&!problem.field?problem:undefined} id="auth-error"/>
   {success&&<p role="status" className="success">{success}</p>}
   <RetryFeedback seconds={retry.seconds} hasWait={retry.hasWait}/>
@@ -65,7 +71,9 @@ function Login({api,onLogin,offline}:{api:AtelierApi;onLogin:(s:Session)=>void;o
    <button type="submit" disabled={busy||offline||retry.seconds>0}>{busy?'Procesando…':mode==='login'?'Iniciar sesión':'Restablecer contraseña'}</button>
    {busy&&<p role="status">Comprobando el acceso…</p>}
   </form><button className="secondary" type="button" disabled={busy} onClick={()=>{if(lock.current)return;form.current?.reset();setProblem(undefined);setSuccess('');setMode(mode==='login'?'reset':'login')}}>{mode==='login'?'Activar cuenta o recuperar contraseña':'Volver a iniciar sesión'}</button>
- </section><HealthPanel/></div>
+ <HealthPanel/></section>
+  <button className="secondary browse" disabled={busy} onClick={browse}><Store aria-hidden="true"/>Explorar catálogo</button>
+ </div></div>
 }
 function PasswordChange({api,onDone,onBusyChange,offline}:{api:AtelierApi;onDone:()=>void;onBusyChange:(busy:boolean)=>void;offline:boolean}){
  const [busy,setBusy]=useState(false);const [problem,setProblem]=useState<AuthProblem>();const ref=useRef<HTMLFormElement>(null);const lock=useRef(false);const retry=useRetryWait();
@@ -95,6 +103,8 @@ const reauthLabels:Record<string,string>={
 };
 
 export default function App(){
+ const [shopping,setShopping]=useState(false);
+ const [expanded,setExpanded]=useState(true);
  const api=useMemo(()=>new AtelierApi(),[]);
  const [session,setSession]=useState<Session|null>(null);const [loading,setLoading]=useState(true);const [offline,setOffline]=useState(!navigator.onLine);
  const [notice,setNotice]=useState('');const [view,setView]=useState<View>('inventory');const [unit,setUnit]=useState<TicketEntryContext|undefined>();const [detailRequest,setDetailRequest]=useState<{ticketId:string}|undefined>();const [ticket,setTicket]=useState<string|undefined>();const [changing,setChanging]=useState(false);
@@ -108,7 +118,7 @@ export default function App(){
    const resume=prompt.current;prompt.current=null;setReauthPurpose(null);resume?.(null);
    api.clearLocal();void clearPwaPrivateCaches();setSession(null);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChanging(false);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
  },[api]);
- const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setView(s.role==='administrador'?'dashboard':'inventory');setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('');setChanging(s.must_reset)},[]);
+ const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setExpanded(true);setView(s.role==='administrador'?'dashboard':'inventory');setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('');setChanging(s.must_reset)},[]);
  useEffect(()=>{let active=true;api.setActivityListener(()=>{if(active){lastActivity.current=Date.now();setActivityTick(t=>t+1);setIdleWarning(false)}});api.setSessionLost(()=>{if(active)clear('Tu sesión no es válida. Vuelve a iniciar sesión.')});api.setReauthPrompt(purpose=>new Promise(resolve=>{if(prompt.current){resolve(null);return}invoker.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReauthProblem(undefined);prompt.current=resolve;setReauthPurpose(purpose)}));
  api.restore().then(s=>{if(active&&s)accept(s)}).catch(()=>{if(active)setNotice('No se pudo confirmar la sesión. Puedes iniciar sesión de nuevo.')}).finally(()=>{if(active)setLoading(false)});
  return()=>{active=false;api.setActivityListener(()=>{});api.setSessionLost(()=>{});api.setReauthPrompt(async()=>null);if(prompt.current){prompt.current(null);prompt.current=null}};
@@ -151,18 +161,30 @@ export default function App(){
  function resolvePrompt(value:string|null){setReauthProblem(undefined);dialog.current?.querySelector('form')?.reset();const cb=prompt.current;prompt.current=null;setReauthPurpose(null);cb?.(value)}
  async function logout(){if(logoutLock.current||changeBusy)return;logoutLock.current=true;if(privateArea.current)privateArea.current.hidden=true;setLogoutBusy(true);try{const revoked=await api.logout();clear(revoked?'Sesión cerrada.':'Salida local completada. No se pudo confirmar la revocación remota.')}finally{logoutLock.current=false;setLogoutBusy(false)}}
  const role=session?.role;
+ if(!session&&shopping)return <Suspense fallback={<p role="status">Abriendo catálogo…</p>}><Showroom onExit={()=>setShopping(false)}/></Suspense>;
+ const links=[
+  ['inventory','Inventario',Shirt],['tickets','Tickets',Tickets],['returns','Devoluciones',Undo2],
+  ['dashboard','Tablero y auditoría',ChartColumn],['admin','Administración',Settings]
+ ] as const;
  return <>
   <a className="skip" href="#main">Saltar al contenido</a>
-  <header className="brand-bar"><span className="brand">Atelier</span>{session&&<div className="actions"><span className="badge">{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}>Cambiar contraseña</button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</button></div>}</header>
+  {session&&<header className="brand-bar staff"><div className="actions">
+    {!changing&&!session.must_reset&&!checking&&!logoutBusy&&<button type="button" className="secondary" aria-label="Menú principal" aria-expanded={expanded} aria-controls="navigation" onClick={()=>setExpanded(!expanded)}><Menu aria-hidden="true"/></button>}
+    <Brand/></div><div className="actions"><span className="badge">{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>setChanging(true)} disabled={offline||changing||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/>Cambiar contraseña</button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</button></div></header>}
   {offline&&<p className="global-banner" role="status">Sin conexión. No puedes registrar cambios.</p>}
   {notice&&<p className="global-banner" role="status">{notice}</p>}
   {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. El plazo máximo no se amplía. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}
-  {loading?<main id="main"><p role="status">Verificando sesión…</p></main>:!session?<main id="main"><Login api={api} offline={offline} onLogin={accept}/></main>:<main id="main" className="workspace">
+  {loading?<main id="main"><p role="status">Verificando sesión…</p></main>:!session?<main id="main" className="entry"><Login browse={()=>{setNotice('');setShopping(true)}} api={api} offline={offline} onLogin={accept}/></main>:<main id="main" className="workspace">
     {logoutBusy&&<p role="status">Cerrando sesión y protegiendo los datos de este dispositivo…</p>}
     {!logoutBusy&&checking&&<section className="panel" role="status"><h1>Sesión protegida</h1><p>Confirma la conexión antes de volver a mostrar datos privados.</p><button type="button" disabled={offline} onClick={()=>void revalidate()}>Verificar sesión</button></section>}
     {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onBusyChange={setChangeBusy} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={()=>setChanging(false)}>Cancelar</button>}</div>}
-    <div ref={privateArea} hidden={logoutBusy||checking||changing||session.must_reset}>
-    <nav aria-label="Navegación principal" className="navigation"><button className={view==='inventory'?'selected':'secondary'} type="button" aria-current={view==='inventory'?'page':undefined} onClick={()=>setView('inventory')}>Inventario</button><button className={view==='tickets'?'selected':'secondary'} type="button" aria-current={view==='tickets'?'page':undefined} onClick={()=>setView('tickets')}>Tickets</button><button className={view==='returns'?'selected':'secondary'} type="button" aria-current={view==='returns'?'page':undefined} onClick={()=>setView('returns')}>Devoluciones</button>{role==='administrador'&&<><button className={view==='dashboard'?'selected':'secondary'} type="button" aria-current={view==='dashboard'?'page':undefined} onClick={()=>setView('dashboard')}>Tablero y auditoría</button><button className={view==='admin'?'selected':'secondary'} type="button" aria-current={view==='admin'?'page':undefined} onClick={()=>setView('admin')}>Administración</button></>}</nav>
+    <div className="staff-layout" ref={privateArea} hidden={logoutBusy||checking||changing||session.must_reset}>
+    <nav id="navigation" hidden={!expanded} aria-label="Navegación principal" className="navigation">
+      {links.map(([id,label,Icon],index)=>index>=3&&role!=='administrador'?null:
+       <button key={id} className={view===id?'selected':'secondary'} type="button" aria-current={view===id?'page':undefined} onClick={()=>setView(id)}>
+        <Icon aria-hidden="true"/>{label}
+       </button>)}
+    </nav>
     <div hidden={view!=='inventory'} data-active-view={view==='inventory'}><CatalogScreen api={api} role={session.role} activeView={view==='inventory'&&!logoutBusy&&!checking&&!changing&&!session.must_reset} onTicket={id=>{setUnit(id);setView('tickets')}}/></div>
     <div hidden={view!=='tickets'} data-active-view={view==='tickets'}><TicketsScreen api={api} role={session.role} entryContext={unit} detailRequest={detailRequest} onReturn={id=>{setTicket(id);setView('returns')}}/></div>
     <div hidden={view!=='returns'} data-active-view={view==='returns'}><ReturnsScreen api={api} role={session.role} initialTicketId={ticket}/></div>

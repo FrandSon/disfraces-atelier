@@ -119,3 +119,14 @@ test('el formato se comprueba al salir y el error desaparece al corregir, sin en
  expect(input.getAttribute('aria-invalid')).toBeNull();
  expect(fetcher.mock.calls.some(c=>c[0]==='/api/v1/auth/login')).toBe(false);
 });
+
+test('ofrece catálogo público y acceso del personal separados',async()=>{
+ vi.stubGlobal('fetch',healthResponse(new Response('{}',{status:401})));
+ render(<App/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Explorar catálogo'}));
+ expect(await screen.findByRole('heading',{name:'Catálogo de disfraces'})).toBeTruthy();
+ expect(screen.queryByLabelText('Usuario')).toBeNull();
+ expect(screen.queryByRole('navigation')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Acceso del personal'}));
+ expect(await screen.findByLabelText('Usuario')).toBeTruthy();
+});
