@@ -167,7 +167,9 @@ jobs:
           for i in {1..12}; do
             adb -e shell uiautomator dump /sdcard/atelier-ci.xml >/dev/null 2>&1 || true
             adb -e shell cat /sdcard/atelier-ci.xml > /tmp/atelier-ci.xml 2>/dev/null || true
-            if grep -q "Bienvenido a Atelier" /tmp/atelier-ci.xml; then ready=1; break; fi
+            # Validar el acceso de personal actual, no un título histórico de RC3.
+            # Exigir las tres etiquetas en nodos de accesibilidad antes de tocar el diagnóstico.
+            if python -c 'import xml.etree.ElementTree as E; labels={value for n in E.parse("/tmp/atelier-ci.xml").iter("node") for value in (n.get("text"),n.get("content-desc")) if value}; assert {"Iniciar sesión","Usuario","Comprobar conexión"} <= labels; assert "Explorar catálogo" not in labels' 2>/dev/null; then ready=1; break; fi
             sleep 2
           done
           test "$ready" = 1
@@ -191,7 +193,7 @@ jobs:
             sleep 2
           done
           if [[ "$ready" != 1 ]]; then
-            python -c 'import xml.etree.ElementTree as E; s=" ".join((n.get("text","")+" "+n.get("content-desc","")) for n in E.parse("/tmp/atelier-ci.xml").iter("node")); print("Estado visible:", [x for x in ["Conexión aún no comprobada","Comprobando","Sin conexión","No se pudo confirmar la conexión","Servidor HTTPS no configurado","Servidor y base de datos disponibles."] if x in s])' || true
+            python -c 'import xml.etree.ElementTree as E; s=" ".join((n.get("text","")+" "+n.get("content-desc","")) for n in E.parse("/tmp/atelier-ci.xml").iter("node")); print("Estado visible:", [x for x in ["Sin verificar","Comprobando","Sin conexión","No se pudo confirmar la conexión","Servidor HTTPS no configurado","Servidor y base de datos disponibles."] if x in s])' || true
             exit 1
           fi
           if [[ -n "$VITE_ATELIER_API_ORIGIN" ]]; then
