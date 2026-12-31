@@ -117,7 +117,13 @@ export default function App(){
  },[]);
  const api=useMemo(()=>new AtelierApi(),[]);
  const [session,setSession]=useState<Session|null>(null);const [loading,setLoading]=useState(true);const [offline,setOffline]=useState(!navigator.onLine);
- const [notice,setNotice]=useState('');const [view,setView]=useState<View>('inventory');const [unit,setUnit]=useState<TicketEntryContext|undefined>();const [detailRequest,setDetailRequest]=useState<{ticketId:string}|undefined>();const [ticket,setTicket]=useState<string|undefined>();const [changing,setChanging]=useState(false);
+ const [notice,setNotice]=useState('');const [view,select]=useState<View>('inventory');
+ const [visited,setVisited]=useState<View[]>([]);
+ function setView(next:View){
+   setVisited(before=>before.includes(next)?before:[...before,next]);
+   select(next);
+ }
+ const [unit,setUnit]=useState<TicketEntryContext|undefined>();const [detailRequest,setDetailRequest]=useState<{ticketId:string}|undefined>();const [ticket,setTicket]=useState<string|undefined>();const [changing,setChanging]=useState(false);
  const [checking,setChecking]=useState(false);const [idleWarning,setIdleWarning]=useState(false);const [changeBusy,setChangeBusy]=useState(false);const [logoutBusy,setLogoutBusy]=useState(false);const logoutLock=useRef(false);const [reauthProblem,setReauthProblem]=useState<AuthProblem>();
  const lastActivity=useRef(Date.now());const [activityTick,setActivityTick]=useState(0);
  const sessionEpoch=useRef(0);const concealEpoch=useRef(0);const privateArea=useRef<HTMLDivElement>(null);const invoker=useRef<HTMLElement|null>(null);
@@ -126,9 +132,9 @@ export default function App(){
    // No typed reauthentication password or pending promise survives a session loss.
    sessionEpoch.current++;setReauthProblem(undefined);dialog.current?.querySelector('form')?.reset();
    const resume=prompt.current;prompt.current=null;setReauthPurpose(null);resume?.(null);
-   api.clearLocal();void clearPwaPrivateCaches();setSession(null);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChanging(false);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
+   api.clearLocal();void clearPwaPrivateCaches();setSession(null);setVisited([]);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChanging(false);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
  },[api]);
- const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setExpanded(window.matchMedia?.('(min-width:64rem)').matches!==false);setView(s.role==='administrador'?'dashboard':'inventory');setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('');setChanging(s.must_reset)},[]);
+ const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setExpanded(window.matchMedia?.('(min-width:64rem)').matches!==false);const home=s.role==='administrador'?'dashboard':'inventory';setVisited([home]);select(home);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('');setChanging(s.must_reset)},[]);
  useEffect(()=>{let active=true;api.setActivityListener(()=>{if(active){lastActivity.current=Date.now();setActivityTick(t=>t+1);setIdleWarning(false)}});api.setSessionLost(()=>{if(active)clear('Tu sesión no es válida. Vuelve a iniciar sesión.')});api.setReauthPrompt(purpose=>new Promise(resolve=>{if(prompt.current){resolve(null);return}invoker.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReauthProblem(undefined);prompt.current=resolve;setReauthPurpose(purpose)}));
  api.restore().then(s=>{if(active&&s)accept(s)}).catch(()=>{if(active)setNotice('No se pudo confirmar la sesión. Puedes iniciar sesión de nuevo.')}).finally(()=>{if(active)setLoading(false)});
  return()=>{active=false;api.setActivityListener(()=>{});api.setSessionLost(()=>{});api.setReauthPrompt(async()=>null);if(prompt.current){prompt.current(null);prompt.current=null}};
@@ -173,6 +179,8 @@ export default function App(){
  function resolvePrompt(value:string|null){setReauthProblem(undefined);dialog.current?.querySelector('form')?.reset();const cb=prompt.current;prompt.current=null;setReauthPurpose(null);cb?.(value)}
  async function logout(){if(logoutLock.current||changeBusy)return;logoutLock.current=true;if(privateArea.current)privateArea.current.hidden=true;setLogoutBusy(true);try{const revoked=await api.logout();clear(revoked?'Sesión cerrada.':'Salida local completada. No se pudo confirmar la revocación remota.')}finally{logoutLock.current=false;setLogoutBusy(false)}}
  const role=session?.role;
+ // Cargar al entrar por primera vez y mantener los borradores mientras dure la sesión.
+ const loaded=(name:View)=>!session?.must_reset&&(view===name||visited.includes(name));
  if(!session&&shopping)return <Showroom onExit={()=>setShopping(false)}/>;
  const links=[
   ['inventory','Inventario',Shirt],['tickets','Tickets',Tickets],['returns','Devoluciones',Undo2],
@@ -204,10 +212,10 @@ export default function App(){
        {navigation}
       </Drawer>:navigation}
     <Concealed.Provider value={checking||logoutBusy||changing||session.must_reset}>
-    <div hidden={view!=='inventory'} data-active-view={view==='inventory'}><CatalogScreen api={api} role={session.role} activeView={view==='inventory'&&!logoutBusy&&!checking&&!changing&&!session.must_reset} onTicket={id=>{setUnit(id);setView('tickets')}}/></div>
-    <div hidden={view!=='tickets'} data-active-view={view==='tickets'}><TicketsScreen api={api} role={session.role} entryContext={unit} detailRequest={detailRequest} onReturn={id=>{setTicket(id);setView('returns')}}/></div>
-    <div hidden={view!=='returns'} data-active-view={view==='returns'}><ReturnsScreen api={api} role={session.role} initialTicketId={ticket}/></div>
-    {role==='administrador'&&<><div hidden={view!=='dashboard'} data-active-view={view==='dashboard'}><DashboardScreen api={api} role={session.role} onOpenTicket={id=>{setDetailRequest({ticketId:id});setView('tickets')}}/></div><div hidden={view!=='admin'} data-active-view={view==='admin'}><AdminScreen api={api} role={session.role} currentUserId={session.user_id} activeView={view==='admin'&&!logoutBusy&&!checking&&!changing&&!session.must_reset}/></div></>}
+    {loaded('inventory')&&<div hidden={view!=='inventory'} data-active-view={view==='inventory'}><CatalogScreen api={api} role={session.role} activeView={view==='inventory'&&!logoutBusy&&!checking&&!changing&&!session.must_reset} onTicket={id=>{setUnit(id);setView('tickets')}}/></div>}
+    {loaded('tickets')&&<div hidden={view!=='tickets'} data-active-view={view==='tickets'}><TicketsScreen api={api} role={session.role} entryContext={unit} detailRequest={detailRequest} onReturn={id=>{setTicket(id);setView('returns')}}/></div>}
+    {loaded('returns')&&<div hidden={view!=='returns'} data-active-view={view==='returns'}><ReturnsScreen api={api} role={session.role} initialTicketId={ticket}/></div>}
+    {role==='administrador'&&<>{loaded('dashboard')&&<div hidden={view!=='dashboard'} data-active-view={view==='dashboard'}><DashboardScreen api={api} role={session.role} onOpenTicket={id=>{setDetailRequest({ticketId:id});setView('tickets')}}/></div>}{loaded('admin')&&<div hidden={view!=='admin'} data-active-view={view==='admin'}><AdminScreen api={api} role={session.role} currentUserId={session.user_id} activeView={view==='admin'&&!logoutBusy&&!checking&&!changing&&!session.must_reset}/></div>}</>}
     </Concealed.Provider>
     </div>
   </main>}

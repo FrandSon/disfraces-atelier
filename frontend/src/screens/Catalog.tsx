@@ -1,3 +1,4 @@
+import {Filters} from './Filters';
 import {DateInput} from './DateInput';
 import {Drawer,CloseDrawer} from './Drawer';
 import {VisualCatalog} from './VisualCatalog';
@@ -162,7 +163,7 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
   return <>
     <article className="atelier-section inventory"><div className="atelier-record-top"><h2>Disponibilidad del inventario</h2>
       {!model&&<button type="button" aria-haspopup="dialog" disabled={!online} onClick={()=>setCreating(true)}>Nueva unidad</button>}</div><p>La agenda y la condición física son distintas. La confirmación del ticket verifica disponibilidad nuevamente.</p>
-      <form onSubmit={filterSubmit}><fieldset disabled={!online||page.loading}>
+      <Filters label="Filtros de inventario"><form onSubmit={filterSubmit}><fieldset disabled={!online||page.loading}>
         <div className="atelier-grid">
           <Field label="SKU" name="sku">{a=><input {...a} maxLength={40} value={filters.sku} onChange={e=>setFilters({...filters,sku:e.target.value.toUpperCase()})}/>}</Field>
           <Field label="Talla" name="size">{a=><input {...a} maxLength={30} value={filters.size} onChange={e=>setFilters({...filters,size:e.target.value})}/>}</Field>
@@ -171,7 +172,7 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
           <Field label="Desde (salida)" name="from" error={filterError}>{a=><DateInput {...a} value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/>}</Field>
           <Field label="Hasta (devolución incluida)" name="to" error={filterError}>{a=><DateInput {...a} min={filters.from||undefined} value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/>}</Field>
         </div><div className="atelier-actions"><button type="submit">Consultar disponibilidad</button><button type="button" className="atelier-secondary" onClick={()=>{setFilters(initialFilters);setApplied(initialFilters);setFilterError(null);}}>Limpiar filtros</button></div>
-      </fieldset><Notice error={filterError}/></form>
+      </fieldset><Notice error={filterError}/></form></Filters>
       <p role="status">Consulta aplicada: {applied.from&&applied.to?businessDateLabel(applied.from)+' a '+businessDateLabel(applied.to):'hoy'}{applied.sku?' · SKU '+applied.sku:''}{applied.size?' · Talla '+applied.size:''}{applied.category?' · Categoría '+applied.category:''}{applied.state?' · '+(states[applied.state]??applied.state):''}.</p>
       {JSON.stringify(filters)!==JSON.stringify(applied)&&<p>Los filtros editados todavía no se han aplicado a estos resultados.</p>}
       {applied.from&&applied.from<businessToday()&&<p>Consulta histórica: para iniciar un ticket, consulta fechas desde hoy.</p>}

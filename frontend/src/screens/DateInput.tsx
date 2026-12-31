@@ -8,7 +8,7 @@ export function DateInput({value,...props}:Props){
   const local=value.split('-').reverse().join('/');
   return <>
     <input {...props} type="date" value={value} aria-describedby={[props['aria-describedby'],id].filter(Boolean).join(' ')}/>
-    <small className="local-date" id={id}>{value?'Ecuador · '+local:'Ecuador · día/mes/año'}</small>
+    <small className="local-date" id={id}>{value?'Ecuador · '+local:'Usa el calendario del dispositivo'}</small>
   </>;
 }
 

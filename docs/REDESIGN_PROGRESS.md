@@ -23,3 +23,5 @@ Revisión asistida por IA en work/atelier-redesign. Se conservaron las referenci
 Segundo control ST-01, ST-05 y ST-09. Fallos reproducidos en Chromium y comprobados tras la corrección con tres regresiones de quality.spec.ts. El alta se conserva solo en memoria y tras la verificación de identidad y rol. Un resultado incierto se consulta por SKU sin repetir el POST. Una coincidencia no demuestra autoría.
 
 Tercer control ST-02 a ST-04 y SP-02/04. Se verificó la consulta por período y cliente, la página siguiente, el alta bajo demanda y la densidad de los listados. La primera ronda reveló que los filtros aún ocupaban gran parte de una pantalla móvil y que el tablero descargaba cuatro listas ocultas al entrar. Se añaden pruebas para el siguiente ajuste. Sin cambios en el contrato de compra.
+
+Cuarto control. Las cuatro solicitudes de módulos ocultos del tablero inicial se redujeron a cero. Los filtros de inventario y tickets se despliegan a petición en móvil. Vitest pasó 78 casos y Chromium mostró resultados antes de abrir filtros. Se amplió el guion visual con altura reducida y controles de desbordamiento interno.

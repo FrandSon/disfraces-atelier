@@ -263,7 +263,7 @@ main.workspace{padding-bottom:env(safe-area-inset-bottom)}
  .dashboard>form fieldset button{align-self:center}
  .dashboard [aria-labelledby=kpis]{margin-block:1.5rem}
  .dashboard .rates{grid-template-columns:repeat(4,minmax(0,1fr))}
- .tickets-screen .ticket-form:first-of-type .ticket-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .tickets-screen .filter-panel .ticket-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:42rem){
  .staff-layout [data-active-view]{padding-block:.25rem}
@@ -280,4 +280,12 @@ main.workspace{padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(max-height:32rem){
  .tickets-screen .summary,nav.navigation{position:static;max-height:none}
+}
+
+.filter-panel .filter-toggle{display:none}
+@media(max-width:48rem){
+ .filter-panel .filter-toggle{display:flex;width:100%;margin-block:.5rem}
+ .filter-panel .filter-toggle[aria-expanded=false]+div{display:none}
+ .inventory .atelier-grid .atelier-field{align-self:end}
+ .inventory .atelier-grid .atelier-field:has(select){align-self:end}
 }

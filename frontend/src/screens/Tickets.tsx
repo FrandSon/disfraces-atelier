@@ -1,3 +1,4 @@
+import {Filters} from './Filters';
 import {DateField} from './DateInput';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type ApiClient,type Role} from '../api';
@@ -128,6 +129,7 @@ function deliveryValues(terms:Term[],values:Record<string,Delivery>){
 
 export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest,onReturn}:{api:ApiClient;role:Role;initialUnitId?:string;entryContext?:TicketEntryContext;detailRequest?:{ticketId:string};onReturn?:(ticketId:string)=>void}){
   const initialEntry=useRef(entryContext);
+  const initialDetail=useRef(detailRequest);
   const seenEntry=useRef(entryContext);
   const [entryRequest,setEntryRequest]=useState<TicketEntryContext|null>(null);
   const seenDetail=useRef<{ticketId:string}|undefined>(undefined);
@@ -250,7 +252,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
   }
   useEffect(()=>{
     let alive=true;
-    if(pending)return;
+    if(pending||initialDetail.current)return;
     if(initialUnitId){
       setView('new');setSelected([initialUnitId]);setQuoted(null);setTerms([]);setPieces({});setReceipt('');
     }
@@ -563,7 +565,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     {view==='list'&&<>
       <div className="actions"><button type="button" onClick={newTicket} disabled={locked||!editing}>Nuevo ticket</button>
         <button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>list())}>Actualizar tickets</button></div>
-      <form className="ticket-form" onSubmit={e=>{e.preventDefault();void task(()=>list())}}>
+      <Filters label="Filtros de tickets"><form className="ticket-form" onSubmit={e=>{e.preventDefault();void task(()=>list())}}>
         <div className="grid ticket-grid"><label>Estado del ticket<select value={statusFilter} onChange={e=>setStatusFilter(e.currentTarget.value as State|'')} disabled={locked}>
           <option value="">Todos los estados</option>{Object.entries(stateText).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
           <DateField label="Período desde" value={range.from} disabled={locked} onChange={e=>setRange({...range,from:e.target.value})}/>
@@ -575,7 +577,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <label className="ticket-check"><input type="checkbox" checked={affectedOnly} onChange={e=>setAffectedOnly(e.currentTarget.checked)} disabled={locked}/> Solo reservas afectadas</label></div>
         <div className="actions"><button disabled={locked}>Aplicar filtros</button>
         <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setRange(blankRange);setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,true))}}>Limpiar filtros de tickets</button></div>
-      </form>
+      </form></Filters>
       <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}
         {appliedTicketFilters.from&&' · Desde '+businessDateLabel(appliedTicketFilters.from)}
         {appliedTicketFilters.to&&' · Hasta '+businessDateLabel(appliedTicketFilters.to)}

@@ -54,3 +54,17 @@ test('respuesta de alta perdida exige verificar el SKU antes de repetir',async({
  await expect(submit).toBeDisabled();
  expect(posts).toBe(1);
 });
+
+test('el listado móvil es visible antes de abrir los filtros y conserva criterios',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const btn=page.getByRole('button',{name:'Filtros de inventario'});
+ await expect(btn).toHaveAttribute('aria-expanded','false',{timeout:2000});
+ await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeInViewport();
+ await btn.click();
+ const sku=page.getByLabel('SKU',{exact:true});
+ await sku.fill('AT-PRUEBA');
+ await btn.click();
+ await expect(sku).toBeHidden();
+ await btn.click();
+ await expect(sku).toHaveValue('AT-PRUEBA');
+});

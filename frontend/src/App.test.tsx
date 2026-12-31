@@ -130,3 +130,18 @@ test('ofrece catálogo público y acceso del personal separados',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Acceso del personal'}));
  expect(await screen.findByLabelText('Usuario')).toBeTruthy();
 });
+
+test('el tablero no descarga registros de módulos sin visitar y conserva los visitados',async()=>{
+ const session={user_id:'11111111-1111-4111-8111-111111111111',role:'administrador',must_reset:false,expires_at:new Date(Date.now()+3600000).toISOString(),idle_seconds:1800};
+ const fetcher=vi.fn((path:string)=>Promise.resolve(new Response(JSON.stringify(path.endsWith('/auth/me')?session:path.endsWith('/auth/csrf')?{csrf:'local'}:{items:[],next_cursor:null}),{headers:{'Content-Type':'application/json','X-Atelier-Session-Context':session.user_id}})));
+ vi.stubGlobal('fetch',fetcher);
+ render(<App/>);
+ const nav=within(await screen.findByRole('navigation'));
+ const modules=()=>fetcher.mock.calls.filter(([path])=>!path.includes('/auth/')).map(([path])=>path);
+ expect(modules()).toEqual([]);
+ fireEvent.click(nav.getByRole('button',{name:'Tickets'}));
+ await waitFor(()=>expect(modules()).toEqual(['/api/v1/tickets?limit=25']));
+ fireEvent.click(nav.getByRole('button',{name:'Tablero y auditoría'}));
+ fireEvent.click(nav.getByRole('button',{name:'Tickets'}));
+ expect(modules()).toHaveLength(1);
+});
