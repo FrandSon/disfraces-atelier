@@ -178,6 +178,7 @@ jobs:
           npm --prefix frontend ci
           npm --prefix frontend run build
           (cd frontend && npx --no-install playwright install --with-deps chromium)
+          export APP_ENV=local
           export APP_WEB_DIR="$PWD/frontend/dist"
           export APP_ORIGIN=http://127.0.0.1:8000
           export PYTHONPATH="$PWD/backend"
