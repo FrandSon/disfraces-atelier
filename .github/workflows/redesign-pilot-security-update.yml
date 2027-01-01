@@ -2,6 +2,9 @@ name: Atelier isolated redesign security update
 # Dormant unless a separately authorized exact-SHA update is enabled.
 # No Android build, no RC3, no main merge.
 on:
+  # One-shot push gate: exact SHA and explicit variable required.
+  push:
+    branches: [work/atelier-redesign]
   workflow_dispatch:
     inputs:
       confirm_redesign_security_update:
@@ -11,6 +14,7 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: atelier-synthetic-pilot-migration
   cancel-in-progress: false
@@ -19,12 +23,11 @@ jobs:
     if: >-
       github.repository == 'FrandSon/disfraces-atelier' &&
       github.ref == 'refs/heads/work/atelier-redesign' &&
-      github.event_name == 'workflow_dispatch' &&
-      inputs.confirm_redesign_security_update == true &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.confirm_redesign_security_update == true)) &&
       vars.ATELIER_REDESIGN_SECURITY_OK == 'true' &&
       vars.ATELIER_REDESIGN_SECURITY_SHA == github.sha
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 18
     environment: atelier-redesign-test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -33,6 +36,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12.16'
+      - name: Esperar los cinco controles CI de la SHA exacta
+        env:
+          CI_READ_TOKEN: ${{ github.token }}
+        run: python scripts/wait-security-ci.py
       - run: |
           python -m pip install --only-binary=:all: -r backend/requirements.txt -r backend/requirements-migrations.txt
       - name: Actualización autorizada únicamente base sintética aislada
