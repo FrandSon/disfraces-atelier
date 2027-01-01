@@ -72,11 +72,17 @@ test('fotografías independientes y tarjeta alcanzable con teclado',async({page}
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
   const image=page.getByRole('img',{name:'Modelo ilustrativo · Detalle del cuello'});
+  // Visibility follows the logical selection before the previous slide has
+  // finished moving. Touch is deliberately eligible only when it is still.
+  const card=page.locator('.catalog-card').filter({has:open});
+  await expect(card.locator('.photo-outgoing,.photo-incoming,.photo-awaiting')).toHaveCount(0);
+  await expect.poll(()=>image.evaluate(img=>(img as HTMLImageElement).complete&&(img as HTMLImageElement).naturalWidth>0)).toBe(true);
   await image.scrollIntoViewIfNeeded();
   const rect=(await image.boundingBox())!;
-  const y=rect.y+rect.height*.3,x=rect.x+rect.width*.7;
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-80,y}]});
+  const y=Math.round(rect.y+rect.height*.3),x=Math.round(rect.x+rect.width*.7);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-80,y,id:1}]});
+  await expect.poll(()=>image.evaluate(img=>new DOMMatrixReadOnly(getComputedStyle(img.parentElement!).transform).m41)).toBeLessThan(-40);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await expect(page.getByRole('img',{name:'Modelo ilustrativo · En uso'})).toBeVisible();
   await expect(open).toBeVisible();
