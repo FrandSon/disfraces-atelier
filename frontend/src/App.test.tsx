@@ -142,10 +142,10 @@ test('el tablero no descarga registros de módulos sin visitar y conserva los vi
  render(<App/>);
  const nav=within(await screen.findByRole('navigation'));
  const modules=()=>fetcher.mock.calls.filter(([path])=>!path.includes('/auth/')).map(([path])=>path);
- expect(modules()).toEqual([]);
+ await waitFor(()=>expect(modules()).toEqual(['/api/v1/models?limit=25']));
  fireEvent.click(nav.getByRole('button',{name:'Tickets'}));
- await waitFor(()=>expect(modules()).toEqual(['/api/v1/tickets?limit=25']));
+ await waitFor(()=>expect(modules()).toEqual(['/api/v1/models?limit=25','/api/v1/tickets?limit=25']));
  fireEvent.click(nav.getByRole('button',{name:'Tablero y auditoría'}));
  fireEvent.click(nav.getByRole('button',{name:'Tickets'}));
- expect(modules()).toHaveLength(1);
+ expect(modules()).toHaveLength(2);
 });

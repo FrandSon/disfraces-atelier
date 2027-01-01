@@ -75,10 +75,15 @@ function idempotencyKey(){
 function isDateRange(start:string,end:string){
   return !!start&&!!end&&end>=start&&Date.parse(end)-Date.parse(start)<=365*86400000;
 }
+import {useDialogBackdrop,useDialogHistory} from './dialogBackdrop';
 function ConfirmationDialog({confirmation,onCancel,onConfirm}:{confirmation:Confirmation;onCancel:()=>void;onConfirm:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const focus=useRef<HTMLHeadingElement>(null);
   const title=useId();
+  const backdrop=useDialogBackdrop(dialog,cancel);
+  const releaseHistory=useDialogHistory(dialog,true,cancel);
+  function cancel(){releaseHistory();onCancel()}
+  function confirm(){releaseHistory();onConfirm()}
   useEffect(()=>{
     const before=document.activeElement;
     const node=dialog.current;
@@ -86,11 +91,11 @@ function ConfirmationDialog({confirmation,onCancel,onConfirm}:{confirmation:Conf
     focus.current?.focus();
     return ()=>{if(node?.open&&typeof node.close==='function')node.close();if(before instanceof HTMLElement&&before.isConnected)before.focus()};
   },[]);
-  return <dialog className="ticket-dialog" ref={dialog} aria-labelledby={title} onCancel={e=>{e.preventDefault();onCancel()}}>
+  return <dialog className="ticket-dialog" {...backdrop} ref={dialog} aria-labelledby={title} onCancel={e=>{e.preventDefault();cancel()}}>
     <h2 ref={focus} tabIndex={-1} id={title}>{confirmation.title}</h2>
     <p>{confirmation.summary}</p><p>Comprueba la referencia y el importe antes de confirmar. El servidor vuelve a validar los datos.</p>
-    <div className="actions"><button type="button" className="ticket-secondary" onClick={onCancel}>Volver a revisar</button>
-      <button type="button" onClick={onConfirm}>Confirmar operación</button></div>
+    <div className="actions"><button type="button" className="ticket-secondary" onClick={cancel}>Volver a revisar</button>
+      <button type="button" onClick={confirm}>Confirmar operación</button></div>
   </dialog>;
 }
 

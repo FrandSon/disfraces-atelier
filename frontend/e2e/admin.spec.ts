@@ -11,6 +11,8 @@ test('real administrator dashboard, personnel reauth and private audit',async({p
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
   await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
+  await openNavigation(page);
+  await nav.getByRole('button',{name:'Tablero y auditoría'}).click();
   await page.getByRole('button',{name:'Consultar indicadores'}).click();
   await expect(page.getByRole('heading',{name:'Indicadores del período'})).toBeVisible();
   await page.getByRole('button',{name:'Consultar bitácora'}).click();

@@ -42,10 +42,14 @@ export function ReturnsScreen({api,role,initialTicketId}:{api:ApiClient;role:Rol
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[fields,setFields]=useState<{field:string;code:string}[]>([]);
  const [pending,setPending]=useState<Intent|null>(null);
  const lock=useRef(false);
- const errRef=useRef<HTMLDivElement>(null);
+ const errRef=useRef<HTMLDivElement>(null),detailHeading=useRef<HTMLHeadingElement>(null);
+ const focusAfterRead=useRef(false);
+ const [candidate,setCandidate]=useState<string|null>(null);
+ const draft=!!ticket&&(reviewed||Object.keys(decisions).length>0||incidents.length>0||items.some(i=>{const c=ticket.components.find(part=>part.id===i.ticket_component_id);return !!c&&(i.qty!==c.delivered_qty||i.condition!==c.condition_out)})||dispositions.some(d=>d.physical_state||d.reason)||!!receipt||confirmed||!!payment&&(!!reason||!!reverseRef||!!replacement||reverseConfirm));
  useEffect(()=>{
-   if(initialTicketId&&!lock.current&&!pending){setId(initialTicketId);setTicket(null);setDetail(null);setUnitLabels({});unitCache.current=null}
+   if(initialTicketId&&!lock.current&&!pending){if(draft){setCandidate(initialTicketId);return}setId(initialTicketId);setTicket(null);setDetail(null);setUnitLabels({});unitCache.current=null}
  },[initialTicketId]);
+ useEffect(()=>{if(focusAfterRead.current&&ticket){focusAfterRead.current=false;if(!detailHeading.current?.closest('[hidden]'))detailHeading.current?.focus()}},[ticket]);
  function enter(){if(lock.current||!navigator.onLine)return false;lock.current=true;setBusy(true);setError('');setFields([]);return true;}
  function leave(){setBusy(false);lock.current=false;}
  function fail(e:unknown){const x=errorInfo(e);setError(x.message);setFields(x.fields);setNotice('');setTimeout(()=>errRef.current?.focus(),0);}
@@ -69,10 +73,12 @@ export function ReturnsScreen({api,role,initialTicketId}:{api:ApiClient;role:Rol
    setUnitLabels(labels);setTicket(t);setDetail(d);setId(t.id);
    if(reset){setReviewed(false);setDecisions({});setItems(t.components.map(c=>({ticket_component_id:c.id,qty:c.delivered_qty,condition:c.condition_out})));setIncidents([]);setDispositions(t.units.map(u=>({unit_id:u.unit_id,physical_state:'',reason:''})));setReceipt('');setConfirmed(false);setPayment(null);setReverseConfirm(false);}
  }
- async function search(ticketId:string){
+ async function search(ticketId:string,discard=false){
+   if(pending)return;
+   if(draft&&!discard){setCandidate(ticketId);return}
    if(!enter())return;
-   try{await loadTicket(ticketId);setNotice('Ticket recuperado.');}
-   catch(e){setTicket(null);setDetail(null);setUnitLabels({});unitCache.current=null;fail(e);}
+   try{focusAfterRead.current=true;await loadTicket(ticketId);setCandidate(null);setNotice('Ticket recuperado.');}
+   catch(e){focusAfterRead.current=false;setCandidate(null);fail(e);}
    finally{leave();}
  }
  async function list(more=false){
@@ -159,10 +165,11 @@ export function ReturnsScreen({api,role,initialTicketId}:{api:ApiClient;role:Rol
  <label className="field">Identificador del ticket<input required pattern={uuidPattern} value={id} onChange={e=>setId(e.target.value)}/></label><button className="secondary" type="submit">Consultar ticket</button></fieldset></form></div>
  {tickets&&<h2>Resultados · {statusLabels[loadedFilter]}</h2>}
  {tickets&&(tickets.items.length?<ul className="return-results">{tickets.items.map(t=><li key={t.id}><button type="button" className="secondary" disabled={disabled} onClick={()=>void search(t.id)}>Abrir ticket {t.id.slice(0,8)}{t.customer_name&&' · '+t.customer_name} · {statusLabels[t.status]} · retorno {businessDateLabel(t.due_date)}</button></li>)}</ul>:<p>No se encontraron tickets.</p>)}{tickets?.next_cursor&&<button type="button" disabled={disabled} onClick={()=>void list(true)}>Cargar más tickets</button>}
+ {candidate&&<section className="notice" role="alert" aria-label="Cambios sin guardar"><h2>Hay cambios de devolución sin guardar</h2><p>Conserva la inspección actual o confirma la consulta del otro ticket. Si la consulta falla, el borrador actual se conserva.</p><div className="actions"><button type="button" onClick={()=>setCandidate(null)}>Seguir revisando este ticket</button><button type="button" disabled={disabled} className="secondary" onClick={()=>void search(candidate,true)}>Descartar y consultar ticket</button></div></section>}
  <p role="status" aria-live="polite">{busy?'Procesando solicitud…':notice}</p>
  {error&&<div id="return-form-errors" ref={errRef} tabIndex={-1} role="alert" className="error"><p>{error}</p>{fields.length>0&&<ul>{fields.map((f,i)=><li key={i}>{readableField(f.field)}: revisa el valor indicado.</li>)}</ul>}</div>}
  {pending&&<section className="notice" aria-label="Operación pendiente de verificar"><p>No realices un nuevo cobro mientras esta operación esté pendiente.</p><div className="actions"><button type="button" disabled={busy||!online} onClick={()=>void recover(false)}>Consultar resultado</button><button type="button" disabled={busy||!online} onClick={()=>void recover(true)}>Consultar y reintentar operación original</button></div></section>}
- {ticket&&<section aria-labelledby="ticket-detail"><div className="return-facts"><h2 id="ticket-detail">Ticket {ticket.id.slice(0,8)}</h2><details><summary>Identificador completo</summary><p>Ticket {ticket.id}</p></details><p>Estado: {statusLabels[ticket.status]??ticket.status}</p><p>Salida: {businessDateLabel(ticket.pickup_date)} · Retorno pactado: {businessDateLabel(ticket.due_date)}</p><p>Garantía pactada: {dollars(ticket.deposit)}</p>
+ {ticket&&<section aria-labelledby="ticket-detail"><div className="return-facts"><h2 ref={detailHeading} tabIndex={-1} id="ticket-detail">Ticket {ticket.id.slice(0,8)}</h2><details><summary>Identificador completo</summary><p>Ticket {ticket.id}</p></details><p>Estado: {statusLabels[ticket.status]??ticket.status}</p><p>Salida: {businessDateLabel(ticket.pickup_date)} · Retorno pactado: {businessDateLabel(ticket.due_date)}</p><p>Garantía pactada: {dollars(ticket.deposit)}</p>
  <h3>Términos de piezas pactados</h3>{ticket.component_terms.length?<ul>{ticket.component_terms.map(t=><li key={t.id}>{t.name} · {unitLabel(t.unit_id)} · {t.expected_qty} piezas · reposición {dollars(t.replacement_cost)}</li>)}</ul>:<p>No hay piezas pactadas.</p>}
  <h3>Piezas entregadas</h3>{ticket.components.length?<ul>{ticket.components.map(c=><li key={c.id}>{c.name} · {unitLabel(c.unit_id)} · {c.delivered_qty} entregadas · {conditionLabels[c.condition_out]} · reposición {dollars(c.replacement_cost)}</li>)}</ul>:<p>Sin piezas registradas.</p>}
  </div>{ticket.status==='alquilado'&&<form onSubmit={receive}><fieldset disabled={disabled}><legend>Inspeccionar la devolución completa</legend>

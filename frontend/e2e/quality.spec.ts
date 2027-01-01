@@ -7,6 +7,7 @@ test.beforeEach(async({page})=>{
  await page.getByLabel('Usuario').fill(username!);
  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+ await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
  await expect(page.getByRole('button',{name:'Nueva unidad'})).toBeVisible();
 });
 
@@ -24,6 +25,8 @@ test('oculta identidad y panel de inmediato y conserva el borrador al verificar'
  await expect(field).toBeVisible();
  await expect(field).toHaveValue('AT-ESPERA');
  await page.keyboard.press('Escape');
+ await expect(page.getByRole('heading',{name:'¿Descartar los cambios sin guardar?'})).toBeVisible();
+ await page.getByRole('button',{name:'Descartar cambios'}).click();
  await expect(page.getByRole('button',{name:'Nueva unidad'})).toBeFocused();
 });
 

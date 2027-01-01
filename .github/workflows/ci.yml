@@ -203,6 +203,27 @@ jobs:
           "$scan_venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$scan_venv/requirements.txt"
           ATELIER_SQLMAP_LAB=1 PATH="$scan_venv/bin:$PATH" python scripts/sqlmap-lab-check.py
           rm -rf "$scan_venv"
+      - name: Acotar evidencia visual sintética de rediseño
+        if: always() && github.head_ref == 'work/atelier-redesign'
+        id: ux-evidence
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          files = list(Path('frontend/test-results').glob('**/ux-*.png'))
+          total = sum(p.stat().st_size for p in files)
+          valid = 0 < len(files) <= 4 and total <= 5 * 1024 * 1024
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write(f"upload={'true' if valid else 'false'}\n")
+          print(f"Evidencia visual sintética: {len(files)} archivos, {total} bytes; dentro del límite: {valid}")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.head_ref == 'work/atelier-redesign' && steps.ux-evidence.outputs.upload == 'true'
+        with:
+          name: ux-evidence
+          path: frontend/test-results/**/ux-*.png
+          retention-days: 1
+          if-no-files-found: error
       - name: Validar diseño y contrato
         run: |
           python -m pip install -r docs/api/validation-requirements.txt

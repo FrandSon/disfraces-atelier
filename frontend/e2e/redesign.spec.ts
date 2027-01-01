@@ -33,6 +33,7 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
  else await menu.click();
  await expect(page.getByRole('navigation')).toHaveCount(0);
  if(await menu.getAttribute('aria-haspopup')!=='dialog')await menu.click();
+ await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
  const open=page.getByRole('button',{name:'Nueva unidad'});
  await open.click();
  const dialog=page.getByRole('dialog',{name:'Nueva unidad'});
@@ -87,6 +88,7 @@ test('el panel no se descarta durante una escritura',async({page})=>{
  await page.getByLabel('Usuario').fill(username!);
  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+ await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
  await page.getByRole('button',{name:'Nueva unidad'}).click();
  const dialog=page.getByRole('dialog',{name:'Nueva unidad'});
  await dialog.getByLabel('SKU de la unidad').fill('AT-PANEL');

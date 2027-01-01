@@ -1,10 +1,17 @@
 import {render, screen, fireEvent, waitFor, cleanup} from '@testing-library/react';
-import {vi, expect, it, afterEach} from 'vitest';
+import {vi, expect, it, beforeEach, afterEach} from 'vitest';
 import {CatalogScreen} from './Catalog';
 import type {ApiClient,Role} from '../api';
 const employeeRole:Role='empleado';
 const adminRole:Role="administrador";
-afterEach(cleanup);
+beforeEach(()=>{
+  // jsdom does not implement the native modal or scrolling; real focus and
+  // backdrop behavior are covered in Chromium (e2e/ux-refinement.spec.ts).
+  HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
+  HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')};
+  vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+});
+afterEach(()=>{cleanup();vi.restoreAllMocks()});
 
 it('consulta disponibilidad real y permite iniciar ticket solo para unidad apta', async () => {
   const onTicket=vi.fn();
@@ -16,6 +23,7 @@ it('consulta disponibilidad real y permite iniciar ticket solo para unidad apta'
   });
   const api={request} as unknown as ApiClient;
   render(<CatalogScreen api={api} role={employeeRole} onTicket={onTicket}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Inventario'}));
   expect(await screen.findByText('SKU-001')).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Añadir a ticket: SKU-001'}));
   expect(onTicket).toHaveBeenCalledWith({unitId:'unit-1',sku:'SKU-001',modelId:'m-1',size:'M'});
@@ -73,6 +81,7 @@ it('sin conexión no consulta ni habilita la creación de unidad',()=>{
   try{
     const request=vi.fn();
     render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
+    fireEvent.click(screen.getByRole('button',{name:'Inventario'}));
     expect(screen.getByText(/Sin conexión/)).toBeTruthy();
     expect((screen.getByRole('button',{name:'Nueva unidad'}) as HTMLButtonElement).disabled).toBe(true);
     expect(request).not.toHaveBeenCalled();
@@ -138,4 +147,47 @@ it('distingue modelos homónimos y encuentra una ficha renombrada en la página 
  fireEvent.change(screen.getByLabelText('Buscar en modelos cargados'),{target:{value:'titulo'}});
  click('Buscar en los siguientes modelos');
  expect(await screen.findByRole('img',{name:'Nuevo título'})).toBeTruthy();
+});
+
+it('abre el catálogo visual en inicio, vuelve a la lista al pulsar su pestaña y conserva la búsqueda',async()=>{
+ const model={id:'m-1',name:'Capa de prueba',category:'Época',description:'',active:true,version:1};
+ const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?[model]:[],next_cursor:null}));
+ render(<CatalogScreen role={employeeRole} api={{request} as unknown as ApiClient}/>);
+ const search=await screen.findByLabelText('Buscar en modelos cargados');
+ fireEvent.change(search,{target:{value:'Capa'}});
+ fireEvent.click(await screen.findByRole('button',{name:'Ver modelo Capa de prueba'}));
+ expect(await screen.findByRole('heading',{name:'Disponibilidad del inventario'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Modelos'}));
+ fireEvent.click(screen.getByRole('button',{name:'Catálogo visual'}));
+ expect(screen.queryByRole('heading',{name:'Disponibilidad del inventario'})).toBeNull();
+ expect((screen.getByLabelText('Buscar en modelos cargados') as HTMLInputElement).value).toBe('Capa');
+});
+
+it('el contacto se consulta en un panel inmediato y desaparece al cerrarlo',async()=>{
+ const person={id:'c1',name:'Persona ficticia',masked_phone:'••••0012'};
+ const request=vi.fn(async(path:string)=>path==='/customers/c1'?{id:'c1',name:person.name,phone:'0000000012',email:null}:{items:path.startsWith('/customers')?[person]:[],next_cursor:null});
+ render(<CatalogScreen role={employeeRole} api={{request} as unknown as ApiClient}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Clientes'}));
+ const link=await screen.findByRole('button',{name:'Ver contacto de Persona ficticia'});
+ fireEvent.click(link);
+ expect(await screen.findByRole('dialog',{name:'Contacto del cliente'})).toBeTruthy();
+ expect(await screen.findByText('0000000012')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Ocultar contacto'}));
+ expect(screen.queryByText('0000000012')).toBeNull();
+});
+
+it('navega fotos reales sin abrir la ficha y omite flechas en modelos con una imagen',async()=>{
+ const ids=(await import('../../../backend/scripts/demo_models.json')).default;
+ const item=(id:string,name:string)=>({id,name,category:'Época',active:true,description:'',version:1});
+ const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?[item(ids['1'],'Modelo A'),item(ids['2'],'Modelo B')]:[],next_cursor:null}));
+ render(<CatalogScreen role={employeeRole} api={{request} as unknown as ApiClient}/>);
+ const next=await screen.findByRole('button',{name:'Foto siguiente de Modelo A'});
+ expect(screen.queryByRole('button',{name:'Foto siguiente de Modelo B'})).toBeNull();
+ fireEvent.click(next);
+ expect(screen.getByRole('img',{name:'Modelo A · Espalda'})).toBeTruthy();
+ expect(screen.queryByRole('heading',{name:'Disponibilidad del inventario'})).toBeNull();
+ const open=screen.getByRole('button',{name:'Ver modelo Modelo A'});
+ fireEvent.keyDown(open,{key:'ArrowRight'});
+ expect(screen.getByRole('img',{name:'Modelo A · Detalle del cuello'})).toBeTruthy();
+ fireEvent.click(open);expect(screen.getByRole('heading',{name:'Disponibilidad del inventario'})).toBeTruthy();
 });

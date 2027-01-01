@@ -73,6 +73,7 @@ test('local idle expiry hides all private screens and does not silently reauthen
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
   await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
   // Let the initial real API reads finish before moving the client clock.
+  await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
   await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
   await page.waitForLoadState('networkidle');
   await page.clock.fastForward(29*60*1000);
@@ -110,6 +111,7 @@ test('a tab cannot use a different account session created in another tab',async
   await page.getByLabel('Usuario').fill(username!);
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
   await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
   // Explicit sign-out of the first session in a second tab, then new account
   // login: its shared cookie must not allow stale UI to read or mutate as admin.
@@ -138,6 +140,7 @@ test('an in-flight session check cannot reveal a newer concealed page',async({pa
   await page.getByLabel('Usuario').fill(username!);
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+  await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
   await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
   let release!:()=>void,started!:()=>void;
   const delayed=new Promise<void>(resolve=>{release=resolve});

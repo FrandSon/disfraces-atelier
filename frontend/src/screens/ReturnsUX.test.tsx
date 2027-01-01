@@ -133,3 +133,21 @@ test('Errores de incidente se asocian a sus índices y se limpian al corregir',a
  fireEvent.change(input,{target:{value:'Detalle corregido'}});
  expect(input.hasAttribute('aria-invalid')).toBe(false);expect(screen.queryByRole('alert')).toBeNull();
 });
+
+test('cambiar de alquiler exige descartar y una consulta fallida conserva el borrador',async()=>{
+ const call=await load();
+ const quantity=screen.getByLabelText('Cantidad devuelta') as HTMLInputElement;
+ fireEvent.change(quantity,{target:{value:'0'}});
+ const next='55555555-5555-4555-8555-555555555555';
+ fireEvent.change(screen.getByLabelText('Identificador del ticket'),{target:{value:next}});
+ fireEvent.click(screen.getByRole('button',{name:'Consultar ticket'}));
+ expect(call).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('button',{name:'Seguir revisando este ticket'}));
+ expect(quantity.value).toBe('0');
+ fireEvent.click(screen.getByRole('button',{name:'Consultar ticket'}));
+ call.mockRejectedValueOnce({status:404,message:'Ticket no encontrado.'});
+ fireEvent.click(screen.getByRole('button',{name:'Descartar y consultar ticket'}));
+ expect(await screen.findByText('Ticket no encontrado.')).toBeTruthy();
+ expect(screen.getByLabelText('Cantidad devuelta')).toBe(quantity);
+ expect(quantity.value).toBe('0');
+});

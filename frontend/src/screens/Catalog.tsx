@@ -1,9 +1,10 @@
 import {Filters} from './Filters';
 import {DateInput} from './DateInput';
-import {Drawer,CloseDrawer} from './Drawer';
+import {Drawer,CloseDrawer,Concealed,useDrawerDraft,useDrawerDismiss,useHasDrawerDraft} from './Drawer';
 import {VisualCatalog} from './VisualCatalog';
 import {normalize} from './Gallery';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import type {BrowseContext,CatalogChoice,CatalogRoute} from '../workspaceNavigation';
+import {useContext,useEffect,useRef,useState,type FormEvent} from 'react';
 import type {ApiClient,Role} from '../api';
 import type {TicketEntryContext} from './Tickets';
 import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
@@ -16,27 +17,40 @@ type Customer=Omit<CustomerSummary,'masked_phone'>&{phone:string;email:string|nu
 type PieceDraft={name:string;expected_qty:string;condition:string;replacement_cost:string};
 const emptyPiece=():PieceDraft=>({name:'',expected_qty:'1',condition:'bueno',replacement_cost:''});
 const initialFilters={sku:'',size:'',category:'',state:'',from:'',to:''};
-type Choice='visual'|'inventory'|'models'|'customers';
 
-export function CatalogScreen({api,role,onTicket,activeView=true}:ScreenProps&{activeView?:boolean}){
-  const online=useOnline();const [view,setView]=useState<Choice>('inventory');
-  const [model,setModel]=useState<Model>();
-  const [visited,setVisited]=useState<Choice[]>(['inventory']);
-  function visit(next:Choice){setVisited(before=>before.includes(next)?before:[...before,next]);setView(next)}
+export function CatalogScreen({api,role,onTicket,activeView=true,route,onRoute,onReplaceRoute,onBack}:ScreenProps&{activeView?:boolean;route?:CatalogRoute;onRoute?:(route:CatalogRoute)=>void;onReplaceRoute?:(route:CatalogRoute)=>void;onBack?:()=>void}){
+  const online=useOnline();const [local,setLocal]=useState<CatalogRoute>({section:'visual'});
+  const {section:view,modelId,browse:routeBrowse}=route??local;
+  const catalogPage=useModelOptions(api,online,25);
+  const model=catalogPage.data.items.find(item=>item.id===modelId);
+  const remembered=useRef<BrowseContext>({query:'',scroll:0});
+  const browse=routeBrowse??remembered.current;
+  const setRoute=onRoute??setLocal;
+  const [visited,setVisited]=useState<CatalogChoice[]>(['visual']);
+  useEffect(()=>{setVisited(before=>before.includes(view)?before:[...before,view])},[view]);
+  const replaceRoute=onReplaceRoute??setLocal;
+  useEffect(()=>{if(routeBrowse)remembered.current=routeBrowse},[routeBrowse]);
+  function visit(next:CatalogChoice){setRoute({section:next,...(next==='visual'?{browse}: {})})}
+  function replaceBrowse(next:BrowseContext){remembered.current=next;replaceRoute({section:'visual',browse:next})}
+  function showModel(next:Model,context:BrowseContext){
+    replaceBrowse(context);
+    setRoute({section:'visual',modelId:next.id,browse:context});
+  }
+  const loaded=(next:CatalogChoice)=>view===next||visited.includes(next);
 
   return <section className="atelier-screen" aria-labelledby="catalog-title">
-    <div><p className="atelier-kicker">Operaciones del local</p><h1 id="catalog-title">Catálogo y clientes</h1><p>Consulta las prendas, su agenda y los datos mínimos de contacto.</p></div>
+    <div><p className="atelier-kicker">Operaciones del local</p><h1 id="catalog-title">{view==='visual'?'Catálogo visual · Inicio':view==='inventory'?'Inventario':view==='models'?'Modelos':'Clientes'}</h1><p>Consulta las prendas, su agenda y los datos mínimos de contacto.</p></div>
     <Offline online={online}/>
     <div className="atelier-selector" role="group" aria-label="Apartados del catálogo">
       {([['inventory','Inventario'],['visual','Catálogo visual'],['models','Modelos'],['customers','Clientes']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={view===value} onClick={()=>visit(value)}>{label}</button>)}
     </div>
-    {visited.includes('inventory')&&<div hidden={view!=='inventory'}><Inventory api={api} role={role} online={online} onTicket={onTicket}/></div>}
-    {visited.includes('visual')&&<div className="stack" hidden={view!=='visual'}>
-      <VisualCatalog api={api} online={online} selected={model} onSelect={setModel}/>
+    {loaded('inventory')&&<div hidden={view!=='inventory'}><Inventory api={api} role={role} online={online} onTicket={onTicket}/></div>}
+    {loaded('visual')&&<div className="stack" hidden={view!=='visual'}>
+      <VisualCatalog page={catalogPage} online={online} selectedId={modelId} selected={model} active={activeView&&view==='visual'} browse={browse} onBrowse={replaceBrowse} onSelect={showModel} onBack={onBack??(()=>setRoute({section:'visual',browse}))}/>
       {model&&<Inventory key={model.id} model={model} api={api} role={role} online={online} onTicket={model.active?onTicket:undefined}/>}
     </div>}
-    {visited.includes('models')&&<div hidden={view!=='models'}><Models api={api} role={role} online={online}/></div>}
-    {visited.includes('customers')&&<div hidden={view!=='customers'}><Customers api={api} online={online} activeView={activeView&&view==='customers'}/></div>}
+    {loaded('models')&&<div hidden={view!=='models'}><Models api={api} role={role} online={online}/></div>}
+    {loaded('customers')&&<div hidden={view!=='customers'}><Customers api={api} online={online} activeView={activeView&&view==='customers'}/></div>}
   </section>;
 }
 
@@ -46,13 +60,13 @@ function Customers({api,online,activeView}:{api:ApiClient;online:boolean;activeV
   const [name,setName]=useState('');const [phone,setPhone]=useState('');const [email,setEmail]=useState('');
   const mutation=useMutation();
   const [customerPending,setCustomerPending]=useState<CustomerIntent|null>(null);
-  const [detail,setDetail]=useState<Customer|null>(null);const [detailError,setDetailError]=useState<Problem|null>(null);
+  const [contact,setContact]=useState<string|null>(null);const [detail,setDetail]=useState<Customer|null>(null);const [detailError,setDetailError]=useState<Problem|null>(null);
   const [detailBusy,setDetailBusy]=useState(false);const generation=useRef(0);
   useEffect(()=>()=>{generation.current++},[]);
-  useEffect(()=>{if(!online||!activeView){generation.current++;setDetail(null);setDetailError(null);setDetailBusy(false);}},[online,activeView]);
+  useEffect(()=>{if(!online||!activeView){generation.current++;setContact(null);setDetail(null);setDetailError(null);setDetailBusy(false);}},[online,activeView]);
   async function viewCustomer(id:string){
     if(!activeView||!online)return;
-    const g=++generation.current;setDetailBusy(true);setDetail(null);setDetailError(null);
+    const g=++generation.current;setContact(id);setDetailBusy(true);setDetail(null);setDetailError(null);
     try{const result=await api.request<Customer>('/customers/'+encodeURIComponent(id));if(g===generation.current)setDetail(result);}
     catch(e){if(g===generation.current)setDetailError(problem(e));}
     finally{if(g===generation.current)setDetailBusy(false);}
@@ -85,12 +99,16 @@ function Customers({api,online,activeView}:{api:ApiClient;online:boolean;activeV
       {customerPending&&<div className="atelier-warning" role="status"><p>Registro de cliente pendiente de comprobar. No lo crees por segunda vez. Consultaremos su resultado antes de enviar la intención original.</p><button type="button" disabled={!online||mutation.busy} onClick={()=>finishCustomer(customerPending,true)}>Comprobar registro de cliente</button></div>}
     </Registration>
 <p>{page.data.items.length} clientes cargados · Teléfonos protegidos hasta consultar el contacto.</p>
-      <label>Buscar entre clientes cargados<input type="search" value={query} onChange={e=>{setQuery(e.target.value);generation.current++;setDetail(null);setDetailBusy(false)}}/></label>
+      <label>Buscar entre clientes cargados<input type="search" value={query} onChange={e=>{setQuery(e.target.value);generation.current++;setContact(null);setDetail(null);setDetailBusy(false)}}/></label>
       {query&&!page.data.items.some(c=>normalize(c.name).includes(normalize(query)))&&<p role="status">Sin coincidencias en los clientes cargados.</p>}
-      <ul className="atelier-card-list directory customers">{page.data.items.filter(c=>normalize(c.name).includes(normalize(query))).map(c=><li className="atelier-record" key={c.id}><div className="atelier-record-top"><strong>{c.name}</strong><span>{c.masked_phone}</span></div><div className="atelier-actions"><button type="button" disabled={!online||detailBusy} className="atelier-secondary" aria-label={`Ver contacto de ${c.name}`} onClick={()=>void viewCustomer(c.id)}>Ver contacto</button></div></li>)}</ul>
+      <ul className="atelier-card-list directory customers">{page.data.items.filter(c=>normalize(c.name).includes(normalize(query))).map(c=><li className="atelier-record" key={c.id}><div className="atelier-record-top"><strong>{c.name}</strong><span>{c.masked_phone}</span></div><div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-haspopup="dialog" aria-label={`Ver contacto de ${c.name}`} onClick={e=>{e.currentTarget.focus();void viewCustomer(c.id)}}>Ver contacto</button></div></li>)}</ul>
       <PageStatus page={page} online={online} more={query?'Buscar en los siguientes clientes':undefined} empty="Todavía no hay clientes registrados."/>
-      {detailBusy&&<p role="status">Consultando contacto…</p>}<Notice error={detailError}/>
-      {detail&&online&&activeView&&<section className="atelier-record" aria-label="Contacto del cliente"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl><div className="atelier-actions"><button type="button" className="atelier-secondary" onClick={()=>{generation.current++;setDetail(null);}}>Ocultar contacto</button></div></section>}
+      {contact&&online&&activeView&&<Drawer label="Contacto del cliente" onDismiss={()=>{generation.current++;setContact(null);setDetail(null);setDetailError(null);setDetailBusy(false)}}>
+        <div className="atelier-record-top"><h2>Contacto del cliente</h2><CloseDrawer onClick={()=>{generation.current++;setContact(null);setDetail(null)}}>Ocultar contacto</CloseDrawer></div>
+        {detailBusy&&<p role="status">Consultando contacto…</p>}<Notice error={detailError}/>
+        {detailError&&<button type="button" disabled={detailBusy} onClick={()=>void viewCustomer(contact)}>Volver a consultar contacto</button>}
+        {detail&&<section className="atelier-record"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl></section>}
+      </Drawer>}
     </article>
   </>;
 }
@@ -122,20 +140,23 @@ function Models({api,role,online}:{api:ApiClient;role:Role;online:boolean}){
 <label>Buscar en la lista de modelos<input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     <p role="status">{results.length} de {page.data.items.length} modelos cargados</p>
     <ul className="atelier-card-list directory models">
-      {results.map(m=><li key={m.id} className="atelier-record"><div className="atelier-record-top"><strong>{m.name}</strong><span className={`atelier-badge ${m.active?'ready':'wait'}`}>{m.active?'Activo':'Inactivo'}</span></div><p>{m.category}{m.description?' · '+m.description:''}</p>{role==='administrador'&&<div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={!online||page.loading} aria-label={`Editar modelo ${m.name}`} onClick={()=>setEditing(m)}>Editar modelo</button></div>}</li>)}
+      {results.map(m=><li key={m.id} className="atelier-record"><div className="atelier-record-top"><strong>{m.name}</strong><span className={`atelier-badge ${m.active?'ready':'wait'}`}>{m.active?'Activo':'Inactivo'}</span></div><p>{m.category}{m.description?' · '+m.description:''}</p>{role==='administrador'&&<div className="atelier-actions"><button type="button" className="atelier-secondary" disabled={!online||page.loading} aria-haspopup="dialog" aria-label={`Editar modelo ${m.name}`} onClick={e=>{e.currentTarget.focus();setEditing(m)}}>Editar modelo</button></div>}</li>)}
     </ul><PageStatus page={page} online={online} more={query?'Buscar en los siguientes modelos':undefined} empty="No hay modelos registrados."/>
-    {editing&&role==='administrador'&&<ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={modelSaved}/>}
+    {editing&&role==='administrador'&&<Drawer label={'Editar '+editing.name} resume onDismiss={()=>setEditing(null)}><ModelEditor key={editing.id+':'+editing.version} model={editing} api={api} online={online} onClose={()=>setEditing(null)} onSaved={modelSaved}/></Drawer>}
     </article>
   </>;
 }
 function ModelEditor({model,api,online,onClose,onSaved}:{model:Model;api:ApiClient;online:boolean;onClose:()=>void;onSaved:()=>Promise<void>}){
   const [name,setName]=useState(model.name),[category,setCategory]=useState(model.category),[description,setDescription]=useState(model.description),[active,setActive]=useState(model.active);
   const [version,setVersion]=useState(model.version);const [confirmed,setConfirmed]=useState(false);const mutation=useMutation();
+  const [baseline,setBaseline]=useState({name:model.name,category:model.category,description:model.description,active:model.active});
+  const dismiss=useDrawerDismiss(onClose);
+  useDrawerDraft(name!==baseline.name||category!==baseline.category||description!==baseline.description||active!==baseline.active);
   function submit(e:FormEvent){e.preventDefault();if(!confirmed)return;
     if(!name.trim()||!category.trim()){mutation.setError(localProblem('Indica nombre y categoría.'));return;}
-    void mutation.run(()=>api.request<{version:number}>('/models/'+model.id,{method:'PATCH',body:{name:name.trim(),category:category.trim(),description,active,version},reauthPurpose:'updateModel'}),'Modelo actualizado.',async value=>{setVersion(value.version);setConfirmed(false);await onSaved();});
+    void mutation.run(()=>api.request<{version:number}>('/models/'+model.id,{method:'PATCH',body:{name:name.trim(),category:category.trim(),description,active,version},reauthPurpose:'updateModel'}),'Modelo actualizado.',async value=>{setVersion(value.version);setConfirmed(false);setBaseline({name,category,description,active});await onSaved();});
   }
-  return <section className="atelier-record" aria-label="Edición de modelo"><h3>Editar {model.name}</h3>
+  return <section className="atelier-record" aria-label="Edición de modelo"><div className="atelier-record-top"><h2>Editar {model.name}</h2><CloseDrawer onClick={onClose}>Cerrar edición</CloseDrawer></div>
     <form onSubmit={submit}><fieldset disabled={!online||mutation.busy}><div className="atelier-grid">
       <Field label="Nombre" name="name" error={mutation.error}>{a=><input {...a} required maxLength={120} value={name} onChange={e=>{setName(e.target.value);setConfirmed(false)}}/>}</Field>
       <Field label="Categoría del modelo" name="category" error={mutation.error}>{a=><input {...a} required maxLength={80} value={category} onChange={e=>{setCategory(e.target.value);setConfirmed(false)}}/>}</Field>
@@ -143,9 +164,9 @@ function ModelEditor({model,api,online,onClose,onSaved}:{model:Model;api:ApiClie
       <label className="atelier-check"><input type="checkbox" checked={active} onChange={e=>{setActive(e.target.checked);setConfirmed(false);}}/>Modelo activo</label>
       <p>Desactivar impide nuevas asignaciones. No borra el historial.</p>
       <label className="atelier-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} required/>Confirmo estos cambios.</label>
-      <div className="atelier-actions"><button disabled={!confirmed} type="submit">Guardar modelo</button><button type="button" className="atelier-secondary" onClick={onClose}>Cerrar edición</button></div>
+      <div className="atelier-actions"><button disabled={!confirmed} type="submit">Guardar modelo</button></div>
     </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
-    {mutation.error?.status===409&&<button type="button" className="atelier-secondary" onClick={()=>{void onSaved();onClose();}}>Cerrar y consultar versión actual</button>}
+    {mutation.error?.status===409&&<button type="button" className="atelier-secondary" onClick={()=>{void onSaved();dismiss();}}>Cerrar y consultar versión actual</button>}
   </section>;
 }
 
@@ -154,7 +175,8 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
   const [filterError,setFilterError]=useState<Problem|null>(null);
   const page=usePage<Unit>(api,withQuery('/units',{...applied,model_id:model?.id,limit:25}),online);
   const models=useModelOptions(api,online&&!model);
-  const [selected,setSelected]=useState<string|null>(null);const [creating,setCreating]=useState(false);
+  const [selected,setSelected]=useState<string|null>(null);const [creating,setCreating]=useState(false);const [suspended,setSuspended]=useState(false);
+  const concealed=useContext(Concealed);
 
   const onSaved=async()=>{await page.reload();};
   function filterSubmit(e:FormEvent){
@@ -166,7 +188,7 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
   }
   return <>
     <article className="atelier-section inventory"><div className="atelier-record-top"><h2>Disponibilidad del inventario</h2>
-      {!model&&<button type="button" aria-haspopup="dialog" disabled={!online} onClick={()=>setCreating(true)}>Nueva unidad</button>}</div><p>La agenda y la condición física son distintas. La confirmación del ticket verifica disponibilidad nuevamente.</p>
+      {!model&&<button type="button" aria-haspopup="dialog" disabled={!online} onClick={e=>{e.currentTarget.focus();setCreating(true)}}>{suspended?'Recuperar registro pendiente':'Nueva unidad'}</button>}</div><p>La agenda y la condición física son distintas. La confirmación del ticket verifica disponibilidad nuevamente.</p>
       <Filters label="Filtros de inventario"><form onSubmit={filterSubmit}><fieldset disabled={!online||page.loading}>
         <div className="atelier-grid">
           <Field label="SKU" name="sku">{a=><input {...a} maxLength={40} value={filters.sku} onChange={e=>setFilters({...filters,sku:e.target.value.toUpperCase()})}/>}</Field>
@@ -185,18 +207,18 @@ function Inventory({api,role,online,onTicket,model}:{model?:Model;api:ApiClient;
         <div className="atelier-record-top"><strong>{u.sku}</strong><span className={`atelier-badge ${u.available&&u.pricing_ready!==false?'ready':'wait'}`}>{u.available&&u.pricing_ready!==false?'✓ Disponible':availability(u)}</span></div>
         <p>{model?.name??models.data.items.find(m=>m.id===u.model_id)?.name??'Unidad de inventario'} · Talla {u.size}</p>
         <dl><div><dt>Agenda</dt><dd>{u.state==='disponible'?availability(u):states[u.state]??u.state}</dd></div><div><dt>Condición física</dt><dd>{states[u.physical_state]??u.physical_state}</dd></div></dl>
-        <div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-label={`Ver detalles de ${u.sku}`} onClick={()=>setSelected(u.id)}>Ver detalles</button>
+        <div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-label={`Ver detalles de ${u.sku}`} onClick={e=>{e.currentTarget.focus();setSelected(u.id)}}>Ver detalles</button>
         {onTicket&&<button type="button" disabled={!online||!u.available||u.pricing_ready===false||!!(applied.from&&applied.from<businessToday())||page.loading} aria-label={`Añadir a ticket: ${u.sku}`} onClick={()=>onTicket({unitId:u.id,sku:u.sku,modelId:u.model_id,size:u.size,...(applied.from&&applied.to?{pickupDate:applied.from,dueDate:applied.to}:{})})}>Añadir a ticket</button>}</div>
       </li>)}</ul><PageStatus page={page} online={online} empty="No hay unidades que coincidan con estos filtros."/>
     </article>
-    {selected&&<Drawer label="Detalle de unidad" onDismiss={()=>setSelected(null)}>
+    {selected&&<Drawer resume label="Detalle de unidad" onDismiss={()=>setSelected(null)}>
       <UnitEditor key={selected} id={selected} api={api} role={role} online={online} onClose={()=>setSelected(null)} onSaved={onSaved}/>
     </Drawer>}
-    {creating&&<Drawer resume label="Nueva unidad" onDismiss={()=>setCreating(false)}>
+    {(creating||suspended)&&<Concealed.Provider value={concealed||!creating}><Drawer resume label="Nueva unidad" onDismiss={()=>{setCreating(false);setSuspended(false)}} onSuspend={()=>{setCreating(false);setSuspended(true)}}>
       <div className="atelier-record-top"><h2>Nueva unidad</h2><CloseDrawer onClick={()=>setCreating(false)}>Cerrar formulario</CloseDrawer></div>
       <p>Usa un SKU único por unidad. Solo el administrador puede registrar accesorios.</p>
       <CreateUnit api={api} role={role} online={online} models={models} onSaved={onSaved}/>
-    </Drawer>}
+    </Drawer></Concealed.Provider>}
   </>;
 }
 
@@ -219,6 +241,7 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
   const mutation=useMutation();
   const [check,setCheck]=useState<'idle'|'uncertain'|'found'|'absent'>('idle');
   const uncertain=check==='uncertain'||check==='found';
+  useDrawerDraft(check!=='found'&&!!(model||sku||size||pieces.length),check==='uncertain');
   function reconcile(){
     void mutation.run(async()=>{
       const result=await api.request<{items:Unit[]}>(withQuery('/units',{sku,limit:1}));
@@ -250,7 +273,7 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
         if(code!=='cancelled'&&(!status||status>=500||status===408))setCheck('uncertain');
         throw e;
       }
-    },'Unidad registrada.',async()=>{setSku('');setSize('');setPieces([]);await onSaved();});
+    },'Unidad registrada.',async()=>{setSku('');setSize('');setModel('');setPieces([]);await onSaved();});
   }
   return <form onSubmit={submit}><fieldset disabled={!online||mutation.busy||uncertain}>
     <div className="atelier-grid">
@@ -277,23 +300,27 @@ function CreateUnit({api,role,online,models,onSaved}:{api:ApiClient;role:Role;on
 function UnitEditor({id,api,role,online,onClose,onSaved}:{id:string;api:ApiClient;role:Role;online:boolean;onClose:()=>void;onSaved:()=>Promise<void>}){
   const [unit,setUnit]=useState<UnitDetail|null>(null);const [loading,setLoading]=useState(false);const [error,setError]=useState<Problem|null>(null);
   const [detailStatus,setDetailStatus]=useState('');
+  const [versionConflict,setVersionConflict]=useState(false);const unitSnapshot=useRef<UnitDetail|null>(null);
+  const hasDraft=useHasDrawerDraft();const dismiss=useDrawerDismiss(onClose);
   const generation=useRef(0);const titleRef=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{titleRef.current?.focus();},[]);
-  async function reload(){if(!online)return;
+  async function reload(force=false){if(!online)return;
     const g=++generation.current;setLoading(true);setError(null);
-    try{const data=await api.request<UnitDetail>('/units/'+encodeURIComponent(id));if(g===generation.current)setUnit(data);}
+    try{const data=await api.request<UnitDetail>('/units/'+encodeURIComponent(id));if(g===generation.current){if(!force&&unitSnapshot.current&&data.version!==unitSnapshot.current.version&&hasDraft()){setVersionConflict(true);setDetailStatus('La versión de la unidad ha cambiado. Conserva tu borrador para revisarlo o descártalo explícitamente antes de consultar la versión nueva.');return}unitSnapshot.current=data;setVersionConflict(false);setUnit(data);}}
     catch(e){if(g===generation.current)setError(problem(e));}
     finally{if(g===generation.current)setLoading(false);}
   }
-  useEffect(()=>{if(online)void reload();else{generation.current++;setUnit(null);setLoading(false);}
+  useEffect(()=>{if(online)void reload();else{generation.current++;setLoading(false);}
     return()=>{generation.current++;};
   // Las dependencias definen una lectura nueva o cancelan la anterior.
   },[id,api,online]);
-  async function refresh(){setDetailStatus('Consultando versión actualizada…');await reload();await onSaved();setDetailStatus('Consulta de actualización terminada.');}
+  async function refresh(){setDetailStatus('Consultando versión actualizada…');await reload(true);await onSaved();setDetailStatus('Consulta de actualización terminada.');}
   return <article className="atelier-section"><div className="atelier-record-top"><h2 ref={titleRef} tabIndex={-1}>Detalle de unidad</h2><CloseDrawer onClick={onClose}>Cerrar detalle</CloseDrawer></div>
     {loading&&<p role="status">Cargando detalle…</p>}{detailStatus&&<p role="status">{detailStatus}</p>}<Notice error={error}/>
     {error&&<button type="button" disabled={!online||loading} onClick={()=>void reload()}>Volver a consultar detalle</button>}
-    {unit&&online&&<><div className="atelier-record"><h3>{unit.sku}</h3><p>Talla {unit.size} · {states[unit.physical_state]??unit.physical_state}</p></div>
+    {!online&&<p role="status">Sin conexión. El borrador permanece en memoria; vuelve a conectar para revisar los datos.</p>}
+    {versionConflict&&<button type="button" disabled={!online||loading} onClick={dismiss}>Cerrar detalle para revisar la versión actual</button>}
+    {unit&&<div hidden={!online||versionConflict}><div className="atelier-record"><h3>{unit.sku}</h3><p>Talla {unit.size} · {states[unit.physical_state]??unit.physical_state}</p></div>
       <UnitChange key={unit.id+':'+unit.version} unit={unit} api={api} role={role} online={online&&!loading} onSaved={refresh}/>
       <h3>Accesorios</h3>
       {!unit.components.length&&<p>No hay accesorios registrados.</p>}
@@ -302,14 +329,16 @@ function UnitEditor({id,api,role,online,onClose,onSaved}:{id:string;api:ApiClien
         {role==='administrador'&&<PieceEditor key={piece.id+':'+unit.version} piece={piece} unit={unit} api={api} online={online&&!loading} onSaved={refresh}/>}
       </li>)}</ul>
       {role==='administrador'&&unit.components.length<100&&<PieceEditor key={'new:'+unit.version} unit={unit} api={api} online={online&&!loading} onSaved={refresh}/>}
-    </>}
+    </div>}
   </article>;
 }
 function UnitChange({unit,api,role,online,onSaved}:{unit:UnitDetail;api:ApiClient;role:Role;online:boolean;onSaved:()=>Promise<void>}){
   const [size,setSize]=useState(unit.size),[state,setState]=useState(unit.physical_state),[reason,setReason]=useState(''),[confirm,setConfirm]=useState(false);
   const mutation=useMutation();const locked=['pendiente_inspeccion','dado_de_baja'].includes(unit.physical_state);
   const changed=size.trim()!==unit.size||state!==unit.physical_state;
+  const otherDrafts=useDrawerDraft(changed||!!reason);
   function submit(e:FormEvent){e.preventDefault();
+    if(otherDrafts()){mutation.setError(localProblem('Guarda o descarta primero el otro borrador de esta unidad.'));return}
     if(!changed||!size.trim()||reason.trim().length<3||!confirm){mutation.setError(localProblem('Indica un cambio, motivo y confirmación.','reason'));return;}
     void mutation.run(()=>api.request('/units/'+unit.id,{method:'PATCH',body:{version:unit.version,reason:reason.trim(),...(size.trim()!==unit.size?{size:size.trim()}:{}),...(state!==unit.physical_state?{physical_state:state}:{})},...(state==='dado_de_baja'?{reauthPurpose:'updateUnit'}:{})}),'Unidad actualizada.',onSaved);
   }
@@ -321,7 +350,7 @@ function UnitChange({unit,api,role,online,onSaved}:{unit:UnitDetail;api:ApiClien
       <Field label="Motivo del cambio" name="reason" error={mutation.error}>{a=><textarea {...a} required minLength={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/>}</Field>
       {state==='dado_de_baja'&&<p className="atelier-warning">Baja definitiva: impide nuevas asignaciones. Las reservas vigentes no se cancelan automáticamente.</p>}
       <label className="atelier-check"><input type="checkbox" required checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>Confirmo el cambio de la unidad.</label>
-      <div className="atelier-actions"><button type="submit" disabled={!changed||!confirm}>Guardar unidad</button></div>
+      <div className="atelier-actions"><button type="submit" disabled={!changed||!confirm}>Guardar unidad</button><button type="button" className="atelier-secondary" onClick={()=>{setSize(unit.size);setState(unit.physical_state);setReason('');setConfirm(false);mutation.clear()}}>Restablecer campos</button></div>
     </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
     {mutation.error?.status===409&&<button type="button" className="atelier-secondary" onClick={()=>void onSaved()}>Consultar versión actual</button>}
     </>}
@@ -330,18 +359,19 @@ function UnitChange({unit,api,role,online,onSaved}:{unit:UnitDetail;api:ApiClien
 function PieceEditor({piece,unit,api,online,onSaved}:{piece?:Piece;unit:UnitDetail;api:ApiClient;online:boolean;onSaved:()=>Promise<void>}){
   const [open,setOpen]=useState(false),[draft,setDraft]=useState<PieceDraft>(piece?{name:piece.name,expected_qty:String(piece.expected_qty),condition:piece.condition,replacement_cost:piece.replacement_cost}:emptyPiece());
   const [active,setActive]=useState(piece?.active??true),[confirm,setConfirm]=useState(false);const mutation=useMutation();
-  function submit(e:FormEvent){e.preventDefault();const payload=piecePayload(draft);
+  const otherDrafts=useDrawerDraft(JSON.stringify(draft)!==JSON.stringify(piece?{name:piece.name,expected_qty:String(piece.expected_qty),condition:piece.condition,replacement_cost:piece.replacement_cost}:emptyPiece())||active!==(piece?.active??true));
+  function submit(e:FormEvent){e.preventDefault();if(otherDrafts()){mutation.setError(localProblem('Guarda o descarta primero el otro borrador de esta unidad.'));return}const payload=piecePayload(draft);
     if(!payload||!confirm){mutation.setError(localProblem('Revisa los datos y confirma el cambio.'));return;}
     const path='/units/'+unit.id+'/components'+(piece?'/'+piece.id:'');
     void mutation.run(()=>api.request(path,{method:piece?'PATCH':'POST',body:{...payload,version:unit.version,...(piece?{active}:{})},reauthPurpose:piece?'updateComponent':'createComponent'}),piece?'Accesorio actualizado.':'Accesorio registrado.',onSaved);
   }
-  return <section><div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={open} disabled={!online||['pendiente_inspeccion','dado_de_baja'].includes(unit.physical_state)} onClick={()=>setOpen(!open)}>{open?'Cerrar accesorio':piece?'Editar '+piece.name:'Agregar accesorio'}</button></div>
+  return <section><div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={open} disabled={!online||['pendiente_inspeccion','dado_de_baja'].includes(unit.physical_state)} onClick={()=>setOpen(!open)}>{open?'Ocultar accesorio (conservar borrador)':piece?'Editar '+piece.name:'Agregar accesorio'}</button></div>
     {open&&<form onSubmit={submit}><fieldset disabled={!online||mutation.busy}>
       <PieceInputs draft={draft} setDraft={d=>{setDraft(d);setConfirm(false);}} error={mutation.error} prefix={piece?'Editar accesorio':'Nuevo accesorio'}/>
       {piece&&<label className="atelier-check"><input type="checkbox" checked={active} onChange={e=>{setActive(e.target.checked);setConfirm(false);}}/>Accesorio activo</label>}
       <p>Los cambios solo afectan contratos futuros; se conservan piezas y costos confirmados en el historial.</p>
       <label className="atelier-check"><input type="checkbox" required checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>Confirmo los datos del accesorio.</label>
-      <div className="atelier-actions"><button type="submit" disabled={!confirm}>Guardar accesorio</button></div>
+      <div className="atelier-actions"><button type="submit" disabled={!confirm}>Guardar accesorio</button><button type="button" className="atelier-secondary" onClick={()=>{setDraft(piece?{name:piece.name,expected_qty:String(piece.expected_qty),condition:piece.condition,replacement_cost:piece.replacement_cost}:emptyPiece());setActive(piece?.active??true);setConfirm(false);setOpen(false);mutation.clear()}}>Descartar borrador de accesorio</button></div>
     </fieldset><Notice error={mutation.error} success={mutation.success}/>{mutation.error?.status===409&&<button type="button" className="atelier-secondary" onClick={()=>void onSaved()}>Consultar versión actual</button>}</form>}
   </section>;
 }
