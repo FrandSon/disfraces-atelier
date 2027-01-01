@@ -1,6 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {openNavigation} from './navigation';
+import {openNavigation,signOut} from './navigation';
 import {readFileSync} from 'node:fs';
 const demoModels=JSON.parse(readFileSync(new URL('../../backend/scripts/demo_models.json',import.meta.url),'utf8')) as Record<string,string>;
 
@@ -36,7 +36,7 @@ test('inicio, historial, pestaña y marca distinguen lista y ficha',async({page}
  await page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).click();
  await page.getByRole('button',{name:'Atelier · Inicio'}).click();
  await expect(search).toBeVisible();await expect(back).toHaveCount(0);
- await page.getByRole('button',{name:'Cerrar sesión'}).click();
+ await signOut(page);
 });
 
 test('fotografías independientes y tarjeta alcanzable con teclado',async({page},info)=>{

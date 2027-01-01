@@ -1,7 +1,8 @@
 import {Brand} from './Brand';
-import {Drawer,CloseDrawer,Concealed} from './screens/Drawer';
+import {Concealed} from './screens/Drawer';
+import {DesktopNavigation,MobileNavigation,NavigationToggle,LogoutButton} from './WorkspaceNavControls';
 import {useDialogBackdrop,useDialogHistory} from './screens/dialogBackdrop';
-import {Menu,RefreshCw,KeyRound,LogOut,Shirt,Tickets,Undo2,ChartColumn,Settings} from 'lucide-react';
+import {RefreshCw} from 'lucide-react';
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {PasswordField,AuthError,RetryFeedback,authFailure,localAuthProblem,newPasswordRules,usernameRules,passwordLength,useRetryWait,type AuthProblem} from './AuthFields';
 import {ApiError,AtelierApi,isLocallySignedOut,type Session} from './api';
@@ -104,14 +105,26 @@ const reauthLabels:Record<string,string>={
 
 export default function App(){
  const [compact,setCompact]=useState(()=>window.matchMedia?.('(min-width:64rem)').matches===false);
- const [expanded,setExpanded]=useState(!compact);
+ const [expanded,setExpanded]=useState(false);
+ const [navigationPinned,setNavigationPinned]=useState(false);
  const badge=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
    const media=window.matchMedia?.('(min-width:64rem)');
    if(!media)return;
-   const resize=()=>{setCompact(!media.matches);setExpanded(media.matches)};
+   let resizeFocus=0;
+   const resize=()=>{
+    const active=document.activeElement;
+    const navigationFocused=active instanceof HTMLElement&&!!active.closest('.navigation-toggle,.desktop-sidebar,.mobile-nav-shell');
+    setCompact(!media.matches);setExpanded(false);
+    cancelAnimationFrame(resizeFocus);
+    if(navigationFocused)resizeFocus=requestAnimationFrame(()=>{
+     const selector=media.matches?'.navigation-toggle':'.mobile-navigation button.selected';
+     const target=document.querySelector<HTMLElement>(selector)??document.querySelector<HTMLElement>('.brand-home');
+     if(target?.getClientRects().length)target.focus();
+    });
+   };
    media.addEventListener('change',resize);
-   return()=>media.removeEventListener('change',resize);
+   return()=>{media.removeEventListener('change',resize);cancelAnimationFrame(resizeFocus)};
  },[]);
  const api=useMemo(()=>new AtelierApi(),[]);
  const [session,setSession]=useState<Session|null>(null);const [loading,setLoading]=useState(true);const [offline,setOffline]=useState(!navigator.onLine);
@@ -130,9 +143,9 @@ export default function App(){
    // No typed reauthentication password or pending promise survives a session loss.
    sessionEpoch.current++;setReauthProblem(undefined);dialog.current?.querySelector('form')?.reset();
    const resume=prompt.current;prompt.current=null;setReauthPurpose(null);resume?.(null);
-   api.clearLocal();void clearPwaPrivateCaches();setSession(null);clearNavigation();setVisited([]);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
+   api.clearLocal();void clearPwaPrivateCaches();setSession(null);setExpanded(false);setNavigationPinned(false);clearNavigation();setVisited([]);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
  },[api,clearNavigation]);
- const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setExpanded(window.matchMedia?.('(min-width:64rem)').matches!==false);start();setVisited(['inventory']);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('')},[start]);
+ const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(false);setIdleWarning(false);setSession(s);setExpanded(false);setNavigationPinned(false);start();setVisited(['inventory']);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('')},[start]);
  useEffect(()=>{let active=true;api.setActivityListener(()=>{if(active){lastActivity.current=Date.now();setActivityTick(t=>t+1);setIdleWarning(false)}});api.setSessionLost(()=>{if(active)clear('Tu sesión no es válida. Vuelve a iniciar sesión.')});api.setReauthPrompt(purpose=>new Promise(resolve=>{if(prompt.current){resolve(null);return}invoker.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReauthProblem(undefined);prompt.current=resolve;setReauthPurpose(purpose)}));
  api.restore().then(s=>{if(active&&s)accept(s)}).catch(()=>{if(active)setNotice('No se pudo confirmar la sesión. Puedes iniciar sesión de nuevo.')}).finally(()=>{if(active)setLoading(false)});
  return()=>{active=false;api.setActivityListener(()=>{});api.setSessionLost(()=>{});api.setReauthPrompt(async()=>null);if(prompt.current){prompt.current(null);prompt.current=null}};
@@ -191,22 +204,21 @@ export default function App(){
  // Cargar al entrar por primera vez y mantener los borradores mientras dure la sesión.
  const loaded=(name:View)=>!session?.must_reset&&(view===name||visited.includes(name));
  useEffect(()=>{if(session)setVisited(before=>before.includes(view)?before:[...before,view])},[view,session]);
- const goHome=()=>{if(!session||session.must_reset||checking||logoutBusy||changeBusy)return;if(compact)setExpanded(false);if(route.password)replace(home());else setView('inventory')};
- const links=[
-  ['inventory','Inventario',Shirt],['tickets','Tickets',Tickets],['returns','Devoluciones',Undo2],
-  ['dashboard','Tablero y auditoría',ChartColumn],['admin','Administración',Settings]
- ] as const;
- const navigation=<nav id="navigation" hidden={!expanded} aria-label="Navegación principal" className="navigation">
-      {links.map(([id,label,Icon],index)=>index>=3&&role!=='administrador'?null:
-       <button key={id} className={view===id?'selected':'secondary'} type="button" aria-current={view===id?'page':undefined} onClick={()=>{if(compact)setExpanded(false);setView(id)}}>
-        <Icon aria-hidden="true"/>{label}
-       </button>)}
-    </nav>;
+ const goHome=()=>{if(!session||session.must_reset||checking||logoutBusy||changeBusy)return;if(route.password)replace(home());else setView('inventory')};
+ const canNavigate=!!session&&!changing&&!session.must_reset&&!checking&&!logoutBusy;
+ const requestPassword=()=>{if(canNavigate&&!offline)go({...route,password:true})};
+ const routeKey=view+':'+route.catalog.section+':'+(route.catalog.modelId??'');
+
  return <>
   <a className="skip" href="#main" onClick={event=>{event.preventDefault();const main=document.getElementById("main");if(main){main.tabIndex=-1;main.focus();main.scrollIntoView({block:"start"})}}}>Saltar al contenido</a>
   {session&&<header className="brand-bar staff"><div className="actions">
-    {!changing&&!session.must_reset&&!checking&&!logoutBusy&&<button type="button" className="secondary" aria-label="Menú principal" aria-expanded={expanded} aria-controls={!compact||expanded?"navigation":undefined} aria-haspopup={compact?"dialog":undefined} onClick={e=>{e.currentTarget.focus();setExpanded(!expanded)}}><Menu aria-hidden="true"/></button>}
-    {!session.must_reset&&!checking&&!logoutBusy&&!changeBusy?<Brand onHome={goHome}/>:<Brand/>}</div><div className="actions"><span className="badge" ref={badge} hidden={checking||logoutBusy}>{!checking&&!logoutBusy&&session.username&&<>{session.username} · </>}{role==='administrador'?'Administrador':'Empleado'}</span><button type="button" className="secondary" onClick={()=>go({...route,password:true})} disabled={offline||changing||checking||changeBusy||logoutBusy}><KeyRound aria-hidden="true"/><span>Cambiar contraseña</span></button><button type="button" className="secondary" disabled={changeBusy||logoutBusy} onClick={()=>void logout()}><LogOut aria-hidden="true"/><span>{logoutBusy?'Cerrando sesión…':'Cerrar sesión'}</span></button></div></header>}
+    {!compact&&canNavigate&&<NavigationToggle expanded={expanded} onToggle={()=>setExpanded(before=>!before)}/>}
+    {!session.must_reset&&!checking&&!logoutBusy&&!changeBusy?<Brand onHome={goHome}/>:<Brand/>}</div>
+    <div className="actions">
+     <span className="workspace-session-label sr-only" ref={badge} hidden={checking||logoutBusy}>{!checking&&!logoutBusy&&session.username&&<>{session.username} · </>}{role==='administrador'?'Administrador':'Empleado'}</span>
+     {(compact||!canNavigate)&&<LogoutButton busy={logoutBusy} disabled={changeBusy} onLogout={()=>void logout()}/>}
+    </div></header>}
+
   {offline&&<p className="global-banner" role="status">Sin conexión. No puedes registrar cambios.</p>}
   {notice&&<p className="global-banner" role="status">{notice}</p>}
   {idleWarning&&session&&!checking&&<div role="status" className="global-banner">Tu sesión está a punto de expirar. El plazo máximo no se amplía. <button type="button" onClick={()=>void revalidate()} disabled={offline}>Continuar sesión</button></div>}
@@ -214,19 +226,16 @@ export default function App(){
     {logoutBusy&&<p role="status">Cerrando sesión y protegiendo los datos de este dispositivo…</p>}
     {!logoutBusy&&checking&&<section className="panel" role="status"><h1>Sesión protegida</h1><p>Confirma la conexión antes de volver a mostrar datos privados.</p><button type="button" disabled={offline} onClick={()=>void revalidate()}>Verificar sesión</button></section>}
     {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onBusyChange={busy=>{setPasswordPending(busy);setChangeBusy(busy)}} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={backFromPassword}>Cancelar</button>}</div>}
-    <div className="staff-layout" ref={privateArea} hidden={logoutBusy||checking||changing||session.must_reset}>
-    {compact?expanded&&!checking&&!changing&&!session.must_reset&&!logoutBusy&&
-      <Drawer compact animateExit label="Navegación" onDismiss={()=>setExpanded(false)}>
-       <div className="atelier-record-top"><Brand onHome={goHome}/><CloseDrawer onClick={()=>setExpanded(false)}>Cerrar menú</CloseDrawer></div>
-       <p>{session.username} · {role==='administrador'?'Administrador':'Empleado'}</p>
-       {navigation}
-      </Drawer>:navigation}
+    <div className="staff-layout" data-desktop-open={!compact&&expanded} ref={privateArea} hidden={!canNavigate}>
+    {!compact&&canNavigate&&<DesktopNavigation expanded={expanded} view={view} role={session.role} username={session.username} offline={offline} logoutBusy={logoutBusy} onNavigate={setView} onPassword={requestPassword} onLogout={()=>void logout()}/>}
+
     <Concealed.Provider value={checking||logoutBusy||changing||session.must_reset}>
     {loaded('inventory')&&<div hidden={view!=='inventory'} data-active-view={view==='inventory'}><CatalogScreen api={api} role={session.role} activeView={view==='inventory'&&!logoutBusy&&!checking&&!changing&&!session.must_reset} route={route.catalog} onRoute={catalog=>go({view:'inventory',catalog})} onReplaceRoute={catalog=>replace({view:'inventory',catalog})} onBack={backToCatalog} onTicket={id=>{setUnit(id);setView('tickets')}}/></div>}
     {loaded('tickets')&&<div hidden={view!=='tickets'} data-active-view={view==='tickets'}><TicketsScreen api={api} role={session.role} entryContext={unit} detailRequest={detailRequest} onReturn={id=>{setTicket({ticketId:id});setView('returns')}}/></div>}
     {loaded('returns')&&<div hidden={view!=='returns'} data-active-view={view==='returns'}><ReturnsScreen api={api} role={session.role} entryRequest={ticket}/></div>}
     {role==='administrador'&&<>{loaded('dashboard')&&<div hidden={view!=='dashboard'} data-active-view={view==='dashboard'}><DashboardScreen api={api} role={session.role} onOpenTicket={id=>{setDetailRequest({ticketId:id});setView('tickets')}}/></div>}{loaded('admin')&&<div hidden={view!=='admin'} data-active-view={view==='admin'}><AdminScreen api={api} role={session.role} currentUserId={session.user_id} activeView={view==='admin'&&!logoutBusy&&!checking&&!changing&&!session.must_reset}/></div>}</>}
     </Concealed.Provider>
+    {compact&&canNavigate&&<MobileNavigation view={view} role={session.role} username={session.username} offline={offline} onNavigate={setView} onPassword={requestPassword} routeKey={routeKey} pinned={navigationPinned} onPinned={setNavigationPinned}/>}
     </div>
   </main>}
   <dialog ref={dialog} {...proofBackdrop} aria-labelledby="reauth-title" aria-describedby="reauth-purpose" onCancel={e=>{e.preventDefault();resolvePrompt(null)}}><h2 id="reauth-title">Confirma tu identidad</h2><p id="reauth-purpose">Por seguridad, confirma tu contraseña actual para {reauthLabels[reauthPurpose??'']??'autorizar esta operación sensible'}.</p><form className="stack" noValidate onSubmit={e=>{e.preventDefault();if(!prompt.current)return;const value=String(new FormData(e.currentTarget).get('password')??'');if(passwordLength(value)>128||!value){setReauthProblem({field:'password',text:'Introduce una contraseña de 1 a 128 caracteres.'});document.getElementById('reauth-password')?.focus();return}e.currentTarget.reset();resolvePrompt(value)}}>

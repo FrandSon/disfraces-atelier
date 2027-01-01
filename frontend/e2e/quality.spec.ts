@@ -17,7 +17,7 @@ test('oculta identidad y panel de inmediato y conserva el borrador al verificar'
  await field.fill('AT-ESPERA');
  const visible=await page.evaluate(()=>{
   window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
-  return [!!document.querySelector('.staff .badge')?.getClientRects().length,!!document.querySelector('dialog[open]')];
+  return [!!document.querySelector('.staff .workspace-session-label')?.getClientRects().length,!!document.querySelector('dialog[open]')];
  });
  expect(visible).toEqual([false,false]);
  await expect(page.getByText('Sesión protegida')).toBeVisible();
@@ -33,14 +33,18 @@ test('oculta identidad y panel de inmediato y conserva el borrador al verificar'
 test('navegación compacta, retorno del foco y filtros móviles',async({page})=>{
  await test.step('barra compacta, navegación modal y retorno de foco',async()=>{
   await page.setViewportSize({width:320,height:568});
-  const menu=page.getByRole('button',{name:'Menú principal'});
-  await expect(menu).toHaveAttribute('aria-expanded','false');
+  await expect(page.getByRole('button',{name:'Menú principal'})).toHaveCount(0);
   expect((await page.locator('.staff').boundingBox())!.height).toBeLessThanOrEqual(58);
-  await menu.click();
-  await expect(page.getByRole('dialog').getByRole('navigation')).toBeVisible();
+  const nav=page.getByRole('navigation',{name:'Navegación principal'});
+  await expect(nav).toBeVisible();
+  const more=nav.getByRole('button',{name:'Más',exact:true});
+  await more.click();
+  const sheet=page.getByRole('dialog',{name:'Más opciones'});
+  await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(menu).toBeFocused();
-  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await expect(sheet).toHaveCount(0);
+  await expect(nav).toBeVisible();
  });
  await test.step('el listado móvil es visible antes de abrir los filtros y conserva criterios',async()=>{
   await page.setViewportSize({width:390,height:844});

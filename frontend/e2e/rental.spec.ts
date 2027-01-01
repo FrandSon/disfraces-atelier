@@ -1,4 +1,4 @@
-import {openNavigation} from './navigation';
+import {openNavigation,signOut} from './navigation';
 import {test,expect} from '@playwright/test';
 
 test('real direct rental, missing piece and deposit settlement through UI',async({page},info)=>{
@@ -50,5 +50,5 @@ test('real direct rental, missing piece and deposit settlement through UI',async
   await page.getByRole('button',{name:'Confirmar liquidación'}).click();
   await expect(page.getByText(/Liquidación confirmada/)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await signOut(page);
 });

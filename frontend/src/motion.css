@@ -36,8 +36,8 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
 .photo-indicators i[data-current=true]::before{background:var(--at-primary);transform:scaleX(2.5)}
 .filter-panel .filter-toggle[aria-expanded=true]{background:var(--at-tint);border-color:var(--at-primary)}
 
-/* Keep the approved selector composition: the single underline follows its
-   actual button, including the two-row layout. The original selected border
+/* The single underline follows the actual selected button, including the
+   scroll viewport and other layouts. The original selected border
    still works before measuring and in unsupported browsers. */
 .atelier-selector{position:relative}
 .selector-indicator{display:none;position:absolute;inset:0 auto auto 0;width:var(--selector-width,0px);height:3px;background:var(--at-primary);transform:translate(var(--selector-x,0px),var(--selector-y,0px));pointer-events:none}
@@ -107,4 +107,17 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
 @media(forced-colors:active){
  .atelier-selector[data-indicator-ready=true] .selector-indicator{display:none}
  .atelier-selector[data-indicator-ready=true] button[aria-pressed=true]{border-bottom-color:Highlight}
+}
+
+/* T1: the inventory selector remains a single strip even on a narrow screen.
+   The page itself never scrolls horizontally; every full tab label is reachable.
+   Space inside the scroller and an inset outline keep keyboard focus visible. */
+.atelier-screen .atelier-selector.selector-scroll{display:flex;flex-flow:row nowrap;gap:.4rem;inline-size:100%;max-inline-size:100%;min-inline-size:0;overflow-x:auto;overflow-y:hidden;scroll-behavior:auto;scroll-padding-inline:4px;padding:4px;scrollbar-width:thin;scrollbar-color:var(--at-primary) var(--at-accent)}
+.atelier-screen .atelier-selector.selector-scroll>button{flex:0 0 auto;width:auto;min-inline-size:var(--at-control-min);min-block-size:var(--at-control-min);max-inline-size:calc(100% - 8px);white-space:normal;overflow-wrap:anywhere}
+.atelier-screen .atelier-selector.selector-scroll>button:focus-visible{outline-offset:-3px}
+.selector-scroll-cue{font-size:.75rem;color:var(--at-subtle);margin:.2rem 4px .45rem}
+@media(forced-colors:active){.atelier-screen .atelier-selector.selector-scroll{scrollbar-color:auto}}
+
+@media(forced-colors:active){
+ .feedback-mark path,nav.navigation button[aria-current=page]>svg,.photo-control:active svg{animation:none!important}
 }

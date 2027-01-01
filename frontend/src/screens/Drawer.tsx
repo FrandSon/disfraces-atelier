@@ -30,7 +30,7 @@ export function CloseDrawer({onClick,children}:{onClick:()=>void;children:ReactN
  return <button type="button" className="secondary icon-action" title={label} aria-label={label} disabled={useContext(Busy)} onClick={request??onClick}><X aria-hidden="true"/></button>;
 }
 
-export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=false,wide=false,animateExit=!compact}:{compact?:boolean;wide?:boolean;animateExit?:boolean;resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
+export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=false,wide=false,sheet=false,animateExit=!compact}:{compact?:boolean;wide?:boolean;sheet?:boolean;animateExit?:boolean;resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
  const concealed=useContext(Concealed);
  const [pending,setPending]=useState(0),[confirm,setConfirm]=useState(false),[blocked,setBlocked]=useState(false);
  const [drafts]=useState(()=>new Map<symbol,{dirty:boolean;blocked:boolean}>());
@@ -58,7 +58,7 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=
   let animation:Animation;
   try{
    const options:KeyframeAnimationOptions={duration,easing:tokens.getPropertyValue('--at-motion-exit-ease').trim()||'ease-in',fill:'forwards'};
-   animation=node.animate([{transform:tokens.transform},{transform:'translateY(18px) scale(.95)'}],options);
+   animation=node.animate([{transform:tokens.transform},{transform:sheet?'translateY(100%)':'translateY(18px) scale(.95)'}],options);
    // Start the obscuring surface on the same timeline as the modal.
    // Separate CSS transitions can start a frame later on a slow device.
    try{
@@ -138,7 +138,7 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=
   };
  },[concealed]);
  useLayoutEffect(()=>{if(confirm)keep.current?.focus()},[confirm]);
- return <dialog data-resume={resume?true:undefined} ref={ref} className="drawer" data-compact={compact||undefined} data-wide={wide||undefined} aria-label={label} {...backdrop}
+ return <dialog data-resume={resume?true:undefined} ref={ref} className="drawer" data-compact={compact||undefined} data-wide={wide||undefined} data-sheet={sheet||undefined} aria-label={label} {...backdrop}
   onKeyDown={event=>{
    // Keep focus within every modal, including a single-control dialog.
    if(event.key!=='Tab')return;

@@ -1,0 +1,83 @@
+/* M1: the desktop sidebar participates in layout, never overlays content.
+   Its controls become inert immediately when closing and the grid animates. */
+@media(min-width:64rem){
+ .staff-layout[data-desktop-open]{display:grid;grid-template-columns:0 minmax(0,1fr);align-items:start}
+ .staff-layout[data-desktop-open=true]{grid-template-columns:15rem minmax(0,1fr)}
+ .desktop-sidebar{position:sticky;top:0;overflow:hidden;align-self:start;min-width:0}
+ .desktop-sidebar[aria-hidden=true]{pointer-events:none}
+ .desktop-sidebar nav.desktop-navigation{width:15rem;min-height:calc(100dvh - 69px);max-height:100dvh;overflow:auto;position:static;display:flex;flex-direction:column;gap:1rem;padding:1.2rem .75rem}
+ .desktop-destinations,.desktop-account{display:grid;gap:.45rem}
+ .desktop-account{margin-top:auto;border-top:1px solid var(--at-line);padding-top:1rem}
+ nav.desktop-navigation button{width:100%;min-height:44px;justify-content:start;text-align:start;padding:.65rem;white-space:normal}
+ nav.desktop-navigation button:nth-child(4){margin-top:0}
+ .desktop-destinations button:nth-child(4){margin-top:.65rem}
+ .desktop-navigation svg{flex:none;width:22px;height:22px}
+ .navigation-toggle-icon{width:24px;height:24px}
+ .navigation-toggle-icon .menu-line{transform-box:view-box;vector-effect:non-scaling-stroke}
+ .navigation-toggle-icon .top{transform-origin:5px 6px}
+ .navigation-toggle-icon .bottom{transform-origin:5px 18px}
+ .navigation-toggle[aria-expanded=true] .menu-line.top{transform:translateY(6px) rotate(-45deg) scaleX(.606)}
+ .navigation-toggle[aria-expanded=true] .menu-line.bottom{transform:translateY(-6px) rotate(45deg) scaleX(.606)}
+
+}
+
+.desktop-account .workspace-account-name{color:var(--at-subtle);font-size:.82rem;overflow-wrap:anywhere;margin:0;padding:.35rem .5rem}
+
+/* M5: fixed four destinations, measured reserve and always-available reveal.
+   Hidden hitboxes are inert, not just translated. */
+@media(max-width:63.999rem){
+ html:has(.mobile-nav-shell){scroll-padding-block-end:var(--mobile-nav-reserve,calc(7rem + env(safe-area-inset-bottom)))}
+ main.workspace:has(.mobile-nav-shell){padding-bottom:var(--mobile-nav-reserve,calc(7rem + env(safe-area-inset-bottom)))}
+ .staff-layout[data-desktop-open]{display:block}
+ .staff .actions:has(.workspace-session-label){margin-inline-start:auto}
+ .staff .actions button:not(.brand-home) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .mobile-nav-shell nav.mobile-navigation{position:fixed;inset:auto 0 0;z-index:30;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:.1rem;max-height:45dvh;overflow:auto;margin:0;min-height:0;background:var(--at-surface);border:0;border-top:1px solid var(--at-line);border-radius:0;padding:.3rem max(.25rem,env(safe-area-inset-right)) max(.35rem,env(safe-area-inset-bottom)) max(.25rem,env(safe-area-inset-left));box-shadow:0 -6px 20px rgb(36 27 32 / .08)}
+ nav.mobile-navigation button{display:flex;flex-direction:column;justify-content:start;align-items:center;gap:.2rem;text-align:center;width:100%;min-width:0;min-height:44px;margin:0;padding:.3rem .14rem;font-size:.7rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere;background:transparent;border-radius:8px}
+ nav.mobile-navigation button svg{flex:none;inline-size:22px;block-size:22px}
+ nav.mobile-navigation button.selected{background:var(--at-tint);font-weight:650;outline:0}
+ nav.mobile-navigation button:focus-visible{outline:3px solid var(--at-ink);outline-offset:-3px}
+ .mobile-nav-shell[data-nav-visible=false] .mobile-navigation{transform:translateY(110%);visibility:hidden;pointer-events:none}
+ .mobile-nav-reveal{position:fixed;z-index:31;inset:auto max(.6rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) auto;min-height:44px;box-shadow:var(--at-shadow);font-size:.78rem;background:var(--at-surface)}
+ dialog.drawer[data-sheet=true]{position:fixed;inset:auto 0 0;margin:0 auto;inline-size:min(100%,32rem);max-inline-size:100%;max-block-size:calc(100dvh - max(.5rem,env(safe-area-inset-top)));padding:1rem max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));border-radius:var(--at-radius-panel) var(--at-radius-panel) 0 0;border-bottom:0;overflow:auto}
+ .workspace-more h2{margin:0}
+ .workspace-account-name{color:var(--at-subtle);font-size:.82rem;overflow-wrap:anywhere;margin:0;padding:.35rem .5rem}
+ .more-destinations{display:grid;gap:.4rem;margin-block:1rem}
+ .more-destinations button{justify-content:start;text-align:start;min-height:44px;white-space:normal}
+ .more-destinations button.selected{background:var(--at-tint);color:var(--at-primary);border-color:var(--at-primary);font-weight:650}
+ .keep-navigation{display:flex;gap:.55rem;align-items:center;min-height:44px;font-weight:600}
+ .keep-navigation input{inline-size:24px;block-size:24px;flex:none}
+ .workspace-more p.local-date{margin-block:.25rem 0}
+}
+@media(prefers-reduced-motion:no-preference){
+ @media(min-width:64rem){
+  .staff-layout[data-desktop-open]{transition:grid-template-columns var(--at-motion-enter) var(--at-motion-ease)}
+  .desktop-sidebar nav.desktop-navigation{transition:transform var(--at-motion-enter) var(--at-motion-ease)}
+  .desktop-sidebar[aria-hidden=true] nav.desktop-navigation{transform:translateX(-100%)}
+  .navigation-toggle-icon .menu-line{transition:transform var(--at-motion-fast) var(--at-motion-ease),opacity var(--at-motion-fast) var(--at-motion-ease)}
+ }
+ @media(max-width:63.999rem){
+  .mobile-nav-shell nav.mobile-navigation{transition:transform var(--at-motion-enter) var(--at-motion-ease),visibility 0s}
+  .mobile-nav-shell[data-nav-visible=false] nav.mobile-navigation{transition:transform var(--at-motion-exit) var(--at-motion-exit-ease),visibility 0s var(--at-motion-exit)}
+  dialog.drawer[data-sheet=true][open]{animation:atelier-more-sheet-in var(--at-motion-enter) var(--at-motion-ease)}
+ }
+}
+@keyframes atelier-more-sheet-in{from{transform:translateY(100%)}to{transform:none}}
+@media(forced-colors:active){
+ nav.mobile-navigation button.selected,nav.desktop-navigation button[aria-current=page]{outline:2px solid Highlight;outline-offset:-2px}
+}
+
+/* On very short visual viewports or when the on-screen keyboard consumes
+   the visual viewport, normal document flow leaves form controls accessible. */
+@media(max-width:63.999rem) and (max-height:25rem){
+ html:has(.mobile-nav-shell){scroll-padding-block-end:1rem}
+ main.workspace:has(.mobile-nav-shell){padding-bottom:env(safe-area-inset-bottom)}
+ .mobile-nav-shell nav.mobile-navigation{position:static;max-height:none;box-shadow:none;margin-block-start:1rem}
+}
+@media(max-width:63.999rem){
+ html:has(.mobile-nav-shell[data-keyboard-open=true]){scroll-padding-block-end:1rem}
+ main.workspace:has(.mobile-nav-shell[data-keyboard-open=true]){padding-bottom:env(safe-area-inset-bottom)}
+ .mobile-nav-shell[data-keyboard-open=true] nav.mobile-navigation{position:static;max-height:none;box-shadow:none;margin-block-start:1rem}
+}
+
+/* The account status is announced without placing a clipped badge beyond the header. */
+.staff .workspace-session-label{inset:0 auto auto 0}

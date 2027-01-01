@@ -42,7 +42,7 @@ export function CatalogScreen({api,role,onTicket,activeView=true,route,onRoute,o
   return <section className="atelier-screen" aria-labelledby="catalog-title">
     <h1 id="catalog-title">{view==='visual'?'Catálogo visual':view==='inventory'?'Inventario':view==='models'?'Modelos':'Clientes'}</h1>
     <Offline online={online}/>
-    <MotionTabs choices={([['inventory','Inventario'],['visual','Catálogo visual'],['models','Modelos'],['customers','Clientes']] as const)} label="Apartados del catálogo" value={view} onSelect={visit}/>
+    <MotionTabs choices={([['inventory','Inventario'],['visual','Catálogo visual'],['models','Modelos'],['customers','Clientes']] as const)} label="Apartados del catálogo" value={view} onSelect={visit} scrollable/>
     {loaded('inventory')&&<div className="motion-tab" hidden={view!=='inventory'}><Inventory api={api} role={role} online={online} onTicket={onTicket}/></div>}
     {loaded('visual')&&<div className="stack motion-tab" hidden={view!=='visual'}>
       <VisualCatalog page={catalogPage} online={online} selectedId={modelId} selected={model} active={activeView&&view==='visual'} browse={browse} onBrowse={replaceBrowse} onSelect={showModel} onBack={onBack??(()=>setRoute({section:'visual',browse}))}/>

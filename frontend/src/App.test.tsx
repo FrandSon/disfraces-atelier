@@ -37,6 +37,7 @@ test('una prueba de contraseña inválida no cierra la sesión ni autoriza el ca
  const fetcher=vi.fn((path:string)=>Promise.resolve(path.endsWith('/auth/me')?respond(session):path.endsWith('/auth/csrf')?respond({csrf:'sintetico'}):path.endsWith('/auth/password')?respond({code:'proof_failed'},403):respond({items:[],next_cursor:null})));
  vi.stubGlobal('fetch',fetcher);
  render(<App/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Menú principal'}));
  fireEvent.click(await screen.findByRole('button',{name:'Cambiar contraseña'}));
  const main=within(screen.getByRole('main'));
  fireEvent.change(main.getByLabelText('Contraseña actual'),{target:{value:'Errónea ficticia'}});
@@ -140,6 +141,7 @@ test('el tablero no descarga registros de módulos sin visitar y conserva los vi
  const fetcher=vi.fn((path:string)=>Promise.resolve(new Response(JSON.stringify(path.endsWith('/auth/me')?session:path.endsWith('/auth/csrf')?{csrf:'local'}:{items:[],next_cursor:null}),{headers:{'Content-Type':'application/json','X-Atelier-Session-Context':session.user_id}})));
  vi.stubGlobal('fetch',fetcher);
  render(<App/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Menú principal'}));
  const nav=within(await screen.findByRole('navigation'));
  const modules=()=>fetcher.mock.calls.filter(([path])=>!path.includes('/auth/')).map(([path])=>path);
  await waitFor(()=>expect(modules()).toEqual(['/api/v1/models?limit=25']));

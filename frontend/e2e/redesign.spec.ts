@@ -1,4 +1,4 @@
-import {openNavigation} from './navigation';
+import {openNavigation,openMore,signOut} from './navigation';
 import {expect,test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -29,10 +29,14 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
  const menu=page.getByRole('button',{name:'Menú principal'});
  await openNavigation(page);
- if(await page.getByRole('dialog').isVisible())await page.keyboard.press('Escape');
- else await menu.click();
- await expect(page.getByRole('navigation')).toHaveCount(0);
- if(await menu.getAttribute('aria-haspopup')!=='dialog')await menu.click();
+ if(await menu.isVisible()){
+  await menu.click();await expect(page.getByRole('navigation')).toHaveCount(0);
+  await menu.click();await expect(page.getByRole('navigation')).toBeVisible();
+ }else{
+  const sheet=await openMore(page);await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);await expect(page.getByRole('button',{name:'Más',exact:true})).toBeFocused();
+  await expect(page.getByRole('navigation')).toBeVisible();
+ }
  await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
  const open=page.getByRole('button',{name:'Nueva unidad'});
  await open.click();
@@ -47,7 +51,7 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
  await expect(page.getByRole('dialog',{name:'Detalle de unidad'})).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(detail).toBeFocused();
- await page.getByRole('button',{name:'Cerrar sesión'}).click();
+ await signOut(page);
 });
 
 test('el empleado consulta un modelo interno y traslada su unidad al borrador sin emitir una venta',async({page},info)=>{
@@ -76,7 +80,7 @@ test('el empleado consulta un modelo interno y traslada su unidad al borrador si
  await expect(page.getByRole('group',{name:'Seleccionar unidades disponibles (1 seleccionadas)'})).toBeVisible();
  await expect(page.getByRole('complementary',{name:'Resumen del borrador'})).toContainText(sku);
  await expect(page.getByRole('button',{name:'Simular compra sin pago'})).toHaveCount(0);
- await page.getByRole('button',{name:'Cerrar sesión'}).click();
+ await signOut(page);
  await expect(page.getByRole('heading',{name:'Iniciar sesión'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Catálogo visual'})).toHaveCount(0);
 });

@@ -1,4 +1,4 @@
-import {openNavigation} from './navigation';
+import {openNavigation,signOut} from './navigation';
 import {test,expect,type Page} from '@playwright/test';
 
 // Dos sesiones HTTP verdaderas y una unidad alternativa compatible. No mocks/interceptación.
@@ -57,7 +57,7 @@ test('a committed conflicting reservation preserves draft and requotes a compati
     expect((await submit(page)).status()).toBe(201);
     await expect(page.getByRole('heading',{name:'Detalle del ticket'})).toBeVisible();
     expect(attemptPosts).toBe(2);
-    await page.getByRole('button',{name:'Cerrar sesión'}).click();
-    await other.getByRole('button',{name:'Cerrar sesión'}).click();
+    await signOut(page);
+    await signOut(other);
   }finally{await ctx.close()}
 });

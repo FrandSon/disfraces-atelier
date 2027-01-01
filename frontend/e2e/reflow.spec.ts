@@ -1,4 +1,4 @@
-import {openNavigation} from './navigation';
+import {navigationTarget,navigateTo,signOut} from './navigation';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -12,8 +12,7 @@ test('admin views at 320px support enlarged text and user spacing',async({page},
   await page.getByLabel('Usuario').fill(username!+'-admin');
   await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
-  const nav=page.getByRole('navigation');
-  await expect(page.getByRole('button',{name:'Menú principal'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Atelier · Inicio'})).toBeVisible();
   const names=['Inventario','Tickets','Devoluciones','Tablero y auditoría','Administración'];
   for(const css of [
     ':root{font-size:200%!important}',
@@ -22,19 +21,19 @@ test('admin views at 320px support enlarged text and user spacing',async({page},
   ]){
     const stylesheet=await page.addStyleTag({content:css});
     for(const name of names){
-      await openNavigation(page);
-      const overflow=await nav.getByRole('button').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).length);
+      const target=await navigationTarget(page,name);
+      const overflow=await target.evaluate(node=>{const parent=node.closest('dialog,nav');return Array.from(parent?.querySelectorAll('button')??[]).filter(n=>n.scrollWidth>n.clientWidth+1).length});
       expect(overflow,name).toBe(0);
-      await nav.getByRole('button',{name,exact:true}).click();
+      await target.click();
+      await expect(page.getByRole('dialog',{name:'Más opciones'})).toHaveCount(0);
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
     }
     await stylesheet.evaluate(el=>el.remove());
   }
   for(const name of names){
-    await openNavigation(page);
-    await nav.getByRole('button',{name,exact:true}).click();
+    await navigateTo(page,name);
     const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
     expect(results.violations.filter(v=>v.impact==='critical'||v.impact==='serious'),name).toEqual([]);
   }
-  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await signOut(page);
 });

@@ -146,7 +146,6 @@ dl.grid>.notice{margin:0;color:var(--at-ink);background:white;border-color:var(-
 dl.grid>.notice dd{font-weight:700;font-size:1.5rem}
 @media(min-width:64rem){
  main.workspace{padding:0;max-width:100rem}
- .staff-layout:has(nav:not([hidden])){display:grid;grid-template-columns:15rem minmax(0,1fr)}
  .workspace [data-active-view],.workspace [data-private-pass]{padding:2rem}
  nav.navigation{display:flex;flex-direction:column;flex-wrap:nowrap;align-self:start;position:sticky;top:0;min-height:calc(100svh - 69px);border:0;border-right:1px solid var(--at-line);border-radius:0;margin:0;padding:1.75rem .75rem}
  nav.navigation button{justify-content:start;text-align:left}

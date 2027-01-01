@@ -1,4 +1,4 @@
-import {openNavigation} from './navigation';
+import {openNavigation,signOut} from './navigation';
 import {test,expect} from '@playwright/test';
 
 // Laboratorio loopback desechable: confirmar una mutación real, perder sólo la respuesta.
@@ -59,6 +59,6 @@ test('T11 recovery after the server committed but the response was lost',async({
   expect(lookups).toBe(1);
   await expect(page.getByText('Ref. t11-'+sku,{exact:false})).toHaveCount(1);
   await expect(page.getByText('Operación pendiente de comprobar')).toHaveCount(0);
-  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await signOut(page);
   await page.unrouteAll({behavior:'wait'});
 });
