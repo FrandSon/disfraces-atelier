@@ -1,6 +1,6 @@
-import {useLayoutEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useRef} from 'react';
 import {ArrowLeft,ChevronLeft,ChevronRight,ImageOff} from 'lucide-react';
-import {Gallery,Photo,normalize,photoViews} from './Gallery';
+import {Gallery,PhotoSlide,usePhotoSelection,normalize,photoViews} from './Gallery';
 import {type Model,PageStatus,useModelOptions} from './catalogShared';
 import type {BrowseContext} from '../workspaceNavigation';
 import photoTags from './demoPhotoTags.json';
@@ -12,13 +12,13 @@ const photoId=(model:Model)=>photos.get(model.id.slice(-17));
 function CatalogCard({model,onOpen}:{model:Model;onOpen:()=>void}){
  const id=photoId(model);
  const views=id?photoViews(id):[];
- const [index,setIndex]=useState(0);
+ const {slide,advance,loaded,cancel}=usePhotoSelection(views.length);
+ const {index}=slide;
  const current=views[index]??views[0];
  const touch=useRef<{x:number;y:number}|null>(null),swiped=useRef(false);
- function advance(delta:number){setIndex(i=>(i+delta+views.length)%views.length)}
  return <article className="catalog-card">
   {current?<div className="catalog-photo">
-   <Photo id={current.id} alt={index?model.name+' · '+current.label:model.name}/>
+   <PhotoSlide views={views} name={model.name} slide={slide} onLoaded={loaded} onCancel={cancel}/>
    {views.length>1&&<div className="photo-navigation">
     <button type="button" className="secondary photo-control prev" aria-label={'Foto anterior de '+model.name} onClick={()=>advance(-1)}><ChevronLeft aria-hidden="true"/></button>
     <span className="photo-indicators" aria-hidden="true">{views.map((view,i)=><i key={view.id} data-current={i===index}/>)}</span>
@@ -40,7 +40,17 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
  page:ReturnType<typeof useModelOptions>;online:boolean;selectedId?:string;selected?:Model;
  onSelect:(model:Model,context:BrowseContext)=>void;onBack:()=>void;active?:boolean;browse:BrowseContext;onBrowse:(context:BrowseContext)=>void
 }){
- const back=useRef<HTMLButtonElement>(null),list=useRef<HTMLDivElement>(null);
+ const back=useRef<HTMLButtonElement>(null),list=useRef<HTMLDivElement>(null),detail=useRef<HTMLDivElement>(null);
+ const previous=useRef({active,selectedId});
+ useLayoutEffect(()=>{
+  const prior=previous.current;previous.current={active,selectedId};
+  if(!active||!prior.active||prior.selectedId===selectedId)return;
+  const target=selectedId?detail.current:list.current;
+  if(!target)return;
+  target.dataset.detailMotion="true";
+  const timer=window.setTimeout(()=>{delete target.dataset.detailMotion},420);
+  return()=>{clearTimeout(timer);delete target.dataset.detailMotion};
+ },[active,selectedId]);
  const searchRef=useRef<HTMLInputElement>(null);
  const wasSelected=useRef(false);
  const matches=page.data.items.filter(m=>normalize(m.name+' '+m.category).includes(normalize(browse.query)));
@@ -62,7 +72,7 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
    <PageStatus page={page} online={online} more={browse.query?'Buscar en los siguientes modelos':undefined} empty="Todavía no hay modelos registrados."/>
   </div>
   {selectedId&&<><div className="catalog-back"><button className="secondary icon-action" type="button" ref={back} aria-label="Volver al catálogo visual" title="Volver al catálogo visual" onClick={onBack}><ArrowLeft aria-hidden="true"/></button></div>
-   {!selected?<p role="status">{page.loading?'Consultando modelos…':'Este modelo no está entre los resultados actuales. Regresa al catálogo y consulta de nuevo.'}</p>:<div className="product-detail motion-tab">
+   {!selected?<p role="status">{page.loading?'Consultando modelos…':'Este modelo no está entre los resultados actuales. Regresa al catálogo y consulta de nuevo.'}</p>:<div ref={detail} className="product-detail">
     {photo&&<Gallery key={selected.id} id={photo} name={selected.name}/>}
     <section className="panel"><p className="eyebrow">{selected.category}</p><h2>{selected.name}</h2>
      <p>{selected.description}</p>{photo&&<p>Imagen ilustrativa de la colección de demostración.</p>}

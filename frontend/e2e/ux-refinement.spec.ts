@@ -52,10 +52,15 @@ test('fotografías independientes y tarjeta alcanzable con teclado',async({page}
  const open=page.getByRole('button',{name:'Ver modelo Modelo ilustrativo'});
  await expect(open).toBeVisible();
  const next=page.getByRole('button',{name:'Foto siguiente de Modelo ilustrativo'});
- const heroBox=await page.getByRole('img',{name:'Modelo ilustrativo',exact:true}).boundingBox();
- const nextBox=await next.boundingBox();
- expect(nextBox!.y).toBeGreaterThanOrEqual(heroBox!.y+heroBox!.height-1);
- expect(nextBox!.height).toBeGreaterThanOrEqual(44);
+ // Read both rectangles in a single frame. The page can legitimately be
+ // entering while the controls already are interactive.
+ const geometry=await next.evaluate(button=>{
+  const image=button.closest('article')?.querySelector('img[alt="Modelo ilustrativo"]');
+  const heroBox=image?.getBoundingClientRect(),nextBox=button.getBoundingClientRect();
+  return {distance:heroBox?nextBox.y-heroBox.bottom:-Infinity,height:nextBox.height};
+ });
+ expect(geometry.distance).toBeGreaterThanOrEqual(-1);
+ expect(geometry.height).toBeGreaterThanOrEqual(44);
  await next.click();
  await expect(page.getByRole('img',{name:'Modelo ilustrativo · Espalda'})).toBeVisible();
  await expect(open).toBeVisible();

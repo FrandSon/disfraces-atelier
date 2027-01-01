@@ -1,6 +1,7 @@
 import {createContext,useContext,useState,useLayoutEffect,useRef,type ReactNode} from 'react';
 import {X} from 'lucide-react';
 import {useDialogBackdrop} from './dialogBackdrop';
+import {cssTimeMs} from '../motionDuration';
 
 export const PendingWrites=createContext<((delta:number)=>void)|null>(null);
 export const Concealed=createContext(false);
@@ -29,13 +30,13 @@ export function CloseDrawer({onClick,children}:{onClick:()=>void;children:ReactN
  return <button type="button" className="secondary icon-action" title={label} aria-label={label} disabled={useContext(Busy)} onClick={request??onClick}><X aria-hidden="true"/></button>;
 }
 
-export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=false,wide=false}:{compact?:boolean;wide?:boolean;resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
+export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=false,wide=false,animateExit=!compact}:{compact?:boolean;wide?:boolean;animateExit?:boolean;resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
  const concealed=useContext(Concealed);
  const [pending,setPending]=useState(0),[confirm,setConfirm]=useState(false),[blocked,setBlocked]=useState(false);
  const [drafts]=useState(()=>new Map<symbol,{dirty:boolean;blocked:boolean}>());
  const ref=useRef<HTMLDialogElement>(null),keep=useRef<HTMLButtonElement>(null);
  const invoker=useRef<Element|null>(null),priorFocus=useRef<HTMLElement|null>(null);
- const marker=useRef<string|null>(null),exitMotion=useRef<Animation|null>(null);
+ const marker=useRef<string|null>(null),exitMotion=useRef<Animation|null>(null),backdropMotion=useRef<Animation|null>(null);
 
  const latest=useRef({pending,onDismiss});
  useLayoutEffect(()=>{latest.current={pending,onDismiss}},[pending,onDismiss]);
@@ -50,21 +51,33 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=
   const node=ref.current;
   // Private contact, background/session concealment and suspended operations
   // close synchronously. No snapshot of sensitive DOM and no delay on Back.
-  if(suspend||compact||!node?.open||!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches||!('inert' in node)||typeof node.animate!=='function'){finish();return}
-  const tokens=getComputedStyle(node),duration=Number.parseFloat(tokens.getPropertyValue('--at-motion-exit'))||110;
+  if(suspend||!animateExit||!node?.open||!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches||!('inert' in node)||typeof node.animate!=='function'){finish();return}
+  const tokens=getComputedStyle(node),duration=cssTimeMs(tokens.getPropertyValue('--at-motion-exit'),210);
+  const backdropOpacity=Number(getComputedStyle(node,'::backdrop').opacity);
   node.inert=true;
   let animation:Animation;
   try{
-   animation=node.animate([{opacity:Number(tokens.opacity),transform:tokens.transform},{opacity:.88,transform:'translateY(3px) scale(.99)'}],
-    {duration,easing:tokens.getPropertyValue('--at-motion-exit-ease').trim()||'ease-in',fill:'forwards'});
-   if(!animation.finished){animation.cancel();node.inert=false;finish();return}
-  }catch{node.inert=false;finish();return}
+   const options:KeyframeAnimationOptions={duration,easing:tokens.getPropertyValue('--at-motion-exit-ease').trim()||'ease-in',fill:'forwards'};
+   animation=node.animate([{opacity:Number(tokens.opacity),transform:tokens.transform},{opacity:.15,transform:'translateY(12px) scale(.965)'}],options);
+   // Start the obscuring surface on the same timeline as the modal.
+   // Separate CSS transitions can start a frame later on a slow device.
+   try{
+    const backdrop=node.animate([{opacity:backdropOpacity},{opacity:0}],{...options,pseudoElement:'::backdrop'});
+    if(!(backdrop.effect instanceof KeyframeEffect)||backdrop.effect.pseudoElement!=='::backdrop'){backdrop.cancel();throw new Error('Backdrop effect unsupported')}
+    backdropMotion.current=backdrop;
+    // Both default pending start times are resolved on the next animation frame.
+    // Assigning a stale document.timeline timestamp can skip the entire animation.
+   }catch{node.dataset.motionClosing="css"}
+   if(!animation.finished){animation.cancel();backdropMotion.current?.cancel();backdropMotion.current=null;node.inert=false;delete node.dataset.motionClosing;finish();return}
+  }catch{backdropMotion.current?.cancel();backdropMotion.current=null;node.inert=false;delete node.dataset.motionClosing;finish();return}
   exitMotion.current=animation;
-  void animation.finished.then(()=>{
+  if(backdropMotion.current)node.dataset.motionClosing='waapi';
+  const settled=backdropMotion.current?Promise.all([animation.finished,backdropMotion.current.finished]):animation.finished;
+  void settled.then(()=>{
    if(exitMotion.current!==animation)return;
    exitMotion.current=null;
    if(node.isConnected&&node.open)finish();
-  },()=>{if(exitMotion.current===animation){exitMotion.current=null;node.inert=false;if(node.isConnected&&node.open)finish()}});
+  },()=>{if(exitMotion.current===animation){exitMotion.current=null;node.inert=false;delete node.dataset.motionClosing;if(node.isConnected&&node.open)finish()}});
  }
  function requestDismiss(fromBack=false){
   if(exitMotion.current)return false;
@@ -116,7 +129,7 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=
    dialog.removeEventListener('atelier:back-dismiss',nativeBack);
    window.removeEventListener('popstate',pop,true);
    window.removeEventListener('beforeunload',unload);
-   const animation=exitMotion.current;exitMotion.current=null;animation?.cancel();dialog.inert=false;
+   const animation=exitMotion.current;exitMotion.current=null;animation?.cancel();backdropMotion.current?.cancel();backdropMotion.current=null;dialog.inert=false;delete dialog.dataset.motionClosing;
    dialog.close();
    if(opener instanceof HTMLElement&&opener.isConnected&&!opener.closest('[hidden]'))opener.focus();
    queueMicrotask(()=>{

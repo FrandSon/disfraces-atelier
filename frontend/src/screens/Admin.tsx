@@ -1,3 +1,4 @@
+import {MotionTabs} from './MotionTabs';
 import {DateInput} from './DateInput';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import type {ApiClient,Role} from '../api';
@@ -19,10 +20,7 @@ function AdminContent({api,currentUserId,activeView}:{api:ApiClient;currentUserI
   return <section className="atelier-screen" aria-labelledby="admin-title">
     <h1 id="admin-title" tabIndex={-1}>Administración</h1>
     <Offline online={online}/>
-    <div className="atelier-selector" role="group" aria-label="Apartados de administración">
-      <button type="button" aria-pressed={view==='staff'} onClick={()=>setView('staff')}>Personal</button>
-      <button type="button" aria-pressed={view==='tariffs'} onClick={()=>{setTariffsVisited(true);setView('tariffs');}}>Tarifas</button>
-    </div>
+    <MotionTabs choices={([['staff','Personal'],['tariffs','Tarifas']] as const)} label="Apartados de administración" value={view} onSelect={next=>{if(next==='tariffs')setTariffsVisited(true);setView(next)}}/>
     <div className="motion-tab" hidden={view!=='staff'}><Personnel api={api} online={online} currentUserId={currentUserId} activeView={activeView&&view==='staff'}/></div>
     {tariffsVisited&&<div className="tariff-layout motion-tab" hidden={view!=='tariffs'}><Tariffs api={api} online={online}/></div>}
   </section>;

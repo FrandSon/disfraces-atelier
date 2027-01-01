@@ -16,7 +16,7 @@ Referencia original de [Stitch](https://github.com/FrandSon/disfraces-atelier/bl
 
 Usar Field, Notice y PageStatus para validación, estado y paginación. PasswordField mantiene autocompletado y visibilidad reversible. Drawer usa dialog nativo para acotar el foco y bloquear cierre de usuario durante escritura. La ocultación de seguridad tiene prioridad. Brand, Gallery y Photo son compartidos. Mantener encabezados, rótulos visibles y errores junto a los campos. Separar filtros aplicados de ediciones aún sin consultar.
 
-En móvil, el menú usa un diálogo lateral nativo con foco acotado, cierre por Escape y retorno del foco al control de apertura. Se conserva el formulario nativo de fecha del dispositivo, cuyo orden depende de la configuración regional. Tablas de datos densas se adaptan como filas y tarjetas. El diagnóstico es voluntario para no presentar disponibilidad sin comprobar. Los estados alternativos de las maquetas no se imprimen a la vez.
+En móvil, el menú usa actualmente un diálogo nativo centrado con foco acotado, cierre por Escape y retorno del foco al control de apertura. La composición definitiva del menú y de las pestañas se mantiene pendiente de elección; no se modifica en esta revisión. Se conserva el formulario nativo de fecha del dispositivo, cuyo orden depende de la configuración regional. Tablas de datos densas se adaptan como filas y tarjetas. El diagnóstico es voluntario para no presentar disponibilidad sin comprobar. Los estados alternativos de las maquetas no se imprimen a la vez.
 
 ## Inventario de recursos
 
@@ -36,13 +36,14 @@ Se incorporaron 16 fotografías **sintéticas nuevas** (generación incluida en 
 
 | Token | Valor | Uso |
 |---|---:|---|
-| press | 90 ms | Retroalimentación de iconos al presionar |
-| fast | 140 ms | Color, borde, fotografía, indicadores, filtros y expansión |
-| enter | 180 ms | Entrada de modal, navegación de vista y confirmación de éxito |
-| exit | 110 ms | Salida voluntaria del modal de edición/consulta no compacto |
-| easing | cubic-bezier(.2,.75,.25,1) | Respuesta rápida con asentamiento suave |
+| press | 120 ms | Retroalimentación táctil/visual al presionar |
+| fast | 220 ms | Color, borde, indicadores, iconos, filtros y expansión |
+| enter | 320 ms | Entrada de modal, navegación de vista, contenido e indicador de pestaña |
+| exit | 210 ms | Salida voluntaria del modal de edición/consulta o menú |
+| slide | 360 ms | Desplazamiento horizontal direccional de dos fotografías |
+| easing | cubic-bezier(.2,.7,.25,1) | Respuesta rápida con asentamiento suave |
 | exit easing | cubic-bezier(.4,0,1,1) | Salida breve |
 
-Movimiento productivo, sin bucles, sin scroll animado, sin parallax, sin retraso de guardado ni transiciones de layout costosas. Se utiliza CSS/SVG local y Web Animations sólo para una salida voluntaria e inerte; si falta soporte se cierra inmediatamente. No se captura una vista previa del DOM, ni se anima la ocultación de contacto privado o de una sesión protegida. Con `prefers-reduced-motion: reduce` no hay animaciones ni transiciones adicionales. Foco y feedback de estado permanecen perceptibles.
+Movimiento productivo y perceptible: contenido entra desde 15 px y opacidad .45; el indicador decorativo de selección se desplaza por la geometría real de los botones, incluso en dos filas; las fotos manuales entran desde la dirección correspondiente, conservando temporalmente la saliente como decoración fuera del árbol accesible. Sin bucles, sin scroll animado, sin parallax, sin retraso de guardado ni transiciones de layout costosas. Se utiliza CSS/SVG local y Web Animations sólo para una salida voluntaria e inerte, incluyendo el fondo si se admite animar el pseudo-elemento; si falta soporte se cierra inmediatamente. Las unidades CSS de tiempo (ms/s) se convierten explícitamente antes de llamar a WAAPI y temporizadores, para evitar que la minificación reduzca las animaciones de forma accidental. No se captura una vista previa del DOM, ni se anima la ocultación de contacto privado o de una sesión protegida. Con `prefers-reduced-motion: reduce` no hay animaciones ni transiciones adicionales. Foco y feedback de estado permanecen perceptibles.
 
 Modales nativos: 26 rem compactos, 36 rem edición estándar, 46 rem detalle/alta compleja, siempre con límite de viewport y desplazamiento interno. La altura depende del contenido y conserva márgenes; el menú móvil también es centrado. La navegación persistente de escritorio se mantiene al no ser una edición/consulta. Escape, Back, clic fuera, borradores, reautenticación, bloqueos y retorno de foco se conservan. Las acciones de consulta, alternancia y paginación pasan a texto sin fondo (`text-action`) donde no necesitan competir con registrar/guardar/confirmar; la semántica sigue siendo botón, 44 px, nombre accesible y foco visible. La tasa de incidencias previsualiza cuatro unidades y expande/contrae las ya cargadas; la paginación se conserva sin volver a consultar para contraer.

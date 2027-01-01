@@ -27,6 +27,15 @@ test('real direct rental, missing piece and deposit settlement through UI',async
   await page.getByRole('button',{name:'Confirmar operación'}).click();
   await expect(page.getByRole('heading',{name:'Detalle del ticket'})).toBeVisible();
   await page.getByRole('button',{name:'Registrar devolución'}).click();
+  const requested=await page.getByLabel('Identificador del ticket').inputValue();
+  expect(requested).toMatch(/^[0-9a-f-]{36}$/);
+  // A second explicit navigation for the same rental must recover its ID,
+  // even after the operator typed a different search (no financial write).
+  await page.getByLabel('Identificador del ticket').fill('55555555-5555-4555-8555-555555555555');
+  await openNavigation(page);
+  await nav.getByRole('button',{name:'Tickets',exact:true}).click();
+  await page.getByRole('button',{name:'Registrar devolución'}).click();
+  await expect(page.getByLabel('Identificador del ticket')).toHaveValue(requested);
   await page.getByRole('button',{name:'Consultar ticket'}).click();
   await page.getByLabel('Cantidad devuelta').fill('0');
   await page.getByLabel('Condición de la pieza').selectOption('faltante');

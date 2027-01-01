@@ -1,11 +1,12 @@
 /* Atelier interaction tokens. Motion is opt-in by user preference; no JS
    dependencies, autoplay or continuous motion. Layout, focus and requests never wait. */
 :root{
- --at-motion-press:90ms;
- --at-motion-fast:140ms;
- --at-motion-enter:180ms;
- --at-motion-exit:110ms;
- --at-motion-ease:cubic-bezier(.2,.75,.25,1);
+ --at-motion-press:120ms;
+ --at-motion-fast:220ms;
+ --at-motion-enter:320ms;
+ --at-motion-exit:210ms;
+ --at-motion-slide:360ms;
+ --at-motion-ease:cubic-bezier(.2,.7,.25,1);
  --at-motion-exit-ease:cubic-bezier(.4,0,1,1);
 }
 /* Secondary queries and disclosures keep the native button, full hit target
@@ -34,37 +35,74 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
 .photo-indicators i::before{content:"";inline-size:5px;block-size:5px;border-radius:4px;background:var(--at-border);transform:scaleX(1)}
 .photo-indicators i[data-current=true]::before{background:var(--at-primary);transform:scaleX(2.5)}
 .filter-panel .filter-toggle[aria-expanded=true]{background:var(--at-tint);border-color:var(--at-primary)}
+
+/* Keep the approved selector composition: the single underline follows its
+   actual button, including the two-row layout. The original selected border
+   still works before measuring and in unsupported browsers. */
+.atelier-selector{position:relative}
+.selector-indicator{display:none;position:absolute;inset:0 auto auto 0;width:var(--selector-width,0px);height:3px;background:var(--at-primary);transform:translate(var(--selector-x,0px),var(--selector-y,0px));pointer-events:none}
+.atelier-selector[data-indicator-ready=true] .selector-indicator{display:block}
+.atelier-selector[data-indicator-ready=true] button[aria-pressed=true]{border-bottom-color:transparent}
+/* The image viewport always reserves the original aspect ratio. Offscreen
+   outgoing photos are absolute, clipped, and never part of the accessible tree. */
+.photo-slide{position:relative;overflow:hidden;isolation:isolate;aspect-ratio:896/669;border-radius:10px;background:var(--at-accent)}
+.product-detail .photo-slide{border-radius:12px}
+.photo-frame{position:absolute;inset:0}
+.photo-slide .photo-frame img{display:block;width:100%;height:100%;object-fit:cover;border-radius:0}
+.photo-outgoing{display:block;pointer-events:none}
+.photo-awaiting{opacity:0}
+.photo-slide[data-direction=next]{--photo-from:100%;--photo-to:-100%}
+.photo-slide[data-direction=previous]{--photo-from:-100%;--photo-to:100%}
+
 /* Make screenshots and controls immediately usable at normal and reduced
    motion. State/visibility changes are semantic and synchronous. */
 @media(prefers-reduced-motion:no-preference){
  button:not(.card-open),.atelier-secondary,.ticket-secondary{
-  transition:background-color var(--at-motion-fast) var(--at-motion-ease),color var(--at-motion-fast) var(--at-motion-ease),border-color var(--at-motion-fast) var(--at-motion-ease);
+  transition:background-color var(--at-motion-fast) var(--at-motion-ease),color var(--at-motion-fast) var(--at-motion-ease),border-color var(--at-motion-fast) var(--at-motion-ease),transform var(--at-motion-press) var(--at-motion-ease);
  }
- button:not(.card-open)>svg{transition:transform var(--at-motion-press) var(--at-motion-ease)}
- button:not(.card-open):not(.disclosure-action):not(.filter-toggle):not(:disabled):active>svg{transform:scale(.92)}
+ button:not(.card-open)>svg{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
+ button:not(.card-open):not(:disabled):active{transform:translateY(1px)}
+ button:not(.card-open):not(.disclosure-action):not(.filter-toggle):not(:disabled):active>svg{transform:scale(.83)}
  button.disclosure-action svg,.filter-panel .filter-chevron{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
  input:not([type=checkbox]):not([type=radio]),select,textarea{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
  .catalog-card{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
  .photo-indicators i::before{transition:background-color var(--at-motion-fast) var(--at-motion-ease),transform var(--at-motion-fast) var(--at-motion-ease)}
  .feedback-mark path{stroke-dasharray:1;animation:atelier-check-trace var(--at-motion-enter) var(--at-motion-ease)}
- .motion-photo{animation:atelier-photo-in var(--at-motion-fast) var(--at-motion-ease)}
- [data-active-view=true],.motion-tab:not([hidden]),.registration:not([hidden]){animation:atelier-content-in var(--at-motion-enter) var(--at-motion-ease)}
+
+ .selector-indicator{transition:transform var(--at-motion-enter) var(--at-motion-ease),width var(--at-motion-enter) var(--at-motion-ease)}
+ .photo-incoming{animation:atelier-photo-enter var(--at-motion-slide) var(--at-motion-ease) both}
+ .photo-leaving{animation:atelier-photo-exit var(--at-motion-slide) var(--at-motion-ease) both}
+ [data-active-view=true],.motion-tab:not([hidden]),.registration:not([hidden]),[data-private-pass]:not([hidden]),.auth-flow-motion,[data-detail-motion=true]{animation:atelier-content-in var(--at-motion-enter) var(--at-motion-ease)}
+ /* The tabbed screens animate the selected pane, not its parent as well.
+    Visual catalogue list/detail separately animates only when that route changes. */
+ [data-active-view=true]:has(>.atelier-screen>.motion-tab:not([hidden])){animation:none}
+ nav.navigation button[aria-current=page]>svg{animation:atelier-nav-icon var(--at-motion-enter) var(--at-motion-ease)}
+ .photo-control:active svg{animation:atelier-nav-icon var(--at-motion-fast) var(--at-motion-ease)}
+
  @media(max-width:48rem){
   .filter-panel .filter-toggle[aria-expanded=true]+div{animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
-  /* One composited surface on small screens: no separate full-screen fade. */
-  dialog[open]::backdrop{animation:none}
  }
  details[open]>:not(summary){animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
  .atelier-success,.atelier-error,.state-ready,.state-unavailable,.state-offline,.state-unconfigured{animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
  dialog[open]{animation:atelier-dialog-in var(--at-motion-enter) var(--at-motion-ease)}
  dialog[open]::backdrop{animation:atelier-backdrop-in var(--at-motion-enter) var(--at-motion-ease)}
+ dialog[data-motion-closing=css]::backdrop{animation:atelier-backdrop-out var(--at-motion-exit) var(--at-motion-exit-ease) both}
 }
-@keyframes atelier-content-in{from{opacity:.94}to{opacity:1}}
-@keyframes atelier-photo-in{from{opacity:.84}to{opacity:1}}
-@keyframes atelier-dialog-in{from{opacity:.86;transform:translateY(4px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes atelier-content-in{from{opacity:.45;transform:translateY(15px)}to{opacity:1;transform:none}}
+@keyframes atelier-photo-enter{from{transform:translateX(var(--photo-from))}to{transform:translateX(0)}}
+@keyframes atelier-photo-exit{from{transform:translateX(0)}to{transform:translateX(var(--photo-to))}}
+@keyframes atelier-nav-icon{0%{transform:translateX(-3px) scale(.8)}65%{transform:translateX(1px) scale(1.08)}100%{transform:none}}
+@keyframes atelier-dialog-in{from{opacity:.35;transform:translateY(16px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes atelier-check-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes atelier-backdrop-in{from{opacity:.5}to{opacity:1}}
+@keyframes atelier-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes atelier-backdrop-out{from{opacity:1}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){
  dialog::backdrop,dialog[open]::backdrop{animation:none!important;transition:none!important}
  .disclosure-action svg{transition:none!important}
+ .photo-leaving{display:none!important}
+}
+
+@media(forced-colors:active){
+ .atelier-selector[data-indicator-ready=true] .selector-indicator{display:none}
+ .atelier-selector[data-indicator-ready=true] button[aria-pressed=true]{border-bottom-color:Highlight}
 }

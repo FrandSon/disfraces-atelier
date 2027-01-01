@@ -151,3 +151,19 @@ test('cambiar de alquiler exige descartar y una consulta fallida conserva el bor
  expect(screen.getByLabelText('Cantidad devuelta')).toBe(quantity);
  expect(quantity.value).toBe('0');
 });
+
+test('volver a la misma devolución cancela la intención anterior de abrir otro ticket y conserva borrador',async()=>{
+ const next='55555555-5555-4555-8555-555555555555';
+ const call=vi.fn().mockResolvedValue(ticket);
+ const api={request:(path:string,...args:unknown[])=>path==='/units/'+unit?Promise.resolve({id:unit,sku:'DEMO-001'}):call(path,...args)} as unknown as ApiClient;
+ const {rerender}=render(<ReturnsScreen api={api} role={employeeRole} entryRequest={{ticketId:id}}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Consultar ticket'}));
+ await screen.findByText('Ticket '+id);
+ fireEvent.change(screen.getByLabelText('Cantidad devuelta'),{target:{value:'0'}});
+ rerender(<ReturnsScreen api={api} role={employeeRole} entryRequest={{ticketId:next}}/>);
+ expect(screen.getByRole('heading',{name:'Hay cambios de devolución sin guardar'})).toBeTruthy();
+ rerender(<ReturnsScreen api={api} role={employeeRole} entryRequest={{ticketId:id}}/>);
+ expect(screen.queryByRole('heading',{name:'Hay cambios de devolución sin guardar'})).toBeNull();
+ expect((screen.getByLabelText('Cantidad devuelta') as HTMLInputElement).value).toBe('0');
+ expect(call).toHaveBeenCalledTimes(1);
+});

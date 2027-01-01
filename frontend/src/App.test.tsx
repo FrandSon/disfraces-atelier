@@ -149,3 +149,17 @@ test('el tablero no descarga registros de módulos sin visitar y conserva los vi
  fireEvent.click(nav.getByRole('button',{name:'Tickets'}));
  expect(modules()).toHaveLength(2);
 });
+
+test('cambio obligatorio nunca muestra navegación ni salida hacia catálogo',async()=>{
+ const ctx='11111111-1111-4111-8111-111111111111';
+ const session={user_id:ctx,role:'empleado',must_reset:true,expires_at:new Date(Date.now()+3600000).toISOString(),idle_seconds:1800};
+ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','X-Atelier-Session-Context':ctx}});
+ vi.stubGlobal('fetch',vi.fn((path:string)=>Promise.resolve(path.endsWith('/auth/me')?json(session):json({items:[],next_cursor:null}))));
+ render(<App/>);
+ expect(await screen.findByRole('heading',{name:'Cambiar contraseña'})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Atelier · Inicio'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Cancelar'})).toBeNull();
+ expect(screen.queryByRole('navigation')).toBeNull();
+ window.dispatchEvent(new Event('atelier:device-back',{cancelable:true}));
+ expect(screen.getByRole('heading',{name:'Cambiar contraseña'})).toBeTruthy();
+});

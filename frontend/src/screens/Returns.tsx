@@ -28,8 +28,9 @@ const statusLabels:Record<string,string>={reservado:'Reservado',alquilado:'Alqui
 const receiptPattern='[A-Za-z0-9][A-Za-z0-9._\\/\\-]{0,63}';
 function errorInfo(e:unknown){const error=e as {status?:number;code?:string;message?:string;fields?:{field:string;code:string}[]};return {status:error?.status,code:error?.code,message:error?.message??'No se pudo completar la operación.',fields:error?.fields??[]};}
 
-export function ReturnsScreen({api,role,initialTicketId}:{api:ApiClient;role:Role;initialTicketId?:string}){
- const [id,setId]=useState(initialTicketId??''),[ticket,setTicket]=useState<Ticket|null>(null),[detail,setDetail]=useState<ReturnDetail|null>(null);
+export function ReturnsScreen({api,role,initialTicketId,entryRequest}:{api:ApiClient;role:Role;initialTicketId?:string;entryRequest?:{ticketId:string}}){
+ const requestedTicketId=entryRequest?.ticketId??initialTicketId;
+ const [id,setId]=useState(requestedTicketId??''),[ticket,setTicket]=useState<Ticket|null>(null),[detail,setDetail]=useState<ReturnDetail|null>(null);
  const [tickets,setTickets]=useState<TicketPage|null>(null),[filter,setFilter]=useState('alquilado'),[loadedFilter,setLoadedFilter]=useState('alquilado');
  const online=useOnline();
  const [unitLabels,setUnitLabels]=useState<Record<string,string>>({});
@@ -47,8 +48,11 @@ export function ReturnsScreen({api,role,initialTicketId}:{api:ApiClient;role:Rol
  const [candidate,setCandidate]=useState<string|null>(null);
  const draft=!!ticket&&(reviewed||Object.keys(decisions).length>0||incidents.length>0||items.some(i=>{const c=ticket.components.find(part=>part.id===i.ticket_component_id);return !!c&&(i.qty!==c.delivered_qty||i.condition!==c.condition_out)})||dispositions.some(d=>d.physical_state||d.reason)||!!receipt||confirmed||!!payment&&(!!reason||!!reverseRef||!!replacement||reverseConfirm));
  useEffect(()=>{
-   if(initialTicketId&&!lock.current&&!pending){if(draft){setCandidate(initialTicketId);return}setId(initialTicketId);setTicket(null);setDetail(null);setUnitLabels({});unitCache.current=null}
- },[initialTicketId]);
+   if(requestedTicketId&&!lock.current&&!pending){
+    if(draft){setCandidate(ticket?.id===requestedTicketId?null:requestedTicketId);return}
+    setId(requestedTicketId);setTicket(null);setDetail(null);setUnitLabels({});unitCache.current=null;setCandidate(null);
+   }
+ },[requestedTicketId,entryRequest]);
  useEffect(()=>{if(focusAfterRead.current&&ticket){focusAfterRead.current=false;if(!detailHeading.current?.closest('[hidden]'))detailHeading.current?.focus()}},[ticket]);
  function enter(){if(lock.current||!navigator.onLine)return false;lock.current=true;setBusy(true);setError('');setFields([]);return true;}
  function leave(){setBusy(false);lock.current=false;}

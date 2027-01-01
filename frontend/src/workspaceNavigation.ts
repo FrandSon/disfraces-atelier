@@ -3,9 +3,9 @@ export type View='inventory'|'tickets'|'returns'|'dashboard'|'admin';
 export type CatalogChoice='visual'|'inventory'|'models'|'customers';
 export type BrowseContext={query:string;scroll:number;sourceId?:string};
 export type CatalogRoute={section:CatalogChoice;modelId?:string;browse?:BrowseContext};
-export type WorkspaceRoute={view:View;catalog:CatalogRoute};
+export type WorkspaceRoute={view:View;catalog:CatalogRoute;password?:true};
 export const home=():WorkspaceRoute=>({view:'inventory',catalog:{section:'visual'}});
-const same=(a:WorkspaceRoute,b:WorkspaceRoute)=>a.view===b.view&&a.catalog.section===b.catalog.section&&a.catalog.modelId===b.catalog.modelId;
+const same=(a:WorkspaceRoute,b:WorkspaceRoute)=>a.view===b.view&&a.catalog.section===b.catalog.section&&a.catalog.modelId===b.catalog.modelId&&a.password===b.password;
 
 // Only opaque, session-local indexes enter browser history. Catalog context
 // is held in memory and discarded on logout; older sessions cannot restore it.
@@ -15,17 +15,19 @@ export function useWorkspaceNavigation(){
  const epoch=useRef<string|null>(null);
  const entries=useRef(new Map<number,WorkspaceRoute>());
  const index=useRef(0);
+ const passwordPending=useRef(false);
+ const setPasswordPending=useCallback((pending:boolean)=>{passwordPending.current=pending},[]);
  const apply=useCallback((next:WorkspaceRoute)=>{current.current=next;setRoute(next)},[]);
  const start=useCallback(()=>{
-  epoch.current=crypto.randomUUID();entries.current.clear();index.current=0;
+  epoch.current=crypto.randomUUID();entries.current.clear();index.current=0;passwordPending.current=false;
   const next=home();entries.current.set(0,next);
   history.replaceState({atelierNav:epoch.current,index:0},'');apply(next);
  },[apply]);
  const clear=useCallback(()=>{
-  epoch.current=null;entries.current.clear();index.current=0;history.replaceState(null,'');apply(home());
+  epoch.current=null;entries.current.clear();index.current=0;passwordPending.current=false;history.replaceState(null,'');apply(home());
  },[apply]);
  const go=useCallback((next:WorkspaceRoute)=>{
-  if(!epoch.current)return;
+  if(!epoch.current||passwordPending.current)return;
   if(same(current.current,next))return;
   for(const k of entries.current.keys())if(k>index.current)entries.current.delete(k);
   index.current++;entries.current.set(index.current,next);
@@ -34,7 +36,7 @@ export function useWorkspaceNavigation(){
   apply(next);
  },[apply]);
  const replace=useCallback((next:WorkspaceRoute)=>{
-  if(!epoch.current)return;
+  if(!epoch.current||passwordPending.current)return;
   entries.current.set(index.current,next);apply(next);
  },[apply]);
  const backToCatalog=useCallback(()=>{
@@ -42,15 +44,27 @@ export function useWorkspaceNavigation(){
   if(prev?.view==='inventory'&&prev.catalog.section==='visual'&&!prev.catalog.modelId)history.back();
   else go(home());
  },[go]);
+ const backFromPassword=useCallback(()=>{
+  if(passwordPending.current||!current.current.password)return;
+  const {password:ignored,...next}=current.current;void ignored;
+  // Explicit Cancel/native Back restores the underlying view synchronously.
+  // A prior blocked browser Back can create a duplicate history index; do not
+  // depend on the browser traversing it to leave a completed voluntary form.
+  replace(next);
+ },[replace]);
  useEffect(()=>{
   const onPop=(event:PopStateEvent)=>{
    if(!epoch.current)return;
    const state=event.state as {atelierNav?:string;index?:number}|null;
    const next=state?.atelierNav===epoch.current&&typeof state.index==='number'?entries.current.get(state.index):undefined;
+   if(passwordPending.current&&current.current.password&&!next?.password){
+    // Back must not conceal an in-flight password change or expose private content.
+    history.pushState({atelierNav:epoch.current,index:index.current},'');return;
+   }
    if(next){index.current=state!.index!;apply(next)}
    else start();
   };
   window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);
  },[apply,start]);
- return {route,start,clear,go,replace,backToCatalog};
+ return {route,start,clear,go,replace,backToCatalog,backFromPassword,setPasswordPending};
 }
