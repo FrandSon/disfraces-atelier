@@ -30,14 +30,14 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
  const menu=page.getByRole('button',{name:'Menú principal'});
  await openNavigation(page);
  if(await menu.isVisible()){
-  await menu.click();await expect(page.getByRole('navigation')).toHaveCount(0);
-  await menu.click();await expect(page.getByRole('navigation')).toBeVisible();
+  await menu.click();await expect(page.getByRole('navigation',{name:'Navegación principal'})).toHaveCount(0);
+  await menu.click();await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
  }else{
   await expect(page.getByRole('button',{name:'Más',exact:true})).toHaveCount(0);
   await openPassword(page);
   await expect(page.getByRole('heading',{name:'Cambiar contraseña',exact:true})).toBeFocused();
   await page.getByRole('button',{name:'Cancelar',exact:true}).click();
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toBeFocused();
  }
  await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
@@ -67,6 +67,7 @@ test('el empleado consulta un modelo interno y traslada su unidad al borrador si
  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
  await page.getByRole('button',{name:'Catálogo visual'}).click();
+ await page.getByLabel('Buscar en modelos cargados').fill('Modelo T11 '+username);
  await page.getByRole('button',{name:'Ver modelo Modelo T11 '+username}).click();
  await expect(page.getByRole('heading',{name:'Disponibilidad del inventario'})).toBeVisible();
  const inventory=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Disponibilidad del inventario'})});

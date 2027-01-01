@@ -33,7 +33,7 @@ test('inicio, historial, pestaña y marca distinguen lista y ficha',async({page}
  await tabs(page).getByRole('button',{name:'Catálogo visual'}).click();
  await expect(search).toBeVisible();await expect(back).toHaveCount(0);
  await open.click();await openNavigation(page);
- await page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).click();
+ await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Tickets',exact:true}).click();
  await page.getByRole('button',{name:'Atelier · Inicio'}).click();
  await expect(search).toBeVisible();await expect(back).toHaveCount(0);
  await signOut(page);
@@ -41,7 +41,9 @@ test('inicio, historial, pestaña y marca distinguen lista y ficha',async({page}
 
 test('fotografías independientes y tarjeta alcanzable con teclado',async({page},info)=>{
  const user=await signIn(page);
+ await page.getByLabel('Buscar en modelos cargados').fill('Modelo E2E '+user);
  await expect(page.getByRole('button',{name:'Ver modelo Modelo E2E '+user})).toBeVisible();
+ await page.getByLabel('Buscar en modelos cargados').clear();
  // Only the catalog read is a fixture, linked to actual bundled demo images.
  // All role/session checks continue against the real lab backend.
  await page.route('**/api/v1/models?limit=25',route=>route.fulfill({json:{items:[{id:demoModels['1'],name:'Modelo ilustrativo',category:'Demostración',description:'Datos sintéticos',active:true,version:1}],next_cursor:null}}));
@@ -126,7 +128,9 @@ test('edición cercana, descarte explícito y contacto protegido',async({page},i
 
 test('historial restaura cada exploración y el panel admite backdrop sin perder foco',async({page},info)=>{
  const user=await signIn(page);
+ await page.getByLabel('Buscar en modelos cargados').fill('Modelo E2E '+user);
  await expect(page.getByRole('button',{name:'Ver modelo Modelo E2E '+user})).toBeVisible();
+ await page.getByLabel('Buscar en modelos cargados').clear();
  const fixtures=Array.from({length:22},(_,i)=>({id:'90000000-0000-4000-8000-'+String(i).padStart(12,'0'),name:(i<20?'Clase A ':'Clase B ')+i,category:'Prueba',description:'Registro sintético de interfaz. '.repeat(30),active:true,version:1}));
  await page.route('**/api/v1/models?limit=25',route=>route.fulfill({json:{items:fixtures,next_cursor:null}}));
  await page.evaluate(()=>window.dispatchEvent(new Event('atelier:models-updated')));
