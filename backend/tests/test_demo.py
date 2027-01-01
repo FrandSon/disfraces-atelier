@@ -44,7 +44,7 @@ def test_seed_rejects_existing_business_data():
                     "INSERT INTO atelier.users(username,password_hash,role) VALUES('admin.demo','$argon2id$example','administrador')"):
             conn.execute(sql)
             with pytest.raises(RuntimeError):
-                already_seeded(conn)
+                already_seeded(conn, expanded=True)
             conn.rollback()
 
 
@@ -59,8 +59,22 @@ def test_repeat_rejects_an_extra_customer_even_with_same_email(monkeypatch):
     monkeypatch.setenv("ATELIER_DEMO_URL", os.environ["ATELIER_TEST_SEEDED_DEMO"])
     with psycopg.connect(target()) as conn:
         with conn.transaction(force_rollback=True):
-            assert already_seeded(conn)
+            assert already_seeded(conn, expanded=True)
             conn.execute("""INSERT INTO atelier.customers(name,phone,email)
                             VALUES('Control','0000000000','cliente0@example.test')""")
             with pytest.raises(RuntimeError):
-                already_seeded(conn)
+                already_seeded(conn, expanded=True)
+
+def test_local_demo_contains_distinct_rental_and_return_examples(monkeypatch):
+    import os
+    import psycopg
+    raw = os.getenv("ATELIER_TEST_SEEDED_DEMO")
+    if not raw:
+        pytest.skip("Requiere la muestra local recién creada")
+    monkeypatch.setenv("ATELIER_DEMO_URL", raw)
+    with psycopg.connect(target()) as conn:
+        for table, expected in (("customers", 9), ("models", 14), ("units", 35),
+                                ("tickets", 9), ("returns", 5), ("settlements", 3)):
+            assert conn.execute(f"SELECT count(*) FROM atelier.{table}").fetchone() == (expected,)
+        kinds = {row[0] for row in conn.execute("SELECT kind FROM atelier.incidents")}
+        assert {"missing", "repair", "cleaning"} <= kinds

@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState} from 'react';
-import {ArrowLeft,ChevronLeft,ChevronRight} from 'lucide-react';
+import {ArrowLeft,ChevronLeft,ChevronRight,ImageOff} from 'lucide-react';
 import {Gallery,Photo,normalize,photoViews} from './Gallery';
 import {type Model,PageStatus,useModelOptions} from './catalogShared';
 import type {BrowseContext} from '../workspaceNavigation';
@@ -17,14 +17,15 @@ function CatalogCard({model,onOpen}:{model:Model;onOpen:()=>void}){
  const touch=useRef<{x:number;y:number}|null>(null),swiped=useRef(false);
  function advance(delta:number){setIndex(i=>(i+delta+views.length)%views.length)}
  return <article className="catalog-card">
-  {current&&<div className="catalog-photo">
+  {current?<div className="catalog-photo">
    <Photo id={current.id} alt={index?model.name+' · '+current.label:model.name}/>
-   {views.length>1&&<>
+   {views.length>1&&<div className="photo-navigation">
     <button type="button" className="secondary photo-control prev" aria-label={'Foto anterior de '+model.name} onClick={()=>advance(-1)}><ChevronLeft aria-hidden="true"/></button>
+    <span className="photo-indicators" aria-hidden="true">{views.map((view,i)=><i key={view.id} data-current={i===index}/>)}</span>
     <button type="button" className="secondary photo-control next" aria-label={'Foto siguiente de '+model.name} onClick={()=>advance(1)}><ChevronRight aria-hidden="true"/></button>
-    <span className="photo-counter" role="status" aria-label={'Foto '+(index+1)+' de '+views.length+' · '+current.label}>{index+1}/{views.length}</span>
-   </>}
-  </div>}
+    <span className="sr-only" role="status">Foto {index+1} de {views.length} · {current.label}</span>
+   </div>}
+  </div>:<div className="catalog-photo"><div className="catalog-placeholder"><ImageOff aria-hidden="true"/><span>Sin fotografía</span></div></div>}
   <div className="catalog-copy"><small>{model.category} · {model.active?'Activo':'Inactivo'}</small><h2>{model.name}</h2><p>{model.description}</p></div>
   <button className="card-open secondary" type="button" aria-label={'Ver modelo '+model.name} data-model-id={model.id}
    onPointerDown={e=>{swiped.current=false;if(e.pointerType==='touch'&&e.isPrimary&&views.length>1)touch.current={x:e.clientX,y:e.clientY}}}
@@ -56,7 +57,7 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
  return <>
   <div ref={list} hidden={!!selectedId}>
    <label>Buscar en modelos cargados<input ref={searchRef} type="search" value={browse.query} placeholder="Nombre o categoría" onChange={e=>onBrowse({query:e.target.value,scroll:0})}/></label>
-   <p role="status">{matches.length} {matches.length===1?'coincidencia':'coincidencias'} entre {page.data.items.length} {page.data.items.length===1?'modelo cargado':'modelos cargados'}.</p>
+   <p className={browse.query?undefined:'sr-only'} role="status">{matches.length} {matches.length===1?'coincidencia':'coincidencias'} entre {page.data.items.length} {page.data.items.length===1?'modelo cargado':'modelos cargados'}.</p>
    <div className="products">{matches.map(m=><CatalogCard key={m.id} model={m} onOpen={()=>onSelect(m,{query:browse.query,scroll:window.scrollY,sourceId:m.id})}/>)}</div>
    <PageStatus page={page} online={online} more={browse.query?'Buscar en los siguientes modelos':undefined} empty="Todavía no hay modelos registrados."/>
   </div>

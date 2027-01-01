@@ -591,9 +591,10 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
         {appliedTicketFilters.customerId&&' · '+filterClients.find(c=>c.id===appliedTicketFilters.customerId)?.name}.</p>
       {(range.from!==appliedTicketFilters.from||range.to!==appliedTicketFilters.to||range.customerId!==appliedTicketFilters.customerId||statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
       {!tickets.length&&!busy?<p>No se encontraron tickets con estos criterios. Consulta otros estados o crea uno nuevo.</p>:
-        <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong>{t.customer_name&&<span> · {t.customer_name}</span>}<p className="badge">{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
-          <p>{businessDateLabel(t.pickup_date)} a {businessDateLabel(t.due_date)} · {t.units.length} unidad(es) · {money(t.total)}</p>
+        <ul className="ticket-list ticket-directory">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong>{t.customer_name&&<span> · {t.customer_name}</span>}<p className="badge">{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
+          <p>{businessDateLabel(t.pickup_date)} a {businessDateLabel(t.due_date)} · {t.units.length} {t.units.length===1?'unidad':'unidades'}</p>
           {t.affected&&<p className="notice">Reserva afectada: {t.affected_reasons.map(r=>affectedText[r]??'Revisar disponibilidad').join('; ')}</p>}</div>
+          <strong className="ticket-total"><span className="sr-only">Total del alquiler </span>{money(t.total)}</strong>
           <button type="button" className="ticket-secondary" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
       {next&&<button type="button" disabled={locked} onClick={()=>void task(()=>list(next))}>Cargar más tickets</button>}
     </>}

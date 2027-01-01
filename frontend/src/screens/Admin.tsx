@@ -17,7 +17,7 @@ function AdminContent({api,currentUserId,activeView}:{api:ApiClient;currentUserI
   const online=useOnline(),[view,setView]=useState<'staff'|'tariffs'>('staff');
   const [tariffsVisited,setTariffsVisited]=useState(false);
   return <section className="atelier-screen" aria-labelledby="admin-title">
-    <div><p className="atelier-kicker">Gestión interna · administrador</p><h1 id="admin-title" tabIndex={-1}>Administración</h1><p>Gestiona cuentas del personal y conserva un historial de versiones de tarifas.</p></div>
+    <h1 id="admin-title" tabIndex={-1}>Administración</h1>
     <Offline online={online}/>
     <div className="atelier-selector" role="group" aria-label="Apartados de administración">
       <button type="button" aria-pressed={view==='staff'} onClick={()=>setView('staff')}>Personal</button>

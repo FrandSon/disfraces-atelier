@@ -176,13 +176,15 @@ it('el contacto se consulta en un panel inmediato y desaparece al cerrarlo',asyn
  expect(screen.queryByText('0000000012')).toBeNull();
 });
 
-it('navega fotos reales sin abrir la ficha y omite flechas en modelos con una imagen',async()=>{
+it('ofrece distintos ángulos y detalles y conserva el acceso a modelos sin fotografía',async()=>{
  const ids=(await import('../../../backend/scripts/demo_models.json')).default;
  const item=(id:string,name:string)=>({id,name,category:'Época',active:true,description:'',version:1});
- const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?[item(ids['1'],'Modelo A'),item(ids['2'],'Modelo B')]:[],next_cursor:null}));
+ const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?[item(ids['1'],'Modelo A'),item(ids['2'],'Modelo B'),item('sin-foto','Modelo C')]:[],next_cursor:null}));
  render(<CatalogScreen role={employeeRole} api={{request} as unknown as ApiClient}/>);
  const next=await screen.findByRole('button',{name:'Foto siguiente de Modelo A'});
- expect(screen.queryByRole('button',{name:'Foto siguiente de Modelo B'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Foto siguiente de Modelo B'}));
+ expect(screen.getByRole('img',{name:/^Modelo B · Detalle/})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Foto siguiente de Modelo C'})).toBeNull();
  fireEvent.click(next);
  expect(screen.getByRole('img',{name:'Modelo A · Espalda'})).toBeTruthy();
  expect(screen.queryByRole('heading',{name:'Disponibilidad del inventario'})).toBeNull();
@@ -190,6 +192,16 @@ it('navega fotos reales sin abrir la ficha y omite flechas en modelos con una im
  fireEvent.keyDown(open,{key:'ArrowRight'});
  expect(screen.getByRole('img',{name:'Modelo A · Detalle del cuello'})).toBeTruthy();
  fireEvent.click(open);expect(screen.getByRole('heading',{name:'Disponibilidad del inventario'})).toBeTruthy();
+});
+
+it('identifica de forma explícita un modelo sin fotografía sin mostrar imágenes erróneas',async()=>{
+ const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?[{id:'modelo-sin-imagen',name:'Modelo sin foto',category:'Época',active:true,description:'',version:1}]:[],next_cursor:null}));
+ render(<CatalogScreen role={employeeRole} api={{request} as unknown as ApiClient}/>);
+ const open=await screen.findByRole('button',{name:'Ver modelo Modelo sin foto'});
+ expect(screen.getByText('Sin fotografía')).toBeTruthy();
+ expect(screen.queryByRole('img',{name:/Modelo sin foto/})).toBeNull();
+ fireEvent.click(open);
+ expect(screen.getByRole('heading',{name:'Modelo sin foto'})).toBeTruthy();
 });
 
 it('un conflicto de versión conserva los borradores de unidad y accesorio al consultar',async()=>{

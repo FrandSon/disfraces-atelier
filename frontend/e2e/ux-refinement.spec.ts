@@ -52,6 +52,10 @@ test('fotografías independientes y tarjeta alcanzable con teclado',async({page}
  const open=page.getByRole('button',{name:'Ver modelo Modelo ilustrativo'});
  await expect(open).toBeVisible();
  const next=page.getByRole('button',{name:'Foto siguiente de Modelo ilustrativo'});
+ const heroBox=await page.getByRole('img',{name:'Modelo ilustrativo',exact:true}).boundingBox();
+ const nextBox=await next.boundingBox();
+ expect(nextBox!.y).toBeGreaterThanOrEqual(heroBox!.y+heroBox!.height-1);
+ expect(nextBox!.height).toBeGreaterThanOrEqual(44);
  await next.click();
  await expect(page.getByRole('img',{name:'Modelo ilustrativo · Espalda'})).toBeVisible();
  await expect(open).toBeVisible();
@@ -101,6 +105,14 @@ test('edición cercana, descarte explícito y contacto protegido',async({page},i
  await contact.click();
  const details=page.getByRole('dialog',{name:'Contacto del cliente'});
  await expect(details.getByText('0000000000',{exact:true})).toBeVisible();
+ const contactBox=await details.boundingBox();
+ const viewport=page.viewportSize()!;
+ expect(contactBox!.width).toBeLessThan(viewport.width);
+ expect(contactBox!.height).toBeLessThan(viewport.height*.6);
+ await page.keyboard.press('Tab');
+ expect(await details.evaluate(dialog=>dialog.contains(document.activeElement))).toBe(true);
+ await page.keyboard.press('Shift+Tab');
+ expect(await details.evaluate(dialog=>dialog.contains(document.activeElement))).toBe(true);
  await page.goBack();
  await expect(details).toHaveCount(0);
  await expect(contact).toBeFocused();

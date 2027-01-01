@@ -50,7 +50,7 @@ function Login({api,onLogin,offline}:{api:AtelierApi;onLogin:(s:Session)=>void;o
   }finally{lock.current=false;setBusy(false)}
  }
  return <div className="login-layout">
- <div className="identity" aria-hidden="true"><Brand/><div><strong>Gestión ágil de inventario, reservas y devoluciones.</strong><p>Controla los trajes, las piezas y las garantías desde el mostrador. Prepara cada entrega con precisión.</p></div><footer>Boutique operativa · Ecuador <span>Acceso seguro</span></footer></div>
+ <div className="identity" aria-hidden="true"><Brand/><div><strong>Inventario y alquiler de vestuario</strong></div><footer>Ecuador · USD</footer></div>
  <div className="auth-column"><section className="panel">
   <Brand/>
   <p className="eyebrow">Gestión de alquileres</p>

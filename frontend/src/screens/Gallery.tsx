@@ -1,10 +1,9 @@
 import {useState} from 'react';
+import demoViews from './demoPhotoViews.json';
 export const normalize=(s:string)=>s.trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-export function photoViews(id:number){
- const views=[{id,label:'Frente'}];
- if(id===1)views.push({id:11,label:'Espalda'},{id:12,label:'Detalle del cuello'},{id:13,label:'En uso'});
- return views;
-}
+type PhotoView={id:number;label:string};
+const catalogViews:Record<string,PhotoView[]>=demoViews;
+export function photoViews(id:number){return catalogViews[String(id)]??[]}
 export function Photo({id,alt,large=false}:{id:number;alt:string;large?:boolean}){
  return <img className="costume" alt={alt} src={'/coleccion/'+id+'-432.webp'}
   srcSet={'/coleccion/'+id+'-432.webp 432w, /coleccion/'+id+'-896.webp 896w'}
@@ -13,7 +12,8 @@ export function Photo({id,alt,large=false}:{id:number;alt:string;large?:boolean}
 }
 export function Gallery({id,name}:{id:number;name:string}){
  const [index,setIndex]=useState(0);
- const views=photoViews(id),current=views[index]??views[0]!;
+ const views=photoViews(id),current=views[index]??views[0];
+ if(!current)return null;
  return <div><Photo id={current.id} alt={name+' · '+current.label} large/>
   {views.length>1&&<div className="angles">{views.map((view,i)=>
    <button key={view.id} className="secondary" aria-label={view.label} aria-pressed={i===index} onClick={()=>setIndex(i)}>

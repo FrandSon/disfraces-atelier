@@ -23,6 +23,23 @@ STAFF = {"admin.demo": "administrador", "empleado.demo": "empleado"}
 STAFF_IDS = {"admin.demo": "a72acb26-033a-4eee-9ab7-d0fb7c3e0803",
              "empleado.demo": "7c5bcdb5-28af-45fd-aefd-e1dd6add50ae"}
 SCENARIOS = ("reserva", "alquiler", "inspeccion", "liquidacion", "limpieza")
+LOCAL_SCENARIOS = (*SCENARIOS, "reserva-ensayo", "alquiler-escena", "reparacion", "limpieza-especial")
+LOCAL_CUSTOMERS = (*CUSTOMERS, *((name, f"000000000{i}", f"cliente{i}@example.test")
+                                  for i, name in enumerate(("Iris Trama", "Ámbar Raso", "Luz Satén", "Duna Tul"), 5)))
+
+
+def collection(expanded):
+    products = json.loads(PRODUCTS.read_text(encoding="utf8"))
+    if expanded:
+        products.extend([
+            dict(id=16, name="Astrónomo de medianoche", category="Fantasía",
+                 description="Túnica azul petróleo con constelaciones bordadas en cobre y puños marfil.",
+                 sizes=["S", "M", "L"]),
+            dict(id=17, name="Capa de viajera", category="Época",
+                 description="Capa de paño ocre con pliegues, cuello de terciopelo y broche de latón.",
+                 sizes=["M", "L", "XL"]),
+        ])
+    return products
 
 
 def target():
@@ -36,7 +53,7 @@ def target():
     return url.render_as_string(hide_password=False)
 
 
-def populate(conn, passwords, today):
+def populate(conn, passwords, today, *, expanded=False):
     def insert(sql, args):
         return conn.execute(sql, args).fetchone()[0]
 
@@ -47,10 +64,10 @@ def populate(conn, passwords, today):
                           (STAFF_IDS[name], name, password_hasher().hash(passwords[name]), role))
             if role == "administrador":
                 admin = user
-        for customer in CUSTOMERS:
+        for customer in (LOCAL_CUSTOMERS if expanded else CUSTOMERS):
             insert("INSERT INTO atelier.customers(name,phone,email) VALUES(%s,%s,%s) RETURNING id",
                    customer)
-        for p in json.loads(PRODUCTS.read_text(encoding="utf8")):
+        for p in collection(expanded):
             model = insert("""INSERT INTO atelier.models(id,name,category,description)
                 VALUES(%s,%s,%s,%s) RETURNING id""", (MODEL_IDS[str(p["id"])], p["name"], p["category"], p["description"]))
             conn.execute("""INSERT INTO atelier.tariff_versions(model_id,valid_from,base_days,
@@ -77,20 +94,21 @@ def scenario(client, conn, today, i, kind):
     customer = conn.execute("SELECT id FROM atelier.customers WHERE email=%s",
                             (f"cliente{i}@example.test",)).fetchone()[0]
     ref = "DEMO-" + kind.upper()
+    operation = kind.split("-")[0] if kind in {"reserva-ensayo", "alquiler-escena"} else kind
     existing = conn.execute("SELECT ticket_id FROM atelier.payment_receipts WHERE receipt_reference=%s",
                             (ref,)).fetchone()
     if not existing:
-        start = today + timedelta(days=3 if kind == "reserva" else 0)
+        start = today + timedelta(days=3 if operation == "reserva" else 0)
         terms = dict(unit_ids=[str(unit)], pickup_date=str(start), due_date=str(start + timedelta(days=i%3)),
-                     mode="reservation" if kind == "reserva" else "immediate")
+                     mode="reservation" if operation == "reserva" else "immediate")
         quote = call("/quotes", terms)
-        if kind != "reserva":
+        if operation != "reserva":
             terms["components"] = [dict(component_id=str(piece), qty=1, condition="bueno")]
         ticket = call("/tickets", dict(**terms, customer_id=str(customer),
                       quote_hash=quote["quote_hash"], payment_reference=ref))["id"]
     else:
         ticket = str(existing[0])
-    if kind in {"reserva", "alquiler"}:
+    if operation in {"reserva", "alquiler"}:
         return
     detail = call("/tickets/" + ticket)
     if detail["settlement_id"]:
@@ -100,16 +118,23 @@ def scenario(client, conn, today, i, kind):
     else:
         item = dict(ticket_component_id=detail["components"][0]["id"],
                     qty=0 if kind == "liquidacion" else 1, condition="faltante" if kind == "liquidacion" else "bueno")
+        incidents = []
+        if kind in {"reparacion", "limpieza-especial"}:
+            repair = kind == "reparacion"
+            item["condition"] = "danado" if repair else "manchado"
+            incidents.append(dict(unit_id=str(unit), ticket_component_id=item["ticket_component_id"],
+                                  kind="repair" if repair else "cleaning",
+                                  detail="Costura de la funda abierta" if repair else "Mancha en la funda"))
         result = call("/tickets/" + ticket + "/return",
-                      dict(version=detail["version"], items=[item], incidents=[]))
-    if kind in {"liquidacion", "limpieza"}:
+                      dict(version=detail["version"], items=[item], incidents=incidents))
+    if kind in {"liquidacion", "limpieza", "limpieza-especial"}:
         disposition = dict(unit_id=str(unit), physical_state="en_reparacion" if kind == "liquidacion" else "en_lavanderia",
-                           reason="Reponer funda" if kind == "liquidacion" else "Lavado ordinario")
+                           reason="Reponer funda" if kind == "liquidacion" else ("Tratar mancha de la funda" if kind == "limpieza-especial" else "Lavado ordinario"))
         call("/returns/" + result["return_id"] + "/settle",
              dict(version=result["version"], confirmed=True, reference=ref+"-FIN", dispositions=[disposition]))
 
 
-def already_seeded(conn):
+def already_seeded(conn, *, expanded=False):
     """Solo escribir en una base vacía. Una muestra parcial requiere otra base."""
     users = conn.execute("SELECT username,role,id::text FROM atelier.users LIMIT 3").fetchall()
     if not users:
@@ -122,15 +147,18 @@ def already_seeded(conn):
         if not occupied:
             return False
     elif set(users) == {(name, role, STAFF_IDS[name]) for name, role in STAFF.items()}:
-        products = json.loads(PRODUCTS.read_text(encoding="utf8"))
+        products = collection(expanded)
+        expected_customers = LOCAL_CUSTOMERS if expanded else CUSTOMERS
         models = {row[0] for row in conn.execute("SELECT id::text FROM atelier.models")}
         units = {row for row in conn.execute("SELECT sku,model_id::text FROM atelier.units")}
-        customers = conn.execute("SELECT name,phone,email FROM atelier.customers LIMIT 6").fetchall()
+        customers = conn.execute("SELECT name,phone,email FROM atelier.customers LIMIT %s", (len(expected_customers) + 1,)).fetchall()
         receipts = {row[0] for row in conn.execute("SELECT receipt_reference FROM atelier.payment_receipts")}
-        expected = {"DEMO-" + kind.upper() for kind in SCENARIOS}
+        expected = {"DEMO-" + kind.upper() for kind in (LOCAL_SCENARIOS if expanded else SCENARIOS)}
+        if expanded:
+            expected.add("DEMO-LIMPIEZA-ESPECIAL-FIN")
         if (models == {MODEL_IDS[str(p["id"])] for p in products}
                 and units == {(f"AT-{p['id']:02}-{size}", MODEL_IDS[str(p["id"])]) for p in products for size in p["sizes"]}
-                and len(customers) == len(CUSTOMERS) and set(customers) == set(CUSTOMERS)
+                and len(customers) == len(expected_customers) and set(customers) == set(expected_customers)
                 and receipts == expected | {"DEMO-LIMPIEZA-FIN", "DEMO-LIQUIDACION-FIN"}):
             return True
     raise RuntimeError("Datos ajenos o muestra incompleta. Usa una base local de demostración nueva.")
@@ -146,10 +174,10 @@ def seed(passwords):
         if db != "atelier_lab_demo" or user != "app_runtime":
             raise RuntimeError("Destino inesperado")
         conn.execute("SELECT pg_advisory_lock(408272)")
-        if already_seeded(conn):
+        if already_seeded(conn, expanded=True):
             print("Demostración ya cargada.")
             return
-        populate(conn, passwords, today)
+        populate(conn, passwords, today, expanded=True)
         app = create_app(Settings(database_url=url, auth_secret=secrets.token_urlsafe(48),
                                   app_origin="https://atelier.test"))
         with TestClient(app, base_url="https://atelier.test/api/v1/") as client:
@@ -158,7 +186,7 @@ def seed(passwords):
             login.raise_for_status()
             client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
             try:
-                for i, kind in enumerate(SCENARIOS):
+                for i, kind in enumerate(LOCAL_SCENARIOS):
                     scenario(client, conn, today, i, kind)
             finally:
                 client.post("/auth/logout").raise_for_status()

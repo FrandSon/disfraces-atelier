@@ -29,7 +29,7 @@ export function CloseDrawer({onClick,children}:{onClick:()=>void;children:ReactN
  return <button type="button" className="secondary icon-action" title={label} aria-label={label} disabled={useContext(Busy)} onClick={request??onClick}><X aria-hidden="true"/></button>;
 }
 
-export function Drawer({label,onDismiss,children,resume=false,onSuspend}:{resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
+export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=false}:{compact?:boolean;resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
  const concealed=useContext(Concealed);
  const [pending,setPending]=useState(0),[confirm,setConfirm]=useState(false),[blocked,setBlocked]=useState(false);
  const [drafts]=useState(()=>new Map<symbol,{dirty:boolean;blocked:boolean}>());
@@ -102,7 +102,17 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend}:{resume
   };
  },[concealed]);
  useLayoutEffect(()=>{if(confirm)keep.current?.focus()},[confirm]);
- return <dialog data-resume={resume?true:undefined} ref={ref} className="drawer" aria-label={label} {...backdrop}
+ return <dialog data-resume={resume?true:undefined} ref={ref} className="drawer" data-compact={compact||undefined} aria-label={label} {...backdrop}
+  onKeyDown={event=>{
+   // A read-only compact dialog can have one tab stop; keep Tab on its visible controls.
+   if(!compact||event.key!=='Tab')return;
+   const controls=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]'))
+    .filter(control=>control.tabIndex>=0&&control.getClientRects().length>0&&!control.closest('[hidden],[inert]'));
+   const first=controls.at(0),last=controls.at(-1);
+   if(first&&last&&((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last))){
+    event.preventDefault();(event.shiftKey?last:first).focus();
+   }
+  }}
   onCancel={event=>{
    event.preventDefault();
    if(!event.isTrusted){latest.current.onDismiss();return}

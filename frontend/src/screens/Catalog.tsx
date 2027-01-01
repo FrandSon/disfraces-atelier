@@ -39,7 +39,7 @@ export function CatalogScreen({api,role,onTicket,activeView=true,route,onRoute,o
   const loaded=(next:CatalogChoice)=>view===next||visited.includes(next);
 
   return <section className="atelier-screen" aria-labelledby="catalog-title">
-    <div><p className="atelier-kicker">Operaciones del local</p><h1 id="catalog-title">{view==='visual'?'Catálogo visual · Inicio':view==='inventory'?'Inventario':view==='models'?'Modelos':'Clientes'}</h1><p>Consulta las prendas, su agenda y los datos mínimos de contacto.</p></div>
+    <h1 id="catalog-title">{view==='visual'?'Catálogo visual':view==='inventory'?'Inventario':view==='models'?'Modelos':'Clientes'}</h1>
     <Offline online={online}/>
     <div className="atelier-selector" role="group" aria-label="Apartados del catálogo">
       {([['inventory','Inventario'],['visual','Catálogo visual'],['models','Modelos'],['customers','Clientes']] as const).map(([value,label])=><button type="button" key={value} aria-pressed={view===value} onClick={()=>visit(value)}>{label}</button>)}
@@ -103,11 +103,11 @@ function Customers({api,online,activeView}:{api:ApiClient;online:boolean;activeV
       {query&&!page.data.items.some(c=>normalize(c.name).includes(normalize(query)))&&<p role="status">Sin coincidencias en los clientes cargados.</p>}
       <ul className="atelier-card-list directory customers">{page.data.items.filter(c=>normalize(c.name).includes(normalize(query))).map(c=><li className="atelier-record" key={c.id}><div className="atelier-record-top"><strong>{c.name}</strong><span>{c.masked_phone}</span></div><div className="atelier-actions"><button type="button" disabled={!online} className="atelier-secondary" aria-haspopup="dialog" aria-label={`Ver contacto de ${c.name}`} onClick={e=>{e.currentTarget.focus();void viewCustomer(c.id)}}>Ver contacto</button></div></li>)}</ul>
       <PageStatus page={page} online={online} more={query?'Buscar en los siguientes clientes':undefined} empty="Todavía no hay clientes registrados."/>
-      {contact&&online&&activeView&&<Drawer label="Contacto del cliente" onDismiss={()=>{generation.current++;setContact(null);setDetail(null);setDetailError(null);setDetailBusy(false)}}>
+      {contact&&online&&activeView&&<Drawer compact label="Contacto del cliente" onDismiss={()=>{generation.current++;setContact(null);setDetail(null);setDetailError(null);setDetailBusy(false)}}>
         <div className="atelier-record-top"><h2>Contacto del cliente</h2><CloseDrawer onClick={()=>{generation.current++;setContact(null);setDetail(null)}}>Ocultar contacto</CloseDrawer></div>
         {detailBusy&&<p role="status">Consultando contacto…</p>}<Notice error={detailError}/>
         {detailError&&<button type="button" disabled={detailBusy} onClick={()=>void viewCustomer(contact)}>Volver a consultar contacto</button>}
-        {detail&&<section className="atelier-record"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl></section>}
+        {detail&&<section className="contact-details"><h3>{detail.name}</h3><dl><div><dt>Teléfono</dt><dd>{detail.phone}</dd></div><div><dt>Correo</dt><dd>{detail.email??'No registrado'}</dd></div></dl></section>}
       </Drawer>}
     </article>
   </>;
@@ -161,8 +161,8 @@ function ModelEditor({model,api,online,onClose,onSaved}:{model:Model;api:ApiClie
       <Field label="Nombre" name="name" error={mutation.error}>{a=><input {...a} required maxLength={120} value={name} onChange={e=>{setName(e.target.value);setConfirmed(false)}}/>}</Field>
       <Field label="Categoría del modelo" name="category" error={mutation.error}>{a=><input {...a} required maxLength={80} value={category} onChange={e=>{setCategory(e.target.value);setConfirmed(false)}}/>}</Field>
       </div><Field label="Descripción del modelo" name="description" error={mutation.error}>{a=><textarea {...a} maxLength={1000} value={description} onChange={e=>{setDescription(e.target.value);setConfirmed(false)}}/>}</Field>
-      <label className="atelier-check"><input type="checkbox" checked={active} onChange={e=>{setActive(e.target.checked);setConfirmed(false);}}/>Modelo activo</label>
-      <p>Desactivar impide nuevas asignaciones. No borra el historial.</p>
+      <div className="model-status"><label className="atelier-check"><input type="checkbox" checked={active} aria-describedby="model-active-hint" onChange={e=>{setActive(e.target.checked);setConfirmed(false);}}/>Modelo activo</label>
+       <p id="model-active-hint">Desactivar impide nuevas asignaciones. Se conserva el historial.</p></div>
       <label className="atelier-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} required/>Confirmo estos cambios.</label>
       <div className="atelier-actions"><button disabled={!confirmed} type="submit">Guardar modelo</button></div>
     </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
