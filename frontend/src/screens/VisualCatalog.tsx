@@ -4,6 +4,7 @@ import {Gallery,PhotoSlide,usePhotoSelection,normalize,photoViews} from './Galle
 import {type Model,PageStatus,useModelOptions} from './catalogShared';
 import type {BrowseContext} from '../workspaceNavigation';
 import photoTags from './demoPhotoTags.json';
+import {usePhotoSwipe} from './photoSwipe';
 
 // Etiqueta ilustrativa del laboratorio. No usar en consultas ni para autorizar.
 const photos=new Map(Object.entries(photoTags));
@@ -15,23 +16,21 @@ function CatalogCard({model,onOpen}:{model:Model;onOpen:()=>void}){
  const {slide,advance,loaded,cancel}=usePhotoSelection(views.length);
  const {index}=slide;
  const current=views[index]??views[0];
- const touch=useRef<{x:number;y:number}|null>(null),swiped=useRef(false);
+ const swipe=usePhotoSwipe(views.length,slide.phase==='still'&&(!slide.failed||slide.presented!==undefined),advance);
  return <article className="catalog-card">
   {current?<div className="catalog-photo">
-   <PhotoSlide views={views} name={model.name} slide={slide} onLoaded={loaded} onCancel={cancel}/>
+   <PhotoSlide views={views} name={model.name} slide={slide} onLoaded={loaded} onCancel={cancel} swipe={swipe}/>
    {views.length>1&&<div className="photo-navigation">
     <button type="button" className="secondary photo-control prev" aria-label={'Foto anterior de '+model.name} onClick={()=>advance(-1)}><ChevronLeft aria-hidden="true"/></button>
     <span className="photo-indicators" aria-hidden="true">{views.map((view,i)=><i key={view.id} data-current={i===index}/>)}</span>
     <button type="button" className="secondary photo-control next" aria-label={'Foto siguiente de '+model.name} onClick={()=>advance(1)}><ChevronRight aria-hidden="true"/></button>
-    <span className="sr-only" role="status">Foto {index+1} de {views.length} · {current.label}</span>
+    <span className="sr-only" role="status">Foto {index+1} de {views.length} · {current.label}{slide.failed?' · No se pudo cargar.':''}</span>
    </div>}
   </div>:<div className="catalog-photo"><div className="catalog-placeholder"><ImageOff aria-hidden="true"/><span>Sin fotografía</span></div></div>}
   <div className="catalog-copy"><small>{model.category} · {model.active?'Activo':'Inactivo'}</small><h2>{model.name}</h2><p>{model.description}</p></div>
   <button className="card-open secondary" type="button" aria-label={'Ver modelo '+model.name} data-model-id={model.id}
-   onPointerDown={e=>{swiped.current=false;if(e.pointerType==='touch'&&e.isPrimary&&views.length>1)touch.current={x:e.clientX,y:e.clientY}}}
-   onPointerCancel={()=>{touch.current=null;swiped.current=false}}
-   onPointerUp={e=>{const start=touch.current;touch.current=null;if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5){swiped.current=true;advance(dx<0?1:-1)}}}
-   onClick={e=>{if(swiped.current&&e.detail!==0){swiped.current=false;return}onOpen()}}
+   {...swipe.handlers}
+   onClick={e=>{if(!swipe.suppressPointerClick(e.detail))onOpen()}}
    onKeyDown={e=>{if(views.length>1&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();advance(e.key==='ArrowLeft'?-1:1)}}}/>
  </article>;
 }

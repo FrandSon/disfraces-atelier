@@ -37,14 +37,14 @@ test('navegación compacta, retorno del foco y filtros móviles',async({page})=>
   expect((await page.locator('.staff').boundingBox())!.height).toBeLessThanOrEqual(58);
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
   await expect(nav).toBeVisible();
-  const more=nav.getByRole('button',{name:'Más',exact:true});
-  await more.click();
-  const sheet=page.getByRole('dialog',{name:'Más opciones'});
-  await expect(sheet).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(more).toBeFocused();
-  await expect(sheet).toHaveCount(0);
+  await expect(nav.getByRole('button',{name:'Más',exact:true})).toHaveCount(0);
+  const password=nav.getByRole('button',{name:'Cambiar contraseña',exact:true});
+  await password.click();
+  await expect(page.getByRole('heading',{name:'Cambiar contraseña',exact:true})).toBeFocused();
+  await expect(page.getByRole('checkbox',{name:'Mantener navegación visible'})).toBeVisible();
+  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
   await expect(nav).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Inventario',exact:true})).toBeFocused();
  });
  await test.step('el listado móvil es visible antes de abrir los filtros y conserva criterios',async()=>{
   await page.setViewportSize({width:390,height:844});

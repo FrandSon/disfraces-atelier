@@ -1,6 +1,6 @@
 import {Brand} from './Brand';
 import {Concealed} from './screens/Drawer';
-import {DesktopNavigation,MobileNavigation,NavigationToggle,LogoutButton} from './WorkspaceNavControls';
+import {DesktopNavigation,MobileNavigation,NavigationToggle,LogoutButton,NavigationPreference} from './WorkspaceNavControls';
 import {useDialogBackdrop,useDialogHistory} from './screens/dialogBackdrop';
 import {RefreshCw} from 'lucide-react';
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
@@ -225,7 +225,7 @@ export default function App(){
   {loading?<main id="main"><p role="status">Verificando sesión…</p></main>:!session?<main id="main" className="entry"><Login api={api} offline={offline} onLogin={accept}/></main>:<main id="main" className="workspace">
     {logoutBusy&&<p role="status">Cerrando sesión y protegiendo los datos de este dispositivo…</p>}
     {!logoutBusy&&checking&&<section className="panel" role="status"><h1>Sesión protegida</h1><p>Confirma la conexión antes de volver a mostrar datos privados.</p><button type="button" disabled={offline} onClick={()=>void revalidate()}>Verificar sesión</button></section>}
-    {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onBusyChange={busy=>{setPasswordPending(busy);setChangeBusy(busy)}} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={backFromPassword}>Cancelar</button>}</div>}
+    {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onBusyChange={busy=>{setPasswordPending(busy);setChangeBusy(busy)}} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={backFromPassword}>Cancelar</button>}{compact&&session.role==='empleado'&&!session.must_reset&&<section className="panel navigation-preferences" aria-labelledby="navigation-preferences-heading"><h2 id="navigation-preferences-heading">Preferencias de navegación</h2><NavigationPreference pinned={navigationPinned} onPinned={setNavigationPinned} disabled={changeBusy}/></section>}</div>}
     <div className="staff-layout" data-desktop-open={!compact&&expanded} ref={privateArea} hidden={!canNavigate}>
     {!compact&&canNavigate&&<DesktopNavigation expanded={expanded} view={view} role={session.role} username={session.username} offline={offline} logoutBusy={logoutBusy} onNavigate={setView} onPassword={requestPassword} onLogout={()=>void logout()}/>}
 

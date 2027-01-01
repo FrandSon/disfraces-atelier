@@ -46,13 +46,34 @@ test('T1: una línea, acceso mediante teclado y selección visible al regresar',
  expect(geometry.scrollWidth,JSON.stringify(geometry)).toBeLessThanOrEqual(geometry.width);
  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
  expect(results.violations).toEqual([]);
+ const brand=page.getByRole('button',{name:'Atelier · Inicio'});
+ if(page.viewportSize()!.width>=1024)await watchStroke(page,'button.brand-home .brand svg path');
+ await brand.hover();
+ if(page.viewportSize()!.width>=1024)await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
+ await expect(brand).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+ await brand.focus();
+ await expect(brand).toBeFocused();
+ await page.keyboard.press('Enter');
+ await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toBeVisible();
+ if(page.viewportSize()!.width>=1024){
+  const menu=page.getByRole('button',{name:'Menú principal'});
+  const menuPath=menu.locator('svg.navigation-toggle-icon path').first();
+  await watchStroke(page,'svg.navigation-toggle-icon path:first-of-type');
+  await menu.hover();
+  await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded','true');
+  await expect.poll(()=>menuPath.evaluate(el=>getComputedStyle(el).strokeDasharray)).toBe('none');
+  await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded','false');
+ }
 });
 
 type TraceWindow=Window&{strokeMotion?:number[]};
 async function watchStroke(page:Page,selector:string){
  await page.evaluate(selector=>{
   const values:number[]=[];(window as TraceWindow).strokeMotion=values;
-  const until=performance.now()+1000;
+  const until=performance.now()+1400;
   function sample(){
    document.querySelectorAll(selector).forEach(shape=>{
     const style=getComputedStyle(shape);
@@ -107,4 +128,78 @@ test('trazo SVG perceptible en cambio de icono, terminado y desactivado según p
  await expect(hide).toBeVisible();
  await page.waitForTimeout(350);
  expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
+});
+
+test('SVG: ratón vuelve a trazar dos veces en cada entrada, sin bucle ni falsos cambios',async({page})=>{
+ test.skip(page.viewportSize()!.width<1024,'Interacción de ratón de escritorio');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto('/');
+ const control=page.getByRole('button',{name:'Comprobar conexión'});
+ const selector='.health-panel button svg path:first-of-type';
+ const shape=page.locator(selector);
+ await expect(control).toBeVisible();
+ // Let the initial presentation settle independently of any hover.
+ await page.waitForTimeout(1100);
+ await page.mouse.move(1,1);
+ await watchStroke(page,selector);
+ await control.hover();
+ const timing=()=>shape.evaluate(el=>el.getAnimations().map(animation=>animation.effect?.getTiming()).find(value=>value&&value.iterations===2)??null);
+ await expect.poll(timing).not.toBeNull();
+ const actual=await timing();
+ expect(Number(actual!.duration)).toBeGreaterThanOrEqual(420);
+ expect(Number(actual!.duration)).toBeLessThanOrEqual(480);
+ await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
+ await expect.poll(()=>shape.evaluate(el=>getComputedStyle(el).strokeDasharray)).toBe('none');
+ const frames=await page.evaluate(()=>(window as TraceWindow).strokeMotion??[]);
+ const peak=Math.max(...frames);
+ // A second visible rise after the first stroke had reached its end is
+ // stronger evidence than inspecting an animation iteration count alone.
+ expect(frames.some((value,index)=>index>0&&value>peak*.50&&frames[index-1]!<peak*.30)).toBe(true);
+ await watchStroke(page,selector);
+ // Boundary remains the same button even when pointer crosses its children.
+ await control.hover({position:{x:8,y:8}});
+ await page.waitForTimeout(1050);
+ expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
+ await page.mouse.move(1,1);
+ await watchStroke(page,selector);
+ await control.hover();
+ await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
+ // Rapid intentional exit/reentry while still drawing restarts just one
+ // sequence, never stacks two stroke effects on this geometry.
+ await page.mouse.move(1,1);
+ await control.hover();
+ const active=await shape.evaluate(el=>el.getAnimations().filter(a=>a.playState==='running'&&a.effect?.getTiming().iterations===2).length);
+ expect(active).toBe(1);
+ // A preference change during a running trace cancels it immediately.
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect.poll(()=>shape.evaluate(el=>getComputedStyle(el).strokeDasharray)).toBe('none');
+ await page.mouse.move(1,1);
+ await watchStroke(page,selector);
+ await control.hover();
+ await page.waitForTimeout(350);
+ expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
+ await page.emulateMedia({reducedMotion:'no-preference',forcedColors:'active'});
+ await page.mouse.move(1,1);
+ await watchStroke(page,selector);
+ await control.hover();
+ await page.waitForTimeout(350);
+ expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
+});
+
+test('SVG: un contacto táctil cancelado no simula hover de ratón',async({page})=>{
+ test.skip(page.viewportSize()!.width>=1024,'Emulación táctil móvil');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto('/');
+ const control=page.getByRole('button',{name:'Comprobar conexión'});
+ await expect(control).toBeVisible();
+ await page.waitForTimeout(1100);
+ const cdp=await page.context().newCDPSession(page);
+ await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+ const box=(await control.boundingBox())!;
+ await watchStroke(page,'.health-panel button svg path:first-of-type');
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+ await page.waitForTimeout(350);
+ expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
+ await cdp.detach();
 });

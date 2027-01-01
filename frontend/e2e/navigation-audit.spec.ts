@@ -125,7 +125,7 @@ test('el panel de escritorio no reserva espacio al cerrarse y el foco cruza modo
  const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
  test.skip(!username||!password,'Laboratorio PostgreSQL aislado');
  await page.goto('/');
- await page.getByLabel('Usuario').fill(username!);
+ await page.getByLabel('Usuario').fill(username!+'-admin');
  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
  await page.emulateMedia({reducedMotion:'reduce'});

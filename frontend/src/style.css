@@ -290,7 +290,7 @@ main.workspace{padding-bottom:env(safe-area-inset-bottom)}
 }
 
 button.brand-home{background:transparent;color:var(--at-primary);border:1px solid transparent;border-radius:8px;min-height:44px;padding:.25rem .45rem;flex:0 0 auto}
-button.brand-home.secondary:not(:disabled):hover{background:var(--at-accent)}
+button.brand-home.secondary:not(:disabled):hover,button.brand-home.secondary:not(:disabled):active{background:transparent;border-color:transparent;box-shadow:none;transform:none}
 button.brand-home:focus-visible{outline:3px solid var(--at-ink);outline-offset:3px}
 /* Accessible stretched card target, with independent carousel controls. */
 .products .catalog-card{position:relative;isolation:isolate;overflow:visible}

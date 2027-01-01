@@ -1,4 +1,4 @@
-import {openNavigation,openMore,signOut} from './navigation';
+import {openNavigation,openPassword,signOut} from './navigation';
 import {expect,test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -33,9 +33,12 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
   await menu.click();await expect(page.getByRole('navigation')).toHaveCount(0);
   await menu.click();await expect(page.getByRole('navigation')).toBeVisible();
  }else{
-  const sheet=await openMore(page);await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);await expect(page.getByRole('button',{name:'Más',exact:true})).toBeFocused();
+  await expect(page.getByRole('button',{name:'Más',exact:true})).toHaveCount(0);
+  await openPassword(page);
+  await expect(page.getByRole('heading',{name:'Cambiar contraseña',exact:true})).toBeFocused();
+  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
   await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toBeFocused();
  }
  await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}).click();
  const open=page.getByRole('button',{name:'Nueva unidad'});

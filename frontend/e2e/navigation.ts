@@ -3,10 +3,10 @@ import {expect,type Locator,type Page} from '@playwright/test';
 const mainNav=(page:Page)=>page.getByRole('navigation',{name:'Navegación principal'});
 export async function openNavigation(page:Page){
  const trigger=page.getByRole('button',{name:'Menú principal'});
- const reveal=page.getByRole('button',{name:'Mostrar navegación'});
+ const top=page.getByRole('button',{name:'Volver al inicio de la página'});
  await expect(page.getByRole('button',{name:'Atelier · Inicio'})).toBeVisible();
  if(await trigger.isVisible()&&await trigger.getAttribute('aria-expanded')==='false')await trigger.click();
- if(await reveal.isVisible())await reveal.click();
+ if(!await mainNav(page).isVisible()&&await top.isVisible())await top.click();
  await expect(mainNav(page)).toBeVisible();
 }
 export async function openMore(page:Page){

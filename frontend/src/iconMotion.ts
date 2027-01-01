@@ -1,9 +1,11 @@
 // Draw real SVG geometry, rather than fading a whole button or its label.
 // One shared intersection/mutation observer limits work to visible icons;
 // hidden/reduced-motion/forced-color situations always retain static strokes.
-const icons='svg[aria-hidden="true"]:not(.feedback-mark):not([data-icon-static])';
+const hoverOnly='svg.navigation-toggle-icon[aria-hidden="true"][data-icon-static]';
+const icons='svg[aria-hidden="true"]:not([data-icon-static]),'+hoverOnly;
 const geometry='path,line,polyline,polygon,rect,circle,ellipse';
-const traceDuration=300;
+const traceDuration=460,traceIterations=2;
+type TraceTrigger='entry'|'action'|'hover';
 
 // A label retained only for assistive technology must not justify a deeper
 // trace of an otherwise icon-only control (e.g. compact header sign-out).
@@ -32,12 +34,13 @@ export function installIconMotion(root:HTMLElement){
  if(typeof IntersectionObserver==='undefined'||typeof MutationObserver==='undefined'||typeof SVGGeometryElement==='undefined'||!window.matchMedia)return ()=>{};
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
  const forced=window.matchMedia('(forced-colors: active)');
+ const mouseHover=window.matchMedia('(any-hover: hover) and (any-pointer: fine)');
  const observed=new Set<SVGSVGElement>(),visible=new Set<SVGSVGElement>();
  const played=new WeakSet<SVGSVGElement>(),lastPlay=new WeakMap<SVGSVGElement,number>();
  const running=new Map<SVGSVGElement,Animation[]>();
  const allowed=()=>!reduced.matches&&!forced.matches&&!document.hidden;
  function isIcon(element:Element):element is SVGSVGElement{
-  return element instanceof SVGSVGElement&&element.matches(icons)&&!element.closest('[data-icon-static]');
+  return element instanceof SVGSVGElement&&element.matches(icons)&&(!element.closest('[data-icon-static]')||element.matches(hoverOnly));
  }
  function visit(node:Node,callback:(svg:SVGSVGElement)=>void){
   if(!(node instanceof Element))return;
@@ -48,16 +51,27 @@ export function installIconMotion(root:HTMLElement){
   running.get(icon)?.forEach(animation=>animation.cancel());
   running.delete(icon);
  }
- function play(icon:SVGSVGElement,force=false){
-  if(!allowed()||!icon.isConnected||(!visible.has(icon)&&!force)||icon.closest('[hidden],[inert],[data-icon-static]'))return;
+ function play(icon:SVGSVGElement,trigger:TraceTrigger='entry'){
+  // The menu icon has its own purposeful hamburger↔arrow morph. It can
+  // trace on real hover, but clicking/state changes cancel the trace and
+  // never launch a competing stroke effect during the morph.
+  if(icon.matches(hoverOnly)&&trigger!=='hover'){
+   if(trigger==='action')stop(icon);
+   return;
+  }
+  if(!allowed()||!icon.isConnected||(!visible.has(icon)&&trigger==='entry')||icon.closest('[hidden],[inert]'))return;
   const now=performance.now();
-  if((played.has(icon)&&!force)||(lastPlay.has(icon)&&now-lastPlay.get(icon)!<traceDuration+40))return;
+  if(trigger==='entry'&&played.has(icon))return;
+  // A click and its aria change describe one interaction. Don't stack or
+  // retrigger a trace already running. A new intentional hover boundary,
+  // however, always restarts a finite sequence (even after quick reentry).
+  if(trigger==='action'&&(running.has(icon)||(lastPlay.has(icon)&&now-lastPlay.get(icon)!<80)))return;
   const bounds=icon.getBoundingClientRect();
   if(!bounds.width||!bounds.height||bounds.bottom<=0||bounds.right<=0||bounds.top>=innerHeight||bounds.left>=innerWidth||getComputedStyle(icon).visibility!=='visible')return;
   stop(icon); // Bound concurrent effects even if a slow compositor overruns the debounce.
   const animations:Animation[]=[];
-  // Icons without a visible text label retain at least 72% of each outline.
-  // Longer labeled/logo paths may trace a more perceptible final segment.
+  // Icon-only controls retain at least 76% of every outline at all times;
+  // labeled controls can trace the final 36% without fading any text.
   const labeled=hasVisibleLabel(icon.closest('button')??icon.closest('.brand'));
   icon.querySelectorAll(geometry).forEach(element=>{
    if(!(element instanceof SVGGeometryElement)||typeof element.animate!=='function')return;
@@ -66,9 +80,9 @@ export function installIconMotion(root:HTMLElement){
    try{
     const length=Number(element.getAttribute('pathLength'))||element.getTotalLength();
     if(!Number.isFinite(length)||length<=0)return;
-    const dash=String(length),offset=String(length*(labeled ? .48 : .28));
+    const dash=String(length),offset=String(length*(labeled ? .36 : .24));
     const animation=element.animate([{strokeDasharray:dash,strokeDashoffset:offset},{strokeDasharray:dash,strokeDashoffset:'0'}],{
-     duration:traceDuration,easing:'cubic-bezier(.2,.7,.25,1)',fill:'none'
+     duration:traceDuration,iterations:traceIterations,easing:'cubic-bezier(.2,.7,.25,1)',fill:'none'
     });
     animations.push(animation);
    }catch{/* Unsupported SVG geometry stays fully drawn. */}
@@ -107,23 +121,35 @@ export function installIconMotion(root:HTMLElement){
     record.addedNodes.forEach(node=>visit(node,observe));
    }else if(record.target instanceof Element){
     if(record.attributeName==='hidden'||record.attributeName==='inert')hidden(record.target);
-    else if(record.attributeName!=='aria-current'||record.target.getAttribute('aria-current')==='page')visit(record.target,icon=>play(icon,true));
+    else if(record.attributeName!=='aria-current'||record.target.getAttribute('aria-current')==='page')visit(record.target,icon=>play(icon,'action'));
    }
   }
  });
  function click(event:Event){
-  if(event.target instanceof Element){const control=event.target.closest('button:not(:disabled)');if(control)visit(control,icon=>play(icon,true))}
+  if(event.target instanceof Element){const control=event.target.closest('button:not(:disabled)');if(control)visit(control,icon=>play(icon,'action'))}
+ }
+
+ // One delegated mouse boundary, not pointermove/mouseover loops. The
+ // decorated button is stable even when its internal SVG paths redraw; the
+ // three standalone icon wrappers are stable text/graphic containers too.
+ function hover(event:PointerEvent){
+  if(!event.isTrusted||event.pointerType!=='mouse'||!mouseHover.matches||!allowed()||!(event.target instanceof Element))return;
+  const control=event.target.closest('button');
+  if(control?.hasAttribute('disabled'))return;
+  const boundary=control??event.target.closest('.brand,.catalog-placeholder,.feedback-with-icon')??event.target.closest(icons);
+  if(!boundary||!root.contains(boundary)||(event.relatedTarget instanceof Node&&boundary.contains(event.relatedTarget)))return;
+  visit(boundary,icon=>play(icon,'hover'));
  }
  function stopAll(){running.forEach((_animations,icon)=>stop(icon))}
  function preference(){if(!allowed())stopAll()}
  visit(root,observe);
  mutation.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','inert','aria-expanded','aria-current','aria-pressed','aria-busy']});
- root.addEventListener('click',click);
+ root.addEventListener('click',click);root.addEventListener('pointerover',hover);
  reduced.addEventListener('change',preference);forced.addEventListener('change',preference);
  document.addEventListener('visibilitychange',preference);window.addEventListener('pagehide',stopAll);
  return ()=>{
   stopAll();intersection.disconnect();mutation.disconnect();observed.clear();visible.clear();
-  root.removeEventListener('click',click);reduced.removeEventListener('change',preference);forced.removeEventListener('change',preference);
+  root.removeEventListener('click',click);root.removeEventListener('pointerover',hover);reduced.removeEventListener('change',preference);forced.removeEventListener('change',preference);
   document.removeEventListener('visibilitychange',preference);window.removeEventListener('pagehide',stopAll);
  };
 }

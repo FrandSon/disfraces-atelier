@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,cleanup,within} from '@testing-library/react';
+import {render,screen,fireEvent,cleanup,within,waitFor} from '@testing-library/react';
 import {afterEach,expect,test,vi} from 'vitest';
 import App from './App';
 
@@ -40,4 +40,50 @@ test('el móvil muestra tres destinos y Más sin menú superior ni contraseña e
  fireEvent.click(nav.getByRole('button',{name:'Tickets'}));
  expect(await screen.findByRole('heading',{name:'Tickets de alquiler'})).toBeTruthy();
  expect(nav.getByRole('button',{name:'Tickets'}).getAttribute('aria-current')).toBe('page');
+});
+
+test('el empleado abre contraseña directamente y conserva preferencia de navegación fuera del formulario',async()=>{
+ session(true,'empleado');
+ const nav=within(await screen.findByRole('navigation',{name:'Navegación principal'}));
+ expect(nav.queryByRole('button',{name:'Más'})).toBeNull();
+ const password=nav.getByRole('button',{name:'Cambiar contraseña'});
+ expect(password.textContent).toBe('Contraseña');
+ expect((password as HTMLButtonElement).disabled).toBe(false);
+ fireEvent.click(password);
+ expect(await screen.findByRole('heading',{name:'Cambiar contraseña'})).toBeTruthy();
+ const preference=screen.getByRole('checkbox',{name:'Mantener navegación visible'});
+ expect(preference.closest('form')).toBeNull();
+ fireEvent.click(preference);
+ expect((preference as HTMLInputElement).checked).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'Cancelar'}));
+ expect(await screen.findByRole('navigation',{name:'Navegación principal'})).toBeTruthy();
+});
+
+test('la flecha sustituye el botón textual sólo tras desplazar suficiente contenido',async()=>{
+ session(true,'administrador');
+ const label='Volver al inicio de la página';
+ await screen.findByRole('navigation',{name:'Navegación principal'});
+ const heading=screen.getByRole('heading',{name:'Catálogo visual'});
+ await waitFor(()=>expect(document.activeElement).toBe(heading));
+ expect(screen.queryByRole('button',{name:label})).toBeNull();
+ const scroll=vi.fn();vi.stubGlobal('scrollTo',scroll);
+ vi.stubGlobal('scrollY',100);fireEvent.wheel(window,{deltaY:100});fireEvent.scroll(window);
+ vi.stubGlobal('scrollY',650);fireEvent.wheel(window,{deltaY:550});fireEvent.scroll(window);
+ const arrow=await screen.findByRole('button',{name:label});
+ expect(screen.queryByRole('button',{name:'Mostrar navegación'})).toBeNull();
+ expect(screen.queryByRole('navigation',{name:'Navegación principal'})).toBeNull();
+ fireEvent.click(arrow);
+ expect(scroll).toHaveBeenCalledWith({top:0,behavior:'smooth'});
+ expect(await screen.findByRole('navigation',{name:'Navegación principal'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Catálogo visual'})).toBe(document.activeElement);
+});
+
+test('la acción directa de contraseña del empleado queda bloqueada sin conexión',async()=>{
+ session(true,'empleado');
+ const nav=within(await screen.findByRole('navigation',{name:'Navegación principal'}));
+ const password=nav.getByRole('button',{name:'Cambiar contraseña'});
+ fireEvent(window,new Event('offline'));
+ expect((password as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(password);
+ expect(screen.queryByRole('heading',{name:'Cambiar contraseña'})).toBeNull();
 });

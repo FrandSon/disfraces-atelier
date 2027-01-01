@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Shirt,Tickets,Undo2,ChartColumn,Settings,Ellipsis,ChevronUp,KeyRound,LogOut} from 'lucide-react';
+import {Shirt,Tickets,Undo2,ChartColumn,Settings,Ellipsis,KeyRound,LogOut} from 'lucide-react';
 import type {Role} from './api';
 import type {View} from './workspaceNavigation';
 import {Drawer,CloseDrawer} from './screens/Drawer';
@@ -21,8 +21,14 @@ export function NavigationToggle({expanded,onToggle}:{expanded:boolean;onToggle:
 export function LogoutButton({busy,disabled=false,onLogout}:{busy:boolean;disabled?:boolean;onLogout:()=>void}){
  return <button type="button" className="secondary" disabled={disabled||busy} onClick={onLogout}><LogOut aria-hidden="true"/><span>{busy?'Cerrando sesión…':'Cerrar sesión'}</span></button>;
 }
-function AccountPassword({offline,onPassword}:{offline:boolean;onPassword:()=>void}){
- return <button type="button" className="secondary" disabled={offline} onClick={onPassword}><KeyRound aria-hidden="true"/><span>Cambiar contraseña</span></button>;
+function AccountPassword({offline,onPassword,compact=false}:{offline:boolean;onPassword:()=>void;compact?:boolean}){
+ return <button type="button" className="secondary" aria-label="Cambiar contraseña" disabled={offline} onClick={onPassword}><KeyRound aria-hidden="true"/><span>{compact?'Contraseña':'Cambiar contraseña'}</span></button>;
+}
+export function NavigationPreference({pinned,onPinned,disabled=false}:{pinned:boolean;onPinned:(value:boolean)=>void;disabled?:boolean}){
+ return <>
+  <label className="keep-navigation"><input type="checkbox" checked={pinned} disabled={disabled} onChange={e=>onPinned(e.currentTarget.checked)}/> Mantener navegación visible</label>
+  <p className="local-date">Si está desactivada, la barra puede ocultarse al bajar y reaparece al subir o volver al inicio de la página.</p>
+ </>;
 }
 export function DesktopNavigation({expanded,view,role,username,offline,onNavigate,onPassword,onLogout,logoutBusy}:NavigationProps&{expanded:boolean}){
  const items=role==='administrador'?destinations:destinations.slice(0,3);
@@ -38,17 +44,30 @@ export function DesktopNavigation({expanded,view,role,username,offline,onNavigat
  </aside>;
 }
 const isEditable=(node:Element|null)=>node instanceof HTMLElement&&node.matches('input,textarea,select,[contenteditable="true"]');
+const topThreshold=()=>Math.max(220,Math.min(480,window.innerHeight*.45));
+function focusPageStart(){
+ const heading=document.querySelector<HTMLElement>('.workspace [data-active-view="true"] h1')??document.getElementById('main');
+ if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
+}
 
 export function MobileNavigation({view,role,username,offline,onNavigate,onPassword,routeKey,pinned,onPinned}:Omit<NavigationProps,'logoutBusy'|'onLogout'>&{routeKey:string;pinned:boolean;onPinned:(pinned:boolean)=>void}){
  const [visible,setVisible]=useState(true),[more,setMore]=useState(false),[keyboardOpen,setKeyboardOpen]=useState(false);
- const bar=useRef<HTMLElement>(null);
- const manualReveal=useRef(false),revealFrame=useRef<number|undefined>(undefined);
+ const [showTop,setShowTop]=useState(()=>window.scrollY>=topThreshold());
+ const bar=useRef<HTMLElement>(null),topControl=useRef<HTMLButtonElement>(null);
+ const recoverFocus=useRef(false);
  const currentVisible=useRef(true);
- const reveal=()=>{
-  if(document.activeElement instanceof HTMLElement&&document.activeElement.closest('.mobile-nav-reveal'))manualReveal.current=true;
-  setVisible(true);
- };
+ const reveal=()=>setVisible(true);
  useEffect(()=>{currentVisible.current=visible},[visible]);
+ useEffect(()=>{
+  if(showTop||!visible||!recoverFocus.current)return;
+  recoverFocus.current=false;
+  const frame=requestAnimationFrame(()=>{
+   if(document.activeElement===document.body||document.activeElement===topControl.current){
+    (bar.current?.querySelector<HTMLButtonElement>('button.selected')??bar.current?.querySelector<HTMLButtonElement>('button'))?.focus({preventScroll:true});
+   }
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[showTop,visible]);
  // ResizeObserver records the actual fixed navigation height, including user
  // text scaling and safe area. Do not change the reserve when auto-hiding:
  // doing so would shift page content or trigger another scroll.
@@ -63,13 +82,6 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
  },[]);
  useEffect(()=>{reveal()},[routeKey,pinned]);
  useEffect(()=>{
-  if(manualReveal.current&&visible){
-   manualReveal.current=false;
-   revealFrame.current=requestAnimationFrame(()=>{(bar.current?.querySelector<HTMLButtonElement>('button.selected')??bar.current?.querySelector<HTMLButtonElement>('button'))?.focus()});
-   return()=>{if(revealFrame.current!==undefined)cancelAnimationFrame(revealFrame.current)};
-  }
- },[visible]);
- useEffect(()=>{
   const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const short=window.matchMedia?.('(max-height: 32rem)');
   let lastY=Math.max(0,window.scrollY),down=0,up=0,lastGesture=-Infinity,keyMode=false,frame=0;
@@ -80,11 +92,22 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
    }
    keyMode=false;lastGesture=performance.now();
   };
-  const keyboard=(event:KeyboardEvent)=>{keyMode=true;if(event.target instanceof HTMLElement&&event.target.closest('.mobile-nav-reveal'))return;reveal()};
+  const keyboard=()=>{keyMode=true;reveal()};
   const revealIfRestricted=()=>{if(pinned||reduce?.matches||short?.matches){reveal();down=up=0}};
+  const resized=()=>{
+   const canReturn=window.scrollY>=topThreshold();
+   if(!canReturn&&document.activeElement===topControl.current){recoverFocus.current=true;reveal()};
+   setShowTop(canReturn);if(!canReturn)reveal();
+   lastY=Math.max(0,window.scrollY);down=up=0;
+  };
   const scroll=()=>{
    const now=Math.max(0,window.scrollY),delta=now-lastY;lastY=now;
-   if(now<16||pinned||more||keyboardOpen||reduce?.matches||short?.matches||keyMode||isEditable(document.activeElement)||document.querySelector('dialog[open]')){
+   const canReturn=now>=topThreshold();
+   // A hidden bar always has a separate, operable alternative to gestures.
+   // Retain useful focus when manual scrolling removes the return control.
+   if(!canReturn&&document.activeElement===topControl.current){recoverFocus.current=true;reveal()};
+   setShowTop(canReturn);
+   if(!canReturn||pinned||more||keyboardOpen||reduce?.matches||short?.matches||keyMode||isEditable(document.activeElement)||document.querySelector('dialog[open]')){
     reveal();down=up=0;return;
    }
    if(!delta)return;
@@ -102,16 +125,19 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
    // the first line of defense and this corrects browsers that ignore it on focus.
    cancelAnimationFrame(frame);
    frame=requestAnimationFrame(()=>{
-    if(!target.isConnected||document.activeElement!==target||!currentVisible.current||!bar.current)return;
-    const rect=target.getBoundingClientRect(),limit=bar.current.getBoundingClientRect().top-8;
+    if(!target.isConnected||document.activeElement!==target||!bar.current)return;
+    if(target===topControl.current)return;
+    const rect=target.getBoundingClientRect();if(!rect.width||!rect.height)return;let limit=currentVisible.current?bar.current.getBoundingClientRect().top-8:window.innerHeight;
+    const arrow=topControl.current?.getBoundingClientRect();
+    if(arrow&&rect.left<arrow.right&&rect.right>arrow.left&&rect.top<arrow.bottom)limit=Math.min(limit,arrow.top-8);
     if(rect.bottom>limit&&rect.top<window.innerHeight){window.scrollBy(0,rect.bottom-limit)}
    });
   };
   window.addEventListener('wheel',gesture,{passive:true});window.addEventListener('touchmove',gesture,{passive:true});window.addEventListener('pointerdown',gesture,{passive:true});
-  window.addEventListener('keydown',keyboard);window.addEventListener('scroll',scroll,{passive:true});document.addEventListener('focusin',focus);
+  window.addEventListener('keydown',keyboard);window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',resized);document.addEventListener('focusin',focus);
   reduce?.addEventListener('change',revealIfRestricted);short?.addEventListener('change',revealIfRestricted);
-  revealIfRestricted();
-  return()=>{window.removeEventListener('wheel',gesture);window.removeEventListener('touchmove',gesture);window.removeEventListener('pointerdown',gesture);window.removeEventListener('keydown',keyboard);window.removeEventListener('scroll',scroll);document.removeEventListener('focusin',focus);reduce?.removeEventListener('change',revealIfRestricted);short?.removeEventListener('change',revealIfRestricted);cancelAnimationFrame(frame)};
+  revealIfRestricted();resized();
+  return()=>{window.removeEventListener('wheel',gesture);window.removeEventListener('touchmove',gesture);window.removeEventListener('pointerdown',gesture);window.removeEventListener('keydown',keyboard);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',resized);document.removeEventListener('focusin',focus);reduce?.removeEventListener('change',revealIfRestricted);short?.removeEventListener('change',revealIfRestricted);cancelAnimationFrame(frame)};
  },[routeKey,pinned,more,keyboardOpen]);
  useEffect(()=>{
   const viewport=window.visualViewport;
@@ -120,16 +146,20 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
   viewport.addEventListener('resize',resize);document.addEventListener('focusin',resize);document.addEventListener('focusout',resize);
   return()=>{viewport.removeEventListener('resize',resize);document.removeEventListener('focusin',resize);document.removeEventListener('focusout',resize)};
  },[]);
- const show=()=>{manualReveal.current=true;reveal()};
+ const returnToTop=()=>{
+  reveal();focusPageStart();
+  const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({top:0,behavior:reduced?'instant':'smooth'});
+ };
  const choose=(next:View)=>{reveal();setMore(false);onNavigate(next)};
  return <div className="mobile-nav-shell" data-nav-visible={visible} data-keyboard-open={keyboardOpen}>
-  {!visible&&<button type="button" className="secondary mobile-nav-reveal" aria-expanded={false} aria-controls="navigation" onClick={show}><ChevronUp aria-hidden="true"/>Mostrar navegación</button>}
+  {showTop&&!keyboardOpen&&<button ref={topControl} type="button" className="secondary mobile-scroll-top" aria-label="Volver al inicio de la página" title="Volver al inicio de la página" onClick={returnToTop}><svg data-icon-static="true" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round"><path className="scroll-arrow-halo" d="M12 19V5M6 11l6-6 6 6"/><path className="scroll-arrow-line" d="M12 19V5M6 11l6-6 6 6"/></svg></button>}
   <nav ref={bar} id="navigation" className="navigation mobile-navigation" aria-label="Navegación principal" aria-hidden={!visible||undefined} inert={!visible}>
    <Destinations items={destinations.slice(0,3)} view={view} onNavigate={choose}/>
-   <button type="button" className={view==='dashboard'||view==='admin'?'selected':'secondary'} aria-describedby={view==='dashboard'||view==='admin'?'more-current':undefined} aria-haspopup="dialog" aria-expanded={more} onClick={e=>{e.currentTarget.focus();setMore(true)}}><Ellipsis aria-hidden="true"/><span>Más</span></button>
+   {role==='empleado'?<AccountPassword compact offline={offline} onPassword={onPassword}/>:<button type="button" className={view==='dashboard'||view==='admin'?'selected':'secondary'} aria-describedby={view==='dashboard'||view==='admin'?'more-current':undefined} aria-haspopup="dialog" aria-expanded={more} onClick={e=>{e.currentTarget.focus();setMore(true)}}><Ellipsis aria-hidden="true"/><span>Más</span></button>}
    {(view==='dashboard'||view==='admin')&&<span className="sr-only" id="more-current">Sección actual: {view==='dashboard'?'Tablero y auditoría':'Administración'}</span>}
   </nav>
-  {more&&<Drawer compact sheet animateExit label="Más opciones" onDismiss={()=>setMore(false)}>
+  {role==='administrador'&&more&&<Drawer compact sheet animateExit label="Más opciones" onDismiss={()=>setMore(false)}>
    <div className="workspace-more">
     <div className="atelier-record-top"><h2>Más opciones</h2><CloseDrawer onClick={()=>setMore(false)}>Cerrar menú</CloseDrawer></div>
     <p className="workspace-account-name">{username&&<>{username} · </>}{role==='administrador'?'Administrador':'Empleado'}</p>
@@ -137,8 +167,7 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
      {role==='administrador'&&<Destinations items={destinations.slice(3)} view={view} onNavigate={choose}/>}
      <AccountPassword offline={offline} onPassword={()=>{setMore(false);onPassword()}}/>
     </div>
-    <label className="keep-navigation"><input type="checkbox" checked={pinned} onChange={e=>onPinned(e.currentTarget.checked)}/> Mantener navegación visible</label>
-    <p className="local-date">Si está desactivada, la barra puede ocultarse al bajar y reaparece al subir o al seleccionar Mostrar navegación.</p>
+    <NavigationPreference pinned={pinned} onPinned={onPinned}/>
    </div>
   </Drawer>}
  </div>;

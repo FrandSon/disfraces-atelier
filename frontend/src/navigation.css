@@ -23,11 +23,11 @@
 
 .desktop-account .workspace-account-name{color:var(--at-subtle);font-size:.82rem;overflow-wrap:anywhere;margin:0;padding:.35rem .5rem}
 
-/* M5: fixed four destinations, measured reserve and always-available reveal.
-   Hidden hitboxes are inert, not just translated. */
+/* M5: fixed four destinations, measured reserve and return-to-top recovery.
+   Reserve 56px for the arrow and keep that space constant during scrolling. */
 @media(max-width:63.999rem){
- html:has(.mobile-nav-shell){scroll-padding-block-end:var(--mobile-nav-reserve,calc(7rem + env(safe-area-inset-bottom)))}
- main.workspace:has(.mobile-nav-shell){padding-bottom:var(--mobile-nav-reserve,calc(7rem + env(safe-area-inset-bottom)))}
+ html:has(.mobile-nav-shell){scroll-padding-block-end:calc(var(--mobile-nav-reserve,calc(7rem + env(safe-area-inset-bottom))) + 3.5rem)}
+ main.workspace:has(.mobile-nav-shell){padding-bottom:calc(var(--mobile-nav-reserve,calc(7rem + env(safe-area-inset-bottom))) + 3.5rem)}
  .staff-layout[data-desktop-open]{display:block}
  .staff .actions:has(.workspace-session-label){margin-inline-start:auto}
  .staff .actions button:not(.brand-home) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -37,7 +37,16 @@
  nav.mobile-navigation button.selected{background:var(--at-tint);font-weight:650;outline:0}
  nav.mobile-navigation button:focus-visible{outline:3px solid var(--at-ink);outline-offset:-3px}
  .mobile-nav-shell[data-nav-visible=false] .mobile-navigation{transform:translateY(110%);visibility:hidden;pointer-events:none}
- .mobile-nav-reveal{position:fixed;z-index:31;inset:auto max(.6rem,env(safe-area-inset-right)) max(.55rem,env(safe-area-inset-bottom)) auto;min-height:44px;box-shadow:var(--at-shadow);font-size:.78rem;background:var(--at-surface)}
+ .mobile-nav-shell button.mobile-scroll-top.secondary{position:fixed;z-index:31;inset:auto max(.6rem,env(safe-area-inset-right)) calc(var(--mobile-nav-reserve,calc(7rem + env(safe-area-inset-bottom))) + .15rem) auto;display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;height:44px;padding:6px;color:var(--at-primary);background:transparent;border:0;box-shadow:none}
+ .mobile-nav-shell[data-nav-visible=false] button.mobile-scroll-top.secondary{inset-block-end:max(.55rem,env(safe-area-inset-bottom))}
+ .mobile-nav-shell button.mobile-scroll-top.secondary:hover,.mobile-nav-shell button.mobile-scroll-top.secondary:active{background:transparent;box-shadow:none}
+ .mobile-scroll-top svg{inline-size:27px;block-size:27px}
+ .mobile-scroll-top .scroll-arrow-halo{stroke:#fff;stroke-width:4.25}
+ .mobile-scroll-top .scroll-arrow-line{stroke:currentColor;stroke-width:2.25}
+ .mobile-nav-shell button.mobile-scroll-top.secondary:focus-visible{outline:3px solid var(--at-ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
+ .navigation-preferences{margin-block-start:1rem}
+ .navigation-preferences h2{font-size:1.05rem}
+
  dialog.drawer[data-sheet=true]{position:fixed;inset:auto 0 0;margin:0 auto;inline-size:min(100%,32rem);max-inline-size:100%;max-block-size:calc(100dvh - max(.5rem,env(safe-area-inset-top)));padding:1rem max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));border-radius:var(--at-radius-panel) var(--at-radius-panel) 0 0;border-bottom:0;overflow:auto}
  .workspace-more h2{margin:0}
  .workspace-account-name{color:var(--at-subtle);font-size:.82rem;overflow-wrap:anywhere;margin:0;padding:.35rem .5rem}
@@ -48,6 +57,10 @@
  .keep-navigation input{inline-size:24px;block-size:24px;flex:none}
  .workspace-more p.local-date{margin-block:.25rem 0}
 }
+@media(max-width:22.5rem){
+ .mobile-nav-shell nav.mobile-navigation{gap:0;padding-inline:max(.1rem,env(safe-area-inset-left)) max(.1rem,env(safe-area-inset-right))}
+ nav.mobile-navigation button{padding-inline:0}
+}
 @media(prefers-reduced-motion:no-preference){
  @media(min-width:64rem){
   .staff-layout[data-desktop-open]{transition:grid-template-columns var(--at-motion-enter) var(--at-motion-ease)}
@@ -56,21 +69,28 @@
   .navigation-toggle-icon .menu-line{transition:transform var(--at-motion-fast) var(--at-motion-ease),opacity var(--at-motion-fast) var(--at-motion-ease)}
  }
  @media(max-width:63.999rem){
+  .mobile-nav-shell button.mobile-scroll-top.secondary{transition:inset-block-end var(--at-motion-enter) var(--at-motion-ease),transform var(--at-motion-press) var(--at-motion-ease)}
+  .mobile-scroll-top svg{animation:atelier-scroll-arrow-in var(--at-motion-fast) var(--at-motion-ease)}
   .mobile-nav-shell nav.mobile-navigation{transition:transform var(--at-motion-enter) var(--at-motion-ease),visibility 0s}
   .mobile-nav-shell[data-nav-visible=false] nav.mobile-navigation{transition:transform var(--at-motion-exit) var(--at-motion-exit-ease),visibility 0s var(--at-motion-exit)}
   dialog.drawer[data-sheet=true][open]{animation:atelier-more-sheet-in var(--at-motion-enter) var(--at-motion-ease)}
  }
 }
+@keyframes atelier-scroll-arrow-in{from{transform:translateY(6px)}to{transform:none}}
 @keyframes atelier-more-sheet-in{from{transform:translateY(100%)}to{transform:none}}
 @media(forced-colors:active){
+ .mobile-nav-shell button.mobile-scroll-top.secondary:focus-visible{outline-color:Highlight;box-shadow:none}
+ .mobile-scroll-top .scroll-arrow-halo{stroke:Canvas}
+ .mobile-scroll-top .scroll-arrow-line{stroke:CanvasText}
  nav.mobile-navigation button.selected,nav.desktop-navigation button[aria-current=page]{outline:2px solid Highlight;outline-offset:-2px}
 }
 
 /* On very short visual viewports or when the on-screen keyboard consumes
    the visual viewport, normal document flow leaves form controls accessible. */
 @media(max-width:63.999rem) and (max-height:25rem){
- html:has(.mobile-nav-shell){scroll-padding-block-end:1rem}
- main.workspace:has(.mobile-nav-shell){padding-bottom:env(safe-area-inset-bottom)}
+ html:has(.mobile-nav-shell){scroll-padding-block-end:3.5rem}
+ .mobile-nav-shell button.mobile-scroll-top.secondary{inset-block-end:max(.55rem,env(safe-area-inset-bottom))}
+ main.workspace:has(.mobile-nav-shell){padding-bottom:calc(3.5rem + env(safe-area-inset-bottom))}
  .mobile-nav-shell nav.mobile-navigation{position:static;max-height:none;box-shadow:none;margin-block-start:1rem}
 }
 @media(max-width:63.999rem){
