@@ -47,4 +47,13 @@ for ref in refs:
 check(not bad,f"OpenAPI internal references resolve ({len(refs)} references)")
 files=["AGENTS.md","GLOSSARY.md","HANDOFF.md","docs/db/model.md","docs/security/stride.md","docs/api/openapi.yaml","docs/traceability.md",*[f"sql/{s}" for s in ("00_roles.sql","01_schema.sql","02_grants.sql","03_checks.sql")]]
 check(all((root/p).is_file() and (root/p).stat().st_size for p in files),"all required Phase 2 artifacts exist and are non-empty")
+workflow_files=sorted((root/".github/workflows").glob("*.yml"))
+valid_workflows=True
+for path in workflow_files:
+    try:
+        valid_workflows=valid_workflows and isinstance(yaml.safe_load(path.read_text()),dict)
+    except yaml.YAMLError:
+        valid_workflows=False
+        print(f"FAIL YAML parse: {path.name}")
+check(valid_workflows,f"GitHub workflow YAML syntax ({len(workflow_files)} files)")
 sys.exit(1 if failures else 0)
