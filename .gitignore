@@ -21,6 +21,7 @@ dumps/
 !sql/02_grants.sql
 !sql/03_checks.sql
 !sql/05_backup_reader_grants.sql
+!scripts/check-security-acl.sql
 !sql/tests/
 !sql/tests/*.sql
 # Android build and private signing information
