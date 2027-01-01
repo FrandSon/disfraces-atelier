@@ -1,7 +1,5 @@
 name: Atelier pilot migration
 on:
-  push:
-    branches: [work/atelier-redesign]
   workflow_dispatch:
     inputs:
       confirm_empty_pilot:
@@ -43,7 +41,7 @@ jobs:
         run: python scripts/pilot-migrate.py
 
   init-redesign-test:
-    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_redesign_test == true && inputs.confirm_empty_pilot == false) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_INIT_OK == 'true' && vars.ATELIER_REDESIGN_INIT_SHA == github.sha))
+    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && github.event_name == 'workflow_dispatch' && inputs.confirm_redesign_test == true && inputs.confirm_empty_pilot == false
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: atelier-redesign-test
