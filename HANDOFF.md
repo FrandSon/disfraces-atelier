@@ -44,3 +44,6 @@ Se registran UX-R01–R10 en [matriz y auditoría de interacción](docs/audits/r
 
 
 Primer CI de refinamiento db12280: frontend, seguridad, SQL, contenedor y Android PASS; backend 38 E2E PASS / 3 omisiones / 7 FAIL tardíos en acceso. Los 4 casos UX nuevos móvil aprobaron. Se mantiene el limitador de pre-sesión (40 intentos/10min), se separan instancias desechables por proyecto de navegador, se añade prueba PostgreSQL real del límite y se revalida la suite íntegra. Ver CAPA en el informe de refinamiento; falta confirmar nueva corrida.
+
+
+CAPA e327035 verificada: 68 pytest, 80 Vitest, 45 E2E / 3 omisiones, 0 preauth 429 en ambas instancias y seis gates CI/Android aprobados. Evidencia visual sintética acotada. Ajuste visual final localizado por captura móvil (X junto al encabezado, selector 2×2 en ancho reducido); nueva verificación exacta de estilo antes de entregar.

@@ -295,3 +295,11 @@ button.brand-home:focus-visible{outline:3px solid var(--at-ink);outline-offset:3
 .photo-counter{position:absolute;bottom:.6rem;left:50%;transform:translateX(-50%);padding:.15rem .5rem;background:#fff;color:var(--at-ink);border-radius:20px;font-size:.8rem;z-index:2;pointer-events:none}
 .icon-action{min-width:44px;min-height:44px;padding:.5rem;flex:0 0 auto}
 .catalog-back{display:flex;align-items:flex-start}
+
+/* Keep dialog dismissal next to the heading even when text wraps at 320px. */
+.drawer .atelier-record-top:has(>button.icon-action){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.drawer .atelier-record-top:has(>button.icon-action) h2{min-width:0;overflow-wrap:anywhere}
+@media(max-width:420px){
+ .atelier-screen .atelier-selector{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+ .atelier-screen .atelier-selector button{width:100%;min-width:0}
+}
