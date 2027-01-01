@@ -56,7 +56,7 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
  return <>
   <div ref={list} hidden={!!selectedId}>
    <label>Buscar en modelos cargados<input ref={searchRef} type="search" value={browse.query} placeholder="Nombre o categoría" onChange={e=>onBrowse({query:e.target.value,scroll:0})}/></label>
-   <p role="status">{matches.length} coincidencias entre {page.data.items.length} modelos cargados.</p>
+   <p role="status">{matches.length} {matches.length===1?'coincidencia':'coincidencias'} entre {page.data.items.length} {page.data.items.length===1?'modelo cargado':'modelos cargados'}.</p>
    <div className="products">{matches.map(m=><CatalogCard key={m.id} model={m} onOpen={()=>onSelect(m,{query:browse.query,scroll:window.scrollY,sourceId:m.id})}/>)}</div>
    <PageStatus page={page} online={online} more={browse.query?'Buscar en los siguientes modelos':undefined} empty="Todavía no hay modelos registrados."/>
   </div>

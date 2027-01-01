@@ -47,3 +47,5 @@ Primer CI de refinamiento db12280: frontend, seguridad, SQL, contenedor y Androi
 
 
 CAPA e327035 verificada: 68 pytest, 80 Vitest, 45 E2E / 3 omisiones, 0 preauth 429 en ambas instancias y seis gates CI/Android aprobados. Evidencia visual sintética acotada. Ajuste visual final localizado por captura móvil (X junto al encabezado, selector 2×2 en ancho reducido); nueva verificación exacta de estilo antes de entregar.
+
+SHA 4ed52c9: los seis gates exactos (CI 53082866921 / Android 53082866821) aprobaron 68 pytest, 80 Vitest, 45 E2E / 3 omisiones; capturas inspeccionadas. Revisión independiente final: P2 residual de pérdida de borrador tras 409 reproducido y corregido en nueva revisión con 81 Vitest y build locales PASS; CI exacta pendiente. Sin nueva promoción a piloto ni APK conectado. Pendiente confirmación de configuración de compilación y autorización de piloto independiente.

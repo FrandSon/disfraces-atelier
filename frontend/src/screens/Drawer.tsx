@@ -5,6 +5,7 @@ import {useDialogBackdrop} from './dialogBackdrop';
 export const PendingWrites=createContext<((delta:number)=>void)|null>(null);
 export const Concealed=createContext(false);
 const Busy=createContext(false);
+export function useDrawerPending(){return useContext(Busy)}
 const Dismiss=createContext<(()=>void)|null>(null);
 export function useDrawerDismiss(fallback:()=>void){return useContext(Dismiss)??fallback}
 const Drafts=createContext<Map<symbol,{dirty:boolean;blocked:boolean}>|null>(null);

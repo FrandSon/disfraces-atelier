@@ -1,6 +1,6 @@
 import {Filters} from './Filters';
 import {DateInput} from './DateInput';
-import {Drawer,CloseDrawer,Concealed,useDrawerDraft,useDrawerDismiss,useHasDrawerDraft} from './Drawer';
+import {Drawer,CloseDrawer,Concealed,useDrawerDraft,useDrawerDismiss,useHasDrawerDraft,useDrawerPending} from './Drawer';
 import {VisualCatalog} from './VisualCatalog';
 import {normalize} from './Gallery';
 import type {BrowseContext,CatalogChoice,CatalogRoute} from '../workspaceNavigation';
@@ -304,47 +304,64 @@ function UnitEditor({id,api,role,online,onClose,onSaved}:{id:string;api:ApiClien
   const hasDraft=useHasDrawerDraft();const dismiss=useDrawerDismiss(onClose);
   const generation=useRef(0);const titleRef=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{titleRef.current?.focus();},[]);
-  async function reload(force=false){if(!online)return;
+  async function reload(afterSaved=false){
+    if(!online)return false;
     const g=++generation.current;setLoading(true);setError(null);
-    try{const data=await api.request<UnitDetail>('/units/'+encodeURIComponent(id));if(g===generation.current){if(!force&&unitSnapshot.current&&data.version!==unitSnapshot.current.version&&hasDraft()){setVersionConflict(true);setDetailStatus('La versión de la unidad ha cambiado. Conserva tu borrador para revisarlo o descártalo explícitamente antes de consultar la versión nueva.');return}unitSnapshot.current=data;setVersionConflict(false);setUnit(data);}}
-    catch(e){if(g===generation.current)setError(problem(e));}
-    finally{if(g===generation.current)setLoading(false);}
+    try{
+      const data=await api.request<UnitDetail>('/units/'+encodeURIComponent(id));
+      if(g!==generation.current)return false;
+      if(!afterSaved&&unitSnapshot.current&&data.version!==unitSnapshot.current.version&&hasDraft()){
+        setVersionConflict(true);setDetailStatus('La versión de la unidad ha cambiado. Revisa tus borradores en modo lectura; ciérralos y confirma el descarte antes de consultar la versión nueva.');return false;
+      }
+      unitSnapshot.current=data;setVersionConflict(false);setUnit(data);return true;
+    }catch(e){if(g===generation.current)setError(problem(e));return false}
+    finally{if(g===generation.current)setLoading(false)}
   }
   useEffect(()=>{if(online)void reload();else{generation.current++;setLoading(false);}
     return()=>{generation.current++;};
   // Las dependencias definen una lectura nueva o cancelan la anterior.
   },[id,api,online]);
-  async function refresh(){setDetailStatus('Consultando versión actualizada…');await reload(true);await onSaved();setDetailStatus('Consulta de actualización terminada.');}
+  async function refresh(){
+    setDetailStatus('Consultando versión actualizada…');
+    const ok=await reload(true);await onSaved();
+    if(ok)setDetailStatus('Consulta de actualización terminada.');
+    else{setVersionConflict(true);setDetailStatus('Cambio guardado. No se pudo recuperar la versión actual; consulta antes de editar de nuevo.')}
+  }
+  async function refreshConflict(){
+    const ok=await reload(false);
+    if(ok){await onSaved();setDetailStatus('Consulta de actualización terminada.')}
+  }
   return <article className="atelier-section"><div className="atelier-record-top"><h2 ref={titleRef} tabIndex={-1}>Detalle de unidad</h2><CloseDrawer onClick={onClose}>Cerrar detalle</CloseDrawer></div>
     {loading&&<p role="status">Cargando detalle…</p>}{detailStatus&&<p role="status">{detailStatus}</p>}<Notice error={error}/>
     {error&&<button type="button" disabled={!online||loading} onClick={()=>void reload()}>Volver a consultar detalle</button>}
     {!online&&<p role="status">Sin conexión. El borrador permanece en memoria; vuelve a conectar para revisar los datos.</p>}
     {versionConflict&&<button type="button" disabled={!online||loading} onClick={dismiss}>Cerrar detalle para revisar la versión actual</button>}
-    {unit&&<div hidden={!online||versionConflict}><div className="atelier-record"><h3>{unit.sku}</h3><p>Talla {unit.size} · {states[unit.physical_state]??unit.physical_state}</p></div>
-      <UnitChange key={unit.id+':'+unit.version} unit={unit} api={api} role={role} online={online&&!loading} onSaved={refresh}/>
+    {unit&&<div hidden={!online}><div className="atelier-record"><h3>{unit.sku}</h3><p>Talla {unit.size} · {states[unit.physical_state]??unit.physical_state}</p></div>
+      <UnitChange key={unit.id+':'+unit.version} unit={unit} api={api} role={role} online={online&&!loading} readOnly={versionConflict} onSaved={refresh} onConflict={refreshConflict}/>
       <h3>Accesorios</h3>
       {!unit.components.length&&<p>No hay accesorios registrados.</p>}
       <ul className="atelier-card-list">{unit.components.map(piece=><li className="atelier-record" key={piece.id}><div className="atelier-record-top"><strong>{piece.name}</strong><span className={`atelier-badge ${piece.active?'ready':'wait'}`}>{piece.active?'Activo':'Inactivo'}</span></div>
         <dl><div><dt>Cantidad</dt><dd>{piece.expected_qty}</dd></div><div><dt>Condición</dt><dd>{conditions[piece.condition]??piece.condition}</dd></div><div><dt>Reposición</dt><dd>{dollars(piece.replacement_cost)}</dd></div></dl>
-        {role==='administrador'&&<PieceEditor key={piece.id+':'+unit.version} piece={piece} unit={unit} api={api} online={online&&!loading} onSaved={refresh}/>}
+        {role==='administrador'&&<PieceEditor key={piece.id+':'+unit.version} piece={piece} unit={unit} api={api} online={online&&!loading} readOnly={versionConflict} onSaved={refresh} onConflict={refreshConflict}/>}
       </li>)}</ul>
-      {role==='administrador'&&unit.components.length<100&&<PieceEditor key={'new:'+unit.version} unit={unit} api={api} online={online&&!loading} onSaved={refresh}/>}
+      {role==='administrador'&&unit.components.length<100&&<PieceEditor key={'new:'+unit.version} unit={unit} api={api} online={online&&!loading} readOnly={versionConflict} onSaved={refresh} onConflict={refreshConflict}/>}
     </div>}
   </article>;
 }
-function UnitChange({unit,api,role,online,onSaved}:{unit:UnitDetail;api:ApiClient;role:Role;online:boolean;onSaved:()=>Promise<void>}){
+function UnitChange({unit,api,role,online,readOnly,onSaved,onConflict}:{unit:UnitDetail;api:ApiClient;role:Role;online:boolean;readOnly:boolean;onSaved:()=>Promise<void>;onConflict:()=>Promise<void>}){
   const [size,setSize]=useState(unit.size),[state,setState]=useState(unit.physical_state),[reason,setReason]=useState(''),[confirm,setConfirm]=useState(false);
-  const mutation=useMutation();const locked=['pendiente_inspeccion','dado_de_baja'].includes(unit.physical_state);
+  const mutation=useMutation();const pending=useDrawerPending();const locked=['pendiente_inspeccion','dado_de_baja'].includes(unit.physical_state);
   const changed=size.trim()!==unit.size||state!==unit.physical_state;
   const otherDrafts=useDrawerDraft(changed||!!reason);
   function submit(e:FormEvent){e.preventDefault();
+    if(readOnly||pending)return;
     if(otherDrafts()){mutation.setError(localProblem('Guarda o descarta primero el otro borrador de esta unidad.'));return}
     if(!changed||!size.trim()||reason.trim().length<3||!confirm){mutation.setError(localProblem('Indica un cambio, motivo y confirmación.','reason'));return;}
     void mutation.run(()=>api.request('/units/'+unit.id,{method:'PATCH',body:{version:unit.version,reason:reason.trim(),...(size.trim()!==unit.size?{size:size.trim()}:{}),...(state!==unit.physical_state?{physical_state:state}:{})},...(state==='dado_de_baja'?{reauthPurpose:'updateUnit'}:{})}),'Unidad actualizada.',onSaved);
   }
   return <section className="atelier-record"><h3>Actualizar talla o condición</h3>
     {locked?<p>Esta condición no se cambia desde inventario. Consulta la liquidación o la baja registrada.</p>:<>
-    <form onSubmit={submit}><fieldset disabled={!online||mutation.busy}>
+    <form onSubmit={submit}><fieldset disabled={!online||mutation.busy||pending||readOnly}>
       <div className="atelier-grid"><Field label="Talla actualizada" name="size" error={mutation.error}>{a=><input {...a} required maxLength={30} value={size} onChange={e=>{setSize(e.target.value);setConfirm(false);}}/>}</Field>
       <Field label="Condición física" name="physical_state" error={mutation.error}>{a=><select {...a} value={state} onChange={e=>{setState(e.target.value);setConfirm(false);}}>{physicalOptions.filter(s=>s!=='dado_de_baja'||role==='administrador').map(s=><option key={s} value={s}>{states[s]}</option>)}</select>}</Field></div>
       <Field label="Motivo del cambio" name="reason" error={mutation.error}>{a=><textarea {...a} required minLength={3} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/>}</Field>
@@ -352,26 +369,26 @@ function UnitChange({unit,api,role,online,onSaved}:{unit:UnitDetail;api:ApiClien
       <label className="atelier-check"><input type="checkbox" required checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>Confirmo el cambio de la unidad.</label>
       <div className="atelier-actions"><button type="submit" disabled={!changed||!confirm}>Guardar unidad</button><button type="button" className="atelier-secondary" onClick={()=>{setSize(unit.size);setState(unit.physical_state);setReason('');setConfirm(false);mutation.clear()}}>Restablecer campos</button></div>
     </fieldset><Notice error={mutation.error} success={mutation.success}/></form>
-    {mutation.error?.status===409&&<button type="button" className="atelier-secondary" onClick={()=>void onSaved()}>Consultar versión actual</button>}
+    {mutation.error?.status===409&&<button type="button" className="atelier-secondary" disabled={!online||pending||readOnly} onClick={()=>void onConflict()}>Consultar versión actual</button>}
     </>}
   </section>;
 }
-function PieceEditor({piece,unit,api,online,onSaved}:{piece?:Piece;unit:UnitDetail;api:ApiClient;online:boolean;onSaved:()=>Promise<void>}){
+function PieceEditor({piece,unit,api,online,readOnly,onSaved,onConflict}:{piece?:Piece;unit:UnitDetail;api:ApiClient;online:boolean;readOnly:boolean;onSaved:()=>Promise<void>;onConflict:()=>Promise<void>}){
   const [open,setOpen]=useState(false),[draft,setDraft]=useState<PieceDraft>(piece?{name:piece.name,expected_qty:String(piece.expected_qty),condition:piece.condition,replacement_cost:piece.replacement_cost}:emptyPiece());
-  const [active,setActive]=useState(piece?.active??true),[confirm,setConfirm]=useState(false);const mutation=useMutation();
+  const [active,setActive]=useState(piece?.active??true),[confirm,setConfirm]=useState(false);const mutation=useMutation();const pending=useDrawerPending();
   const otherDrafts=useDrawerDraft(JSON.stringify(draft)!==JSON.stringify(piece?{name:piece.name,expected_qty:String(piece.expected_qty),condition:piece.condition,replacement_cost:piece.replacement_cost}:emptyPiece())||active!==(piece?.active??true));
-  function submit(e:FormEvent){e.preventDefault();if(otherDrafts()){mutation.setError(localProblem('Guarda o descarta primero el otro borrador de esta unidad.'));return}const payload=piecePayload(draft);
+  function submit(e:FormEvent){e.preventDefault();if(readOnly||pending)return;if(otherDrafts()){mutation.setError(localProblem('Guarda o descarta primero el otro borrador de esta unidad.'));return}const payload=piecePayload(draft);
     if(!payload||!confirm){mutation.setError(localProblem('Revisa los datos y confirma el cambio.'));return;}
     const path='/units/'+unit.id+'/components'+(piece?'/'+piece.id:'');
     void mutation.run(()=>api.request(path,{method:piece?'PATCH':'POST',body:{...payload,version:unit.version,...(piece?{active}:{})},reauthPurpose:piece?'updateComponent':'createComponent'}),piece?'Accesorio actualizado.':'Accesorio registrado.',onSaved);
   }
-  return <section><div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={open} disabled={!online||['pendiente_inspeccion','dado_de_baja'].includes(unit.physical_state)} onClick={()=>setOpen(!open)}>{open?'Ocultar accesorio (conservar borrador)':piece?'Editar '+piece.name:'Agregar accesorio'}</button></div>
-    {open&&<form onSubmit={submit}><fieldset disabled={!online||mutation.busy}>
+  return <section><div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={open} disabled={!online||pending||['pendiente_inspeccion','dado_de_baja'].includes(unit.physical_state)} onClick={()=>setOpen(!open)}>{open?'Ocultar accesorio (conservar borrador)':piece?'Editar '+piece.name:'Agregar accesorio'}</button></div>
+    {open&&<form onSubmit={submit}><fieldset disabled={!online||mutation.busy||pending||readOnly}>
       <PieceInputs draft={draft} setDraft={d=>{setDraft(d);setConfirm(false);}} error={mutation.error} prefix={piece?'Editar accesorio':'Nuevo accesorio'}/>
       {piece&&<label className="atelier-check"><input type="checkbox" checked={active} onChange={e=>{setActive(e.target.checked);setConfirm(false);}}/>Accesorio activo</label>}
       <p>Los cambios solo afectan contratos futuros; se conservan piezas y costos confirmados en el historial.</p>
       <label className="atelier-check"><input type="checkbox" required checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>Confirmo los datos del accesorio.</label>
       <div className="atelier-actions"><button type="submit" disabled={!confirm}>Guardar accesorio</button><button type="button" className="atelier-secondary" onClick={()=>{setDraft(piece?{name:piece.name,expected_qty:String(piece.expected_qty),condition:piece.condition,replacement_cost:piece.replacement_cost}:emptyPiece());setActive(piece?.active??true);setConfirm(false);setOpen(false);mutation.clear()}}>Descartar borrador de accesorio</button></div>
-    </fieldset><Notice error={mutation.error} success={mutation.success}/>{mutation.error?.status===409&&<button type="button" className="atelier-secondary" onClick={()=>void onSaved()}>Consultar versión actual</button>}</form>}
+    </fieldset><Notice error={mutation.error} success={mutation.success}/>{mutation.error?.status===409&&<button type="button" className="atelier-secondary" disabled={!online||pending||readOnly} onClick={()=>void onConflict()}>Consultar versión actual</button>}</form>}
   </section>;
 }

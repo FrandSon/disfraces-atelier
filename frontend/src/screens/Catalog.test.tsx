@@ -191,3 +191,32 @@ it('navega fotos reales sin abrir la ficha y omite flechas en modelos con una im
  expect(screen.getByRole('img',{name:'Modelo A · Detalle del cuello'})).toBeTruthy();
  fireEvent.click(open);expect(screen.getByRole('heading',{name:'Disponibilidad del inventario'})).toBeTruthy();
 });
+
+it('un conflicto de versión conserva los borradores de unidad y accesorio al consultar',async()=>{
+ const unit={id:'unit-1',sku:'SKU-001',model_id:'m-1',size:'M',state:'disponible',physical_state:'disponible',available:true,version:1};
+ const component={id:'p1',name:'Gorro',expected_qty:1,condition:'bueno',replacement_cost:'12.50',active:true};
+ let detailReads=0;
+ const request=vi.fn(async(path:string,options?:{method?:string})=>{
+  if(path==='/units/unit-1'&&options?.method==='PATCH')throw {status:409,code:'conflict',message:'Versión desactualizada.'};
+  if(path==='/units/unit-1'){detailReads++;return {...unit,version:detailReads,components:[component]}}
+  if(path.startsWith('/units'))return {items:[unit],next_cursor:null};
+  return {items:[],next_cursor:null};
+ });
+ render(<CatalogScreen role={adminRole} api={{request} as unknown as ApiClient}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Inventario'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Ver detalles de SKU-001'}));
+ const size=await screen.findByLabelText('Talla actualizada');
+ fireEvent.change(size,{target:{value:'L'}});
+ fireEvent.change(screen.getByLabelText('Motivo del cambio'),{target:{value:'Corrección sintética'}});
+ fireEvent.click(screen.getByLabelText('Confirmo el cambio de la unidad.'));
+ fireEvent.click(screen.getByRole('button',{name:'Guardar unidad'}));
+ await screen.findByText('Versión desactualizada.');
+ fireEvent.click(screen.getByRole('button',{name:'Editar Gorro'}));
+ const name=screen.getByLabelText('Editar accesorio: nombre');
+ fireEvent.change(name,{target:{value:'Gorro de ensayo'}});
+ fireEvent.click(screen.getByRole('button',{name:'Consultar versión actual'}));
+ expect(await screen.findByText(/La versión de la unidad ha cambiado/)).toBeTruthy();
+ expect((screen.getByLabelText('Talla actualizada') as HTMLInputElement).value).toBe('L');
+ expect((screen.getByLabelText('Editar accesorio: nombre') as HTMLInputElement).value).toBe('Gorro de ensayo');
+ expect(screen.getByRole('button',{name:'Guardar unidad'}).matches(':disabled')).toBe(true);
+});
