@@ -6,7 +6,10 @@ export async function openNavigation(page:Page){
  const top=page.getByRole('button',{name:'Volver al inicio de la página'});
  await expect(page.getByRole('button',{name:'Atelier · Inicio'})).toBeVisible();
  if(await trigger.isVisible()&&await trigger.getAttribute('aria-expanded')==='false')await trigger.click();
- if(!await mainNav(page).isVisible()&&await top.isVisible())await top.click();
+ if(!await mainNav(page).isVisible()){
+  if(await top.isVisible())await top.click();
+  else await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+ }
  await expect(mainNav(page)).toBeVisible();
 }
 export async function openMore(page:Page){

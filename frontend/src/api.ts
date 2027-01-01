@@ -1,4 +1,4 @@
-import {isNative,nativeLogin,nativeRequest,nativeClear} from './nativeTransport';
+import {isNative,nativeLogin,nativeRequest,nativeClear,nativeVerifyMfa} from './nativeTransport';
 
 export type Role='empleado'|'administrador';
 export type FieldError={field:string;code:string};
@@ -7,7 +7,10 @@ export class ApiError extends Error {
     super(message); this.name='ApiError';
   }
 }
-export type Session={user_id:string;username?:string;role:Role;must_reset:boolean;expires_at:string;idle_seconds:number};
+export type Session={user_id:string;username?:string;role:Role;must_reset:boolean;expires_at:string;idle_seconds:number;mfa_enabled?:boolean;mfa_enrollment_required?:boolean};
+export type MfaChallenge={mfa_required:true;challenge:string;expires_at:string};
+export type LoginResult=Session|MfaChallenge;
+export type ReauthProof=string|{password:string;code?:string};
 export type RequestOptions={method?:'GET'|'POST'|'PATCH';body?:unknown;reauthPurpose?:string;idempotencyKey?:string};
 export interface ApiClient {
   request<T>(path:string,options?:RequestOptions):Promise<T>;
@@ -21,6 +24,8 @@ const messages:Record<string,string>={
   validation_error:'Revisa los campos indicados.',
   session_reset_required:'Cambia tu contraseña antes de continuar.',
   reauthentication_required:'Vuelve a autenticarte para confirmar.',
+  mfa_required:'Introduce el código de verificación de tu cuenta.',
+  mfa_enrollment_required:'Activa la verificación en dos pasos antes de continuar.',
   proof_failed:'No se pudo confirmar tu contraseña actual. Vuelve a intentarlo.',
   password_policy:'La nueva contraseña no cumple las reglas indicadas. Elige otra.',
   version_conflict:'Los datos cambiaron. Actualiza y revisa.',
@@ -43,7 +48,18 @@ type ErrorPayload={code?:unknown;fields?:unknown;message?:unknown;request_id?:un
 function sessionShape(value:unknown):value is Session {
   if(!value||typeof value!=='object')return false;
   const s=value as Partial<Session>;
-  return typeof s.user_id==='string'&&(s.role==='empleado'||s.role==='administrador')&&typeof s.must_reset==='boolean'&&typeof s.expires_at==='string'&&Number.isFinite(Date.parse(s.expires_at))&&s.idle_seconds===1800;
+  return typeof s.user_id==='string'&&(s.role==='empleado'||s.role==='administrador')&&typeof s.must_reset==='boolean'&&typeof s.expires_at==='string'&&Number.isFinite(Date.parse(s.expires_at))&&s.idle_seconds===1800&&(s.mfa_enabled===undefined||typeof s.mfa_enabled==='boolean')&&(s.mfa_enrollment_required===undefined||typeof s.mfa_enrollment_required==='boolean');
+}
+export function isMfaChallenge(value:unknown):value is MfaChallenge {
+  if(!value||typeof value!=='object')return false;
+  const challenge=value as Partial<MfaChallenge>;
+  return challenge.mfa_required===true&&typeof challenge.challenge==='string'&&/^[A-Za-z0-9_-]{43}$/.test(challenge.challenge)&&typeof challenge.expires_at==='string'&&Number.isFinite(Date.parse(challenge.expires_at));
+}
+function challengeProjection(result:MfaChallenge):MfaChallenge {
+  return {mfa_required:true,challenge:result.challenge,expires_at:result.expires_at};
+}
+function sessionProjection(result:Session,username?:string):Session {
+  return {user_id:result.user_id,role:result.role,must_reset:result.must_reset,expires_at:result.expires_at,idle_seconds:result.idle_seconds,...(username?{username}:{}),...(result.mfa_enabled?{mfa_enabled:true}:{}),...(result.mfa_enrollment_required?{mfa_enrollment_required:true}:{})};
 }
 function publicError(status:number,payload:unknown,retryHeader?:string|null):ApiError {
   const obj=payload && typeof payload==='object'?payload as ErrorPayload:{};
@@ -77,10 +93,10 @@ export class AtelierApi implements ApiClient {
   private generation=0;
   private sessionLost:()=>void=()=>{};
   private activity:()=>void=()=>{};
-  private promptPassword:(purpose:string)=>Promise<string|null>=async()=>null;
+  private promptPassword:(purpose:string)=>Promise<ReauthProof|null>=async()=>null;
   setSessionLost(callback:()=>void){this.sessionLost=callback;}
   setActivityListener(callback:()=>void){this.activity=callback;}
-  setReauthPrompt(callback:(purpose:string)=>Promise<string|null>){this.promptPassword=callback;}
+  setReauthPrompt(callback:(purpose:string)=>Promise<ReauthProof|null>){this.promptPassword=callback;}
   clearLocal(){this.generation++;this.csrf=undefined;this.webContext=undefined;rememberLocalLogout();if(isNative)void nativeClear().catch(()=>{});}
   private async raw<T>(path:string,options:RequestOptions={},reauth?:string,notify=true):Promise<T>{
     if(!navigator.onLine)throw publicError(0,{code:'offline'});
@@ -98,7 +114,12 @@ export class AtelierApi implements ApiClient {
       const result:unknown=response.status===204?undefined:await response.json().catch(()=>null);
       if(generation!==this.generation)throw publicError(0,{code:'cancelled'});
       if(!response.ok)throw publicError(response.status,result,response.headers.get('Retry-After'));
-      if(url==='/api/v1/auth/me'||url==='/api/v1/auth/login'){
+      if(response.status===202&&url==='/api/v1/auth/login'){
+        if(!isMfaChallenge(result)||response.headers.get('X-Atelier-Session-Context'))throw publicError(503,null);
+        return challengeProjection(result) as T;
+      }
+      if((url==='/api/v1/auth/login'||url==='/api/v1/auth/login/verify')&&(response.status!==200||isMfaChallenge(result)))throw publicError(503,null);
+      if(url==='/api/v1/auth/me'||url==='/api/v1/auth/login'||url==='/api/v1/auth/login/verify'){
         const context=response.headers.get('X-Atelier-Session-Context');
         if(!context||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(context))throw publicError(503,null);
         if(this.webContext&&this.webContext!==context)throw publicError(401,{code:'session_changed'});
@@ -130,9 +151,9 @@ export class AtelierApi implements ApiClient {
     if(!navigator.onLine||isLocallySignedOut())return null;
     try{const identity=await this.raw<Session>('/auth/me',{},undefined,false);if(!sessionShape(identity))throw publicError(503,null);await this.refreshCsrf();return identity}catch(e){if(e instanceof ApiError&&e.status===401)return null;throw e}
   }
-  async login(username:string,password:string):Promise<Session>{
+  async login(username:string,password:string):Promise<LoginResult>{
     if(!navigator.onLine)throw publicError(0,{code:'offline'});
-    if(isNative){try{const result=await nativeLogin(username,password);if(!sessionShape(result))throw publicError(503,null);forgetLocalLogout();return {...result,username}}catch(e){if(e instanceof ApiError)throw e;throw typeof e==='object'&&e!==null&&'status' in e?publicError(Number(e.status),e):publicError(0,null)}}
+    if(isNative){try{const generation=this.generation;const result=await nativeLogin(username,password);if(generation!==this.generation)throw publicError(0,{code:'cancelled'});if(isMfaChallenge(result)){rememberLocalLogout();return challengeProjection(result)}if(!sessionShape(result))throw publicError(503,null);forgetLocalLogout();return sessionProjection(result,username)}catch(e){if(e instanceof ApiError)throw e;throw typeof e==='object'&&e!==null&&'status' in e?publicError(Number(e.status),e):publicError(0,null)}}
     this.webContext=undefined;this.csrf=undefined;
     // A previous offline logout may have left an HttpOnly cookie on the server.
     // Revoke an existing session before requesting a fresh preauth challenge.
@@ -143,10 +164,27 @@ export class AtelierApi implements ApiClient {
     }catch(e){if(!(e instanceof ApiError)||e.status!==401)throw e}
     this.csrf=undefined;this.webContext=undefined;
     await this.refreshCsrf();
-    const result=await this.raw<Session&{csrf:string}>('/auth/login',{method:'POST',body:{username,password}},undefined,false);
+    const result=await this.raw<(Session&{csrf:string})|MfaChallenge>('/auth/login',{method:'POST',body:{username,password}},undefined,false);
+    if(isMfaChallenge(result)){rememberLocalLogout();return challengeProjection(result)}
     if(!sessionShape(result)||typeof result.csrf!=='string')throw publicError(503,null);
     this.csrf=result.csrf;forgetLocalLogout();
-    return {user_id:result.user_id,role:result.role,must_reset:result.must_reset,expires_at:result.expires_at,idle_seconds:result.idle_seconds,username};
+    return sessionProjection(result,username);
+  }
+  async verifyMfa(challenge:string,code:string,username:string):Promise<Session>{
+    if(!navigator.onLine)throw publicError(0,{code:'offline'});
+    if(isNative){
+      try{
+        const generation=this.generation;
+        const result=await nativeVerifyMfa(challenge,code);
+        if(generation!==this.generation)throw publicError(0,{code:'cancelled'});
+        if(!sessionShape(result))throw publicError(503,null);
+        forgetLocalLogout();return sessionProjection(result,username);
+      }catch(e){if(e instanceof ApiError)throw e;throw typeof e==='object'&&e!==null&&'status' in e?publicError(Number(e.status),e):publicError(0,null)}
+    }
+    const result=await this.raw<Session&{csrf:string}>('/auth/login/verify',{method:'POST',body:{challenge,code}},undefined,false);
+    if(!sessionShape(result)||typeof result.csrf!=='string')throw publicError(503,null);
+    this.csrf=result.csrf;forgetLocalLogout();return sessionProjection(result,username);
+
   }
   async logout():Promise<boolean>{
     try{
@@ -156,14 +194,14 @@ export class AtelierApi implements ApiClient {
     }catch{return false}
     finally{this.clearLocal()}
   }
-  async reset(token:string,newPassword:string):Promise<void>{
+  async reset(token:string,newPassword:string,code?:string):Promise<void>{
     if(!isNative){
       this.webContext=undefined;this.csrf=undefined;
       // Reset requires a fresh, unauthenticated pre-session.
       try{await this.raw<Session>('/auth/me',{},undefined,false);await this.refreshCsrf();await this.rawWithCsrfRetry<void>('/auth/logout',{method:'POST'},undefined,false)}catch(e){if(!(e instanceof ApiError)||e.status!==401)throw e}
       this.csrf=undefined;this.webContext=undefined;await this.refreshCsrf();
     }
-    await this.raw<void>(isNative?'/auth/android/reset':'/auth/reset',{method:'POST',body:{token,new_password:newPassword}},undefined,false);
+    await this.raw<void>(isNative?'/auth/android/reset':'/auth/reset',{method:'POST',body:{token,new_password:newPassword,...(code?{code}:{})}},undefined,false);
     this.clearLocal();
   }
   async request<T>(path:string,options:RequestOptions={}):Promise<T>{
@@ -171,10 +209,17 @@ export class AtelierApi implements ApiClient {
     if(!isNative&&options.method&&options.method!=='GET'&&!this.csrf)await this.refreshCsrf();
     let reauth:string|undefined;
     if(options.reauthPurpose){
-      const password=await this.promptPassword(options.reauthPurpose);
-      if(password===null)throw publicError(0,{code:'cancelled'});
-      const result=await this.rawWithCsrfRetry<{reauth_token:string}>('/auth/reauthenticate',{method:'POST',body:{current_password:password,purpose:options.reauthPurpose}});
-      reauth=result.reauth_token;
+      const generation=this.generation;
+      const proof=await this.promptPassword(options.reauthPurpose);
+      if(proof===null||generation!==this.generation)throw publicError(0,{code:'cancelled'});
+      const credentials=typeof proof==='string'?{password:proof}:proof;
+      try{
+        const result=await this.rawWithCsrfRetry<{reauth_token:string}>('/auth/reauthenticate',{method:'POST',body:{current_password:credentials.password,purpose:options.reauthPurpose,...(credentials.code?{code:credentials.code}:{})}});
+        reauth=result.reauth_token;
+      }catch(error){
+        if(credentials.code&&error instanceof ApiError&&error.code==='proof_failed')throw new ApiError(error.status,error.code,'No se pudo confirmar tu identidad. Revisa contraseña y código de verificación.',error.fields,error.requestId,error.retryAfter);
+        throw error;
+      }
     }
     return this.rawWithCsrfRetry<T>(path,options,reauth);
   }

@@ -188,3 +188,6 @@ Esta extensión conserva el inventario histórico. La [propuesta de producto](re
 | RD07 · descartado | M · Confundir ilustración con disponibilidad. Retirar acceso público; mantener RD03 autenticado | App.test.tsx y redesign.spec.ts | Evidencia histórica [Colección](audits/evidence/publico-390.jpg); SP-01 |
 | RD08 · descartado | A · Aparentar cobro/reserva. Retirar flujo, carrito y comprobante comercial | App.test.tsx, redesign.spec.ts, inspección de dist | Evidencia histórica [Comprobante](audits/evidence/comprobante-390.jpg); SP-01 |
 | RD09 · laboratorio | A · Mezclar datos. Abortar con registros ajenos, repetir sin escribir | test_demo.py y dos ejecuciones de seed_demo | [Recuentos](audits/DESIGN_QUALITY_AUDIT.md#datos-y-permisos) y ST-06 |
+
+## Ampliación controlada 2027-01-01 — seguridad de cuenta y catálogo
+Los identificadores SEC-A01–A08, UX-P01–P02 y Q-A01 complementan RF-01/02/10/11, RS-01/03/04/05/08/09/10/11/13/14/16 y RACC-01–03, sin cambiar la línea base de 53. Criterios, riesgo, seams y referencia a verificación en [contrato de cambio](requirements/20270101-seguridad-catalogo.md); evidencia por candidato en informe de revisión y CI. En este momento los estados son NE hasta obtener evidencia; no interpretar como aceptación.

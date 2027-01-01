@@ -168,5 +168,18 @@ reject({"$ref":"#/components/schemas/UpdateModel"},{"name":"Sin versión"})
 reject({"$ref":"#/components/schemas/UpdateComponent"},{"replacement_cost":"1.00"})
 reject({"$ref":"#/components/schemas/ExtendTicket"},{"version":1,"new_due":"2027-01-18","consent_recorded":True})
 reject({"$ref":"#/components/schemas/Reauthenticate"},{"current_password":"Prueba de acceso","purpose":"anything"})
+# New security boundaries: pending response cannot be mistaken for a session;
+# status never carries chat ID, token, encrypted factor or recovery code.
+mfa_pending = {"mfa_required":True,"challenge":"A"*43,"expires_at":"2027-01-01T12:00:00Z"}
+assert validator({"$ref":"#/components/schemas/MfaChallenge"}).is_valid(mfa_pending)
+reject({"$ref":"#/components/schemas/MfaChallenge"},{**mfa_pending,"access_token":"B"*43})
+reject({"$ref":"#/components/schemas/MfaChallenge"},{**mfa_pending,"user_id":"11111111-1111-4111-8111-111111111111"})
+reject({"$ref":"#/components/schemas/MfaStatus"},{"available":True,"enabled":True,"required":False,"remaining_recovery_codes":8,"secret":"dummy"})
+reject({"$ref":"#/components/schemas/TelegramStatus"},{"available":True,"linked":True,"pending":False,"preferences":{"login":True,"suspicious":True,"password":True,"two_factor":True},"chat_id":1})
+reject({"$ref":"#/components/schemas/TelegramConfirm"},{"code":"123456"})
+reject({"$ref":"#/components/schemas/TelegramLink"},{"url":"https://example.invalid/?start=demo","expires_at":"2027-01-01T12:00:00Z"})
+assert operations[("post","/telegram/webhook")]["security"]==[{"telegramWebhookSecret":[]}]
+assert validator({"$ref":"#/components/schemas/TelegramWebhookResult"}).is_valid({"method":"sendMessage","chat_id":1,"text":"Prueba sintética","allow_paid_broadcast":False})
+reject({"$ref":"#/components/schemas/TelegramWebhookResult"},{"method":"sendMessage","chat_id":1,"text":"Prueba sintética","allow_paid_broadcast":True})
 print(f"PASS {negatives} negative contract specimens")
 print("NOT RUN: HTTP server behavior, RBAC enforcement, SQL/concurrency, runtime error redaction, PWA or Android sessions. Phase 5–7.")

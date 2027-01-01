@@ -343,3 +343,28 @@ button.brand-home:focus-visible{outline:3px solid var(--at-ink);outline-offset:3
 .catalog-placeholder{aspect-ratio:896/669;background:var(--at-accent);border-radius:10px;display:flex;flex-direction:column;gap:.4rem;align-items:center;justify-content:center;color:var(--at-subtle);font-size:.875rem}
 .catalog-placeholder svg{width:24px;height:24px}
 @media(max-width:360px){.contact-details dl>div{grid-template-columns:minmax(0,1fr);gap:.1rem}}
+
+/* Seguridad de la cuenta. Los datos de vinculación nunca forman parte del shell. */
+.security-page>.eyebrow{margin:.3rem 0 .8rem}
+.security-card-heading{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem;margin:0 0 .75rem}
+.security-card-heading>svg{flex:none;width:1.5rem;height:1.5rem;color:var(--at-primary)}
+.security-card-heading h2{margin:0;flex:1;min-width:0}
+.security-state{font-size:.78rem;font-weight:600;color:var(--at-subtle);border:1px solid var(--at-separator);padding:.18rem .55rem;border-radius:2rem}
+.security-state.active{background:var(--at-success-bg);color:var(--at-success-text);border-color:var(--at-success-border)}
+.security-form,.security-recovery{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--at-separator-warm)}
+.security-card .actions{margin-top:.9rem}
+.security-card .security-refresh{margin-top:1rem}
+.security-qr{min-width:0;display:grid;justify-items:start;gap:.6rem}
+.security-qr img{display:block;width:min(100%,224px);height:auto;aspect-ratio:1;image-rendering:pixelated}
+.security-qr .security-secret,.security-codes code{font:600 .9rem/1.5 ui-monospace,SFMono-Regular,monospace;user-select:all;overflow-wrap:anywhere}
+.security-secret{display:block;max-width:100%;background:var(--at-accent);border:1px solid var(--at-border);padding:.65rem;border-radius:.55rem}
+.security-codes{max-width:100%;list-style:none;padding:0;display:grid;gap:.5rem}
+.security-codes li{border-bottom:1px solid var(--at-separator);padding:.35rem 0}
+.security-checkbox{min-height:44px;display:flex;align-items:center;gap:.65rem;font-weight:500}
+.security-checkbox input{flex:none}
+.security-card a.button{display:inline-flex;align-items:center;justify-content:center;text-decoration:underline}
+@media(max-width:420px){.security-card-heading h2{flex-basis:65%}.security-card .actions{align-items:stretch}.security-card .actions>button{width:100%}}
+.security-shortcuts{display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 1rem}
+.security-shortcuts button.secondary,.factor-mode-toggle.secondary{color:var(--at-primary);background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:.2em;justify-content:start;text-align:left;padding-inline:.3rem}
+.factor-mode-toggle.secondary{justify-self:start}
+.security-card-heading h2:focus{outline:var(--at-focus-width) solid var(--at-ink);outline-offset:var(--at-focus-offset)}

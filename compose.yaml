@@ -63,6 +63,8 @@ services:
       APP_WEB_DIR: /app/web
       PORT: '8000'
       APP_AUTH_SECRET: ${ATELIER_AUTH_SECRET:?configure .env local}
+      APP_MFA_KEY: ${ATELIER_MFA_KEY:-}
+      APP_MFA_REQUIRE_ADMIN: ${ATELIER_MFA_REQUIRE_ADMIN:-0}
       APP_ORIGIN: http://127.0.0.1:8000
     ports:
       - '127.0.0.1:8000:8000'

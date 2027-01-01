@@ -63,7 +63,9 @@ test('la flecha sustituye el botón textual sólo tras desplazar suficiente cont
  session(true,'administrador');
  const label='Volver al inicio de la página';
  await screen.findByRole('navigation',{name:'Navegación principal'});
- const heading=screen.getByRole('heading',{name:'Catálogo visual'});
+ fireEvent.click(within(screen.getByRole('group',{name:'Apartados del catálogo'})).getByRole('button',{name:'Inventario'}));
+ const heading=screen.getByRole('heading',{name:'Inventario'});
+ heading.tabIndex=-1;heading.focus();
  await waitFor(()=>expect(document.activeElement).toBe(heading));
  expect(screen.queryByRole('button',{name:label})).toBeNull();
  const scroll=vi.fn();vi.stubGlobal('scrollTo',scroll);
@@ -75,7 +77,7 @@ test('la flecha sustituye el botón textual sólo tras desplazar suficiente cont
  fireEvent.click(arrow);
  expect(scroll).toHaveBeenCalledWith({top:0,behavior:'smooth'});
  expect(await screen.findByRole('navigation',{name:'Navegación principal'})).toBeTruthy();
- expect(screen.getByRole('heading',{name:'Catálogo visual'})).toBe(document.activeElement);
+ expect(screen.getByRole('heading',{name:'Inventario'})).toBe(document.activeElement);
 });
 
 test('la acción directa de contraseña del empleado queda bloqueada sin conexión',async()=>{

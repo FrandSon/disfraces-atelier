@@ -204,11 +204,52 @@ jobs:
               sleep 0.25
             done
             curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
-            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --output="test-results/$project" || failed=1
+            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --grep-invert "@security-account" --output="test-results/$project" || failed=1
             # Count only status, never print request headers or credential data.
             printf 'Preauth throttle 429 (%s): ' "$project"
             grep -c 'GET /api/v1/auth/csrf HTTP/1.1" 429' "$log" || true
           done
+          # Separate auth test instance and synthetic accounts: maintain the
+          # real persistent preauth rate limit and never print QR/recovery data.
+          export ATELIER_E2E_MFA=1 APP_MFA_REQUIRE_ADMIN=0
+          export APP_MFA_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$APP_MFA_KEY"
+          for project in mobile-320 desktop-1280; do
+            if [[ -n "$api_pid" ]]; then kill "$api_pid"; wait "$api_pid" || true; fi
+            api_pid=
+            export APP_AUTH_SECRET="$(openssl rand -hex 32)"
+            echo "::add-mask::$APP_AUTH_SECRET"
+            log="/tmp/atelier-ci-mfa-$project.log"
+            python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$log" 2>&1 &
+            api_pid=$!
+            for i in {1..40}; do
+              if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --grep "@security-account" --grep-invert "@telegram-browser" --output="test-results/security-$project" || failed=1
+          done
+          # Telegram browser verification uses a strictly loopback fake
+          # delivery adapter. No real bot/token or external request in CI.
+          export ATELIER_TELEGRAM_BROWSER_LAB=1 ATELIER_E2E_TELEGRAM=1
+          export ATELIER_TELEGRAM_BROWSER_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$ATELIER_TELEGRAM_BROWSER_SECRET"
+          for project in mobile-320 desktop-1280; do
+            if [[ -n "$api_pid" ]]; then kill "$api_pid"; wait "$api_pid" || true; fi
+            api_pid=
+            export APP_AUTH_SECRET="$(openssl rand -hex 32)"
+            echo "::add-mask::$APP_AUTH_SECRET"
+            log="/tmp/atelier-ci-telegram-$project.log"
+            python -m uvicorn scripts.telegram_browser_lab:app --host 127.0.0.1 --port 8000 > "$log" 2>&1 &
+            api_pid=$!
+            for i in {1..40}; do
+              if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --grep "@telegram-browser" --output="test-results/telegram-$project" || failed=1
+          done
+          unset ATELIER_E2E_MFA APP_MFA_KEY APP_MFA_REQUIRE_ADMIN ATELIER_TELEGRAM_BROWSER_LAB ATELIER_E2E_TELEGRAM ATELIER_TELEGRAM_BROWSER_SECRET
           test "$failed" -eq 0
           # SQLMap: lectura sintética con scope loopback, detección acotada sin extracción.
           scan_venv="$(mktemp -d)"

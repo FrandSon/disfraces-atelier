@@ -60,7 +60,7 @@ def main():
                 raise RuntimeError('TLS o identidad piloto inválida')
             require_empty_schema(conn)
         print('PILOT stage: Alembic', flush=True)
-        command.upgrade(Config('alembic.ini'), 'head')
+        command.upgrade(Config('alembic.ini'), '0005_audit_observability')
         print("PILOT stage: ACL and revision", flush=True)
         with engine.connect() as conn:
             version = conn.scalar(text('SELECT version_num FROM atelier.alembic_version'))

@@ -20,32 +20,37 @@ test('navegación M5/M1 elegida: acceso, recuperación y movimiento real',async(
   expect((await logout.boundingBox())!.x).toBeGreaterThan((await brand.boundingBox())!.x);
   await expect(nav.getByRole('button')).toHaveCount(4);
   for(const label of ['Inventario','Tickets','Devoluciones','Más'])await expect(nav.getByRole('button',{name:label,exact:true})).toBeVisible();
-  // Exercise actual scrolling with enough content to hide the footer. Only
-  // the catalogue READ is enlarged for this deterministic navigation fixture.
-  const models=Array.from({length:25},(_,i)=>({id:'90000000-0000-4000-8000-'+String(i).padStart(12,'0'),name:'Modelo de navegación '+i,category:'Prueba',description:'Dato ficticio de navegación y reflow',active:true,version:1}));
+  // Exercise real scrolling in the paginated visual catalogue, where
+  // the contextual return arrow is intentionally suppressed.
+  const models=Array.from({length:25},(_,i)=>({id:'90000000-0000-4000-8000-'+String(i).padStart(12,'0'),name:'Modelo de navegación '+i,category:'Prueba',description:'Dato ficticio de navegación y reflow. '.repeat(8),active:true,version:1}));
   await page.route('**/api/v1/models?limit=25',route=>route.fulfill({json:{items:models,next_cursor:null}}));
   await page.evaluate(()=>window.dispatchEvent(new Event('atelier:models-updated')));
-  await expect(page.getByRole('button',{name:'Ver modelo Modelo de navegación 24'})).toBeAttached();
+  await expect(page.getByRole('button',{name:'Ver modelo Modelo de navegación 4'})).toBeAttached();
+  await expect(page.getByRole('button',{name:'Ver modelo Modelo de navegación 24'})).toHaveCount(0);
   const top=page.getByRole('button',{name:'Volver al inicio de la página'});
   await expect(top).toHaveCount(0);
   await page.mouse.move(150,510);await page.mouse.wheel(0,690);
   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(480);
-  await expect(top).toBeVisible();
+  await expect(top).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Mostrar navegación'})).toHaveCount(0);
   await expect(nav.getByRole('button',{name:'Tickets',exact:true})).toHaveCount(0);
+  await expect.poll(()=>page.locator('.mobile-navigation').evaluate(node=>node.getBoundingClientRect().top>=window.innerHeight)).toBe(true);
+  await page.mouse.wheel(0,-420);
+  await expect(nav.getByRole('button',{name:'Tickets',exact:true})).toBeVisible();
+  // Other catalogue tabs and operational screens retain the arrow.
+  await page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Modelos',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Modelos',exact:true})).toBeVisible();
+  await page.mouse.move(150,510);await page.mouse.wheel(0,690);
+  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(480);
+  await expect(top).toBeVisible();
   const box=(await top.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
   expect(await top.evaluate(node=>({background:getComputedStyle(node).backgroundColor,border:getComputedStyle(node).borderTopWidth}))).toEqual({background:'rgba(0, 0, 0, 0)',border:'0px'});
-  await expect.poll(()=>page.locator('.mobile-navigation').evaluate(node=>node.getBoundingClientRect().top>=window.innerHeight)).toBe(true);
   await page.screenshot({path:info.outputPath('mobile-scroll-arrow.png')});
-  await page.mouse.wheel(0,-420);
-  await expect(nav.getByRole('button',{name:'Tickets',exact:true})).toBeVisible();
-  await page.mouse.wheel(0,650);
-  await expect(top).toBeVisible();
   await top.focus();await page.keyboard.press('Enter');
   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(3);
   await expect(top).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toBeFocused();
+  await expect(page.getByRole('heading',{name:'Modelos',exact:true})).toBeFocused();
   await page.screenshot({path:info.outputPath('mobile-scroll-top.png')});
   await expect(nav.getByRole('button',{name:'Más',exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'Más',exact:true}).click();

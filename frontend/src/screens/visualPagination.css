@@ -1,0 +1,16 @@
+.atelier-screen .catalog-page-summary{margin:1.5rem 0 .25rem;text-align:center;color:var(--at-subtle);font-size:.85rem;font-variant-numeric:tabular-nums}
+.catalog-pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.15rem}
+.catalog-page-slot{display:inline-flex;align-items:center}
+.catalog-page-gap{color:var(--at-subtle);padding-inline:.15rem}
+.catalog-pagination button.secondary.text-action{display:grid;place-items:center;min-inline-size:44px;min-block-size:44px;padding:.25rem .4rem;margin:0;border:1px solid transparent;border-radius:5px;background:transparent;box-shadow:none;color:var(--at-primary);font-variant-numeric:tabular-nums}
+.catalog-pagination button.secondary.text-action[aria-current=page]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.36em;font-weight:750}
+.catalog-pagination button.secondary.text-action:disabled,.catalog-pagination button.secondary.text-action[aria-disabled=true]{color:var(--at-disabled-text);cursor:not-allowed}
+.catalog-pagination svg{inline-size:19px;block-size:19px}
+@media(prefers-reduced-motion:no-preference){
+ .products[data-pagination-motion=next]{animation:atelier-page-next var(--at-motion-enter) var(--at-motion-ease) both}
+ .products[data-pagination-motion=previous]{animation:atelier-page-previous var(--at-motion-enter) var(--at-motion-ease) both}
+}
+@keyframes atelier-page-next{from{transform:translateY(14px)}to{transform:none}}
+@keyframes atelier-page-previous{from{transform:translateY(-10px)}to{transform:none}}
+@media(forced-colors:active){.catalog-pagination button.secondary.text-action[aria-current=page]{border-color:CanvasText}}
+.atelier-screen .catalog-page-hint{text-align:center;color:var(--at-subtle);font-size:.8rem}

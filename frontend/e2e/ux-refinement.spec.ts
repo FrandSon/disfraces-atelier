@@ -127,23 +127,25 @@ test('edición cercana, descarte explícito y contacto protegido',async({page},i
 test('historial restaura cada exploración y el panel admite backdrop sin perder foco',async({page},info)=>{
  const user=await signIn(page);
  await expect(page.getByRole('button',{name:'Ver modelo Modelo E2E '+user})).toBeVisible();
- const fixtures=Array.from({length:20},(_,i)=>({id:'90000000-0000-4000-8000-'+String(i).padStart(12,'0'),name:(i<18?'Clase A ':'Clase B ')+i,category:'Prueba',description:'Registro sintético de interfaz',active:true,version:1}));
+ const fixtures=Array.from({length:22},(_,i)=>({id:'90000000-0000-4000-8000-'+String(i).padStart(12,'0'),name:(i<20?'Clase A ':'Clase B ')+i,category:'Prueba',description:'Registro sintético de interfaz. '.repeat(30),active:true,version:1}));
  await page.route('**/api/v1/models?limit=25',route=>route.fulfill({json:{items:fixtures,next_cursor:null}}));
  await page.evaluate(()=>window.dispatchEvent(new Event('atelier:models-updated')));
  const search=page.getByLabel('Buscar en modelos cargados');
  await search.fill('Clase A');
- const first=page.getByRole('button',{name:'Ver modelo Clase A 17'});
+ await page.getByRole('navigation',{name:'Paginación del catálogo'}).getByRole('button',{name:'Página 4'}).click();
+ const first=page.getByRole('button',{name:'Ver modelo Clase A 19'});
  await first.scrollIntoViewIfNeeded();
  const offset=await page.evaluate(()=>window.scrollY);
  expect(offset).toBeGreaterThan(0);
  await first.click();const back=page.getByRole('button',{name:'Volver al catálogo visual'});
  await tabs(page).getByRole('button',{name:'Catálogo visual'}).click();
  await search.fill('Clase B');
- await page.getByRole('button',{name:'Ver modelo Clase B 19'}).click();
+ await page.getByRole('button',{name:'Ver modelo Clase B 21'}).click();
  await page.goBack();await expect(search).toHaveValue('Clase B');
  await page.goBack();await expect(back).toBeVisible();
- await expect(page.getByRole('heading',{name:'Clase A 17',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Clase A 19',exact:true})).toBeVisible();
  await back.click();await expect(search).toHaveValue('Clase A');await expect(first).toBeFocused();
+ await expect(page.getByRole('navigation',{name:'Paginación del catálogo'}).getByRole('button',{name:'Página 4'})).toHaveAttribute('aria-current','page');
  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(offset);
  // Desktop/tablet checks of the actual drawer and reflow; mobile separately uses the X.
  if(info.project.name==='desktop-1280'){

@@ -27,6 +27,14 @@ try:
             INSERT INTO atelier.users(id,username,password_hash,role,active,must_reset)
             VALUES(:id,:username,:hash,'administrador',true,false)
         """),{"id":uuid4(),"username":username+"-admin","hash":password_hasher().hash(password)})
+        # Independent synthetic security accounts, one per browser project.
+        # Enrolling/disabling MFA here must not change credentials shared by
+        # legacy rental/session tests.
+        for suffix in ("-mfa-mobile", "-mfa-desktop"):
+            connection.execute(text("""
+                INSERT INTO atelier.users(id,username,password_hash,role,active,must_reset)
+                VALUES(:id,:username,:hash,'empleado',true,false)
+            """),{"id":uuid4(),"username":username+suffix,"hash":password_hasher().hash(password)})
         model, customer = uuid4(), uuid4()
         connection.execute(text("INSERT INTO atelier.models(id,name,category) VALUES(:m,:n,'Prueba')"),
                            {"m":model,"n":"Modelo E2E "+username})

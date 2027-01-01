@@ -19,6 +19,7 @@ from sqlalchemy.pool import NullPool
 from .security import key_digest, password_hasher, password_policy
 
 _USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
+_MFA_RECOVERY_REASONS = ("device_and_codes_lost", "key_unavailable")
 
 
 def admin_url(raw: str | None, mode: str):
@@ -53,7 +54,7 @@ def _assert_owner(conn):
         raise RuntimeError("Identidad SQL administrativa no autorizada")
 
 
-def _audit(conn, action: str, user_id):
+def _audit(conn, action: str, user_id, *, reason: str | None = None):
     # Actor humano se autentica fuera de HTTP mediante el canal administrativo.
     # NULL = sistema/CLI, no inventar usuario actor; guardar sólo motivo enumerado.
     conn.execute(text("""
@@ -62,18 +63,21 @@ def _audit(conn, action: str, user_id):
         VALUES (gen_random_uuid(),NULL,:action,'user',:user_id,'success',:request_id,
             jsonb_build_object('source','admin_cli','reason_code',CAST(:reason_code AS text)))
     """), {"action": action, "user_id": user_id, "request_id": uuid4(),
-             "reason_code": "first_admin" if action == "admin.bootstrap" else "lockout_recovery"})
+             "reason_code": reason or ("first_admin" if action == "admin.bootstrap" else "lockout_recovery")})
 
 
 def run_action(action: str, username: str, password: str, *, raw_url: str | None,
-               mode: str = "local", auth_secret: str | None = None) -> None:
+               mode: str = "local", auth_secret: str | None = None,
+               confirmed_username: str | None = None, recovery_reason: str | None = None) -> None:
     """Seam de uso CLI (también permite prueba real sin terminal interactiva)."""
-    if action not in {"bootstrap", "recover"} or not _USERNAME.fullmatch(username):
+    if action not in {"bootstrap", "recover", "recover-mfa"} or not _USERNAME.fullmatch(username):
         raise RuntimeError("Operación o nombre de usuario inválido")
+    if action == "recover-mfa" and (confirmed_username != username or recovery_reason not in _MFA_RECOVERY_REASONS):
+        raise RuntimeError("Recuperación MFA exige confirmar cuenta exacta y motivo autorizado fuera de HTTP")
     if not password_policy(username, password):
         raise RuntimeError("La contraseña no cumple la política de seguridad")
     url = admin_url(raw_url, mode)
-    if action == "recover" and (not auth_secret or len(auth_secret.encode("utf-8")) < 32):
+    if action in {"recover", "recover-mfa"} and (not auth_secret or len(auth_secret.encode("utf-8")) < 32):
         raise RuntimeError("APP_AUTH_SECRET existente requerido para desbloqueo de cuenta")
     # Hash costoso antes del lock; parámetros idénticos al servidor.
     encoded = password_hasher().hash(password)
@@ -112,10 +116,26 @@ def run_action(action: str, username: str, password: str, *, raw_url: str | None
                 if user is None or str(user["role"]) != "administrador":
                     raise RuntimeError("La recuperación requiere un administrador existente; no eleva roles")
                 user_id = user["id"]
-                conn.execute(text("""
-                    UPDATE atelier.users SET password_hash=:encoded,active=true,must_reset=false,
-                        version=version+1 WHERE id=:id
-                """), {"id": user_id, "encoded": encoded})
+                if action == "recover-mfa":
+                    # Únicamente canal propietario TLS y cuenta admin existente.
+                    # La identidad del solicitante se verifica fuera del sistema
+                    # antes de habilitar login migraciones; no es proof HTTP.
+                    result=conn.execute(text("""
+                        UPDATE atelier.users SET password_hash=:encoded,active=true,must_reset=false,
+                           mfa_secret=NULL,mfa_last_step=NULL,mfa_recovery_hashes='{}'::text[],
+                           mfa_pending_secret=NULL,mfa_pending_session=NULL,mfa_pending_version=NULL,
+                           mfa_pending_expires=NULL,version=version+1
+                        WHERE id=:id AND mfa_secret IS NOT NULL
+                    """), {"id":user_id,"encoded":encoded})
+                    if result.rowcount!=1:
+                        raise RuntimeError("Recuperación MFA requiere un factor previamente activo")
+                    conn.execute(text("UPDATE atelier.mfa_login_challenges SET used=true WHERE user_id=:id"),
+                                 {"id":user_id})
+                else:
+                    conn.execute(text("""
+                        UPDATE atelier.users SET password_hash=:encoded,active=true,must_reset=false,
+                            version=version+1 WHERE id=:id
+                    """), {"id": user_id, "encoded": encoded})
                 conn.execute(text("SELECT atelier.revoke_user_sessions(:id)"), {"id": user_id})
                 conn.execute(text("""
                     UPDATE atelier.reset_tokens SET used_at=GREATEST(clock_timestamp(),created_at)
@@ -130,7 +150,29 @@ def run_action(action: str, username: str, password: str, *, raw_url: str | None
                     UPDATE atelier.login_limits SET attempts=0,window_start=now(),locked_until=NULL
                     WHERE scope='account' AND key_hash=:key
                 """), {"key": key})
-                _audit(conn, "admin.recover", user_id)
+                # This owner-only offline pathway may predate Telegram schema.
+                # Break-glass assumes the device/channel may be compromised:
+                # revoke old consent (cascade outbox) rather than contacting it.
+                # Ordinary password recovery retains factor and confirmed consent;
+                # enqueue a minimal event for the next worker wake, no bot key or network.
+                if conn.scalar(text("SELECT to_regclass('atelier.telegram_links') IS NOT NULL")):
+                    conn.execute(text("DELETE FROM atelier.telegram_link_pending WHERE user_id=:id"), {"id":user_id})
+                    if action == "recover-mfa":
+                        conn.execute(text("DELETE FROM atelier.telegram_links WHERE user_id=:id"), {"id":user_id})
+                    else:
+                        conn.execute(text("""
+                            INSERT INTO atelier.telegram_outbox AS o
+                                (binding_id,event_type,occurred_at,available_at)
+                            SELECT id,'password_changed',clock_timestamp(),clock_timestamp()
+                            FROM atelier.telegram_links WHERE user_id=:id AND password
+                            ON CONFLICT(binding_id,event_type) DO UPDATE
+                              SET occurred_at=EXCLUDED.occurred_at,available_at=EXCLUDED.available_at,
+                                  attempts=0,pending=true,lease=NULL
+                            WHERE (NOT o.pending OR o.occurred_at<=clock_timestamp()-interval '24 hours')
+                              AND o.occurred_at<=clock_timestamp()-interval '60 seconds'
+                        """), {"id":user_id})
+                _audit(conn, "admin.mfa_recover" if action == "recover-mfa" else "admin.recover",
+                       user_id, reason=recovery_reason if action == "recover-mfa" else None)
     finally:
         engine.dispose()
 
@@ -159,12 +201,18 @@ def purge_login_limits(limit: int, *, raw_url: str | None, mode: str = "local") 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Administración offline de Atelier, sin API HTTP")
-    parser.add_argument("action", choices=("bootstrap", "recover", "purge-login-limits"))
+    parser.add_argument("action", choices=("bootstrap", "recover", "recover-mfa", "purge-login-limits"))
     parser.add_argument("--username", help="Cuenta administrativa; necesaria sólo para bootstrap/recover")
+    parser.add_argument("--recovery-reason", choices=_MFA_RECOVERY_REASONS,
+                        help="Sólo recover-mfa: motivo verificado por propietario")
     parser.add_argument("--limit", type=int, default=500, help="Límite 1..1000 de retención")
     args = parser.parse_args(argv)
     if args.action != "purge-login-limits" and not args.username:
-        parser.error("--username requerido para bootstrap/recover")
+        parser.error("--username requerido para alta/recuperación")
+    if args.action == "recover-mfa" and args.recovery_reason is None:
+        parser.error("--recovery-reason requerido para recuperación MFA")
+    if args.action != "recover-mfa" and args.recovery_reason is not None:
+        parser.error("--recovery-reason sólo se usa con recover-mfa")
     # Rechazar fallback visible, pipes o terminal no interactivo. Los secretos
     # se escriben sólo en prompt getpass, no argv, historial ni stdout.
     if not sys.stdin.isatty():
@@ -176,6 +224,13 @@ def main(argv: list[str] | None = None) -> int:
                                        mode=os.environ.get("ATELIER_ADMIN_ENV", "local"))
             print(f"Retención completada y auditada: {count} contadores antiguos")
             return 0
+        confirmed_username = None
+        if args.action == "recover-mfa":
+            print("Después de verificar identidad y autorización del propietario fuera de Atelier, se retirará el factor y se cerrarán sus sesiones.")
+            confirmed_username = input("Confirme escribiendo el nombre de la cuenta administrativa: ")
+            if confirmed_username != args.username:
+                print("Cuenta no confirmada", file=sys.stderr)
+                return 2
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
             password = getpass.getpass("Nueva contraseña: ")
@@ -186,7 +241,8 @@ def main(argv: list[str] | None = None) -> int:
         run_action(args.action, args.username, password,
                    raw_url=os.environ.get("ADMIN_DATABASE_URL"),
                    mode=os.environ.get("ATELIER_ADMIN_ENV", "local"),
-                   auth_secret=os.environ.get("APP_AUTH_SECRET"))
+                   auth_secret=os.environ.get("APP_AUTH_SECRET"),
+                   confirmed_username=confirmed_username, recovery_reason=args.recovery_reason)
     except (RuntimeError, SQLAlchemyError, OSError, ValueError, EOFError, getpass.GetPassWarning, KeyboardInterrupt):
         # Excepciones/SQL/parámetros pueden contener detalles sensibles. No mostrar.
         print("Operación administrativa rechazada o no completada; revise el canal autorizado", file=sys.stderr)

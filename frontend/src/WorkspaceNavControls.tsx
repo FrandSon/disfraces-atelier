@@ -50,7 +50,7 @@ function focusPageStart(){
  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
 }
 
-export function MobileNavigation({view,role,username,offline,onNavigate,onPassword,routeKey,pinned,onPinned}:Omit<NavigationProps,'logoutBusy'|'onLogout'>&{routeKey:string;pinned:boolean;onPinned:(pinned:boolean)=>void}){
+export function MobileNavigation({view,role,username,offline,onNavigate,onPassword,routeKey,pinned,onPinned,showReturnTop=true}:Omit<NavigationProps,'logoutBusy'|'onLogout'>&{routeKey:string;pinned:boolean;onPinned:(pinned:boolean)=>void;showReturnTop?:boolean}){
  const [visible,setVisible]=useState(true),[more,setMore]=useState(false),[keyboardOpen,setKeyboardOpen]=useState(false);
  const [showTop,setShowTop]=useState(()=>window.scrollY>=topThreshold());
  const bar=useRef<HTMLElement>(null),topControl=useRef<HTMLButtonElement>(null);
@@ -103,7 +103,8 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
   const scroll=()=>{
    const now=Math.max(0,window.scrollY),delta=now-lastY;lastY=now;
    const canReturn=now>=topThreshold();
-   // A hidden bar always has a separate, operable alternative to gestures.
+   // Outside the visual catalogue the floating return control is also available;
+   // the catalogue uses numbered pagination, reverse scrolling and keyboard.
    // Retain useful focus when manual scrolling removes the return control.
    if(!canReturn&&document.activeElement===topControl.current){recoverFocus.current=true;reveal()};
    setShowTop(canReturn);
@@ -152,8 +153,8 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
   window.scrollTo({top:0,behavior:reduced?'instant':'smooth'});
  };
  const choose=(next:View)=>{reveal();setMore(false);onNavigate(next)};
- return <div className="mobile-nav-shell" data-nav-visible={visible} data-keyboard-open={keyboardOpen}>
-  {showTop&&!keyboardOpen&&<button ref={topControl} type="button" className="secondary mobile-scroll-top" aria-label="Volver al inicio de la página" title="Volver al inicio de la página" onClick={returnToTop}><svg data-icon-static="true" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round"><path className="scroll-arrow-halo" d="M12 19V5M6 11l6-6 6 6"/><path className="scroll-arrow-line" d="M12 19V5M6 11l6-6 6 6"/></svg></button>}
+ return <div className="mobile-nav-shell" data-nav-visible={visible} data-keyboard-open={keyboardOpen} data-return-top={showReturnTop}>
+  {showReturnTop&&showTop&&!keyboardOpen&&<button ref={topControl} type="button" className="secondary mobile-scroll-top" aria-label="Volver al inicio de la página" title="Volver al inicio de la página" onClick={returnToTop}><svg data-icon-static="true" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round"><path className="scroll-arrow-halo" d="M12 19V5M6 11l6-6 6 6"/><path className="scroll-arrow-line" d="M12 19V5M6 11l6-6 6 6"/></svg></button>}
   <nav ref={bar} id="navigation" className="navigation mobile-navigation" aria-label="Navegación principal" aria-hidden={!visible||undefined} inert={!visible}>
    <Destinations items={destinations.slice(0,3)} view={view} onNavigate={choose}/>
    {role==='empleado'?<AccountPassword compact offline={offline} onPassword={onPassword}/>:<button type="button" className={view==='dashboard'||view==='admin'?'selected':'secondary'} aria-describedby={view==='dashboard'||view==='admin'?'more-current':undefined} aria-haspopup="dialog" aria-expanded={more} onClick={e=>{e.currentTarget.focus();setMore(true)}}><Ellipsis aria-hidden="true"/><span>Más</span></button>}

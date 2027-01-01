@@ -8,6 +8,14 @@ export interface NativeSafeSession {
   must_reset: boolean;
   expires_at: string;
   idle_seconds: number;
+  mfa_enabled?: boolean;
+  mfa_enrollment_required?: boolean;
+}
+
+export interface NativeMfaChallenge {
+  mfa_required: true;
+  challenge: string; // opaque local marker; the server challenge remains in Java memory
+  expires_at: string;
 }
 
 export interface NativeRequestOptions {
@@ -20,6 +28,7 @@ type ErrorField = {field: string; code: string};
 type Envelope = {status: number; body: unknown};
 interface AtelierNative {
   login(options: {username: string; password: string}): Promise<Envelope>;
+  verifyMfa(options: {challenge: string; code: string}): Promise<Envelope>;
   request(options: {path: string; method: string; bodyJson?: string; headers: Record<string,string>}): Promise<Envelope>;
   clear(): Promise<void>;
 }
@@ -39,6 +48,8 @@ const messages: Record<string,string> = {
   conflict: 'No se pudo completar. Actualiza y vuelve a confirmar.',
   reauthentication_required: 'Confirma nuevamente tu contraseña.',
   proof_failed: 'No se pudo confirmar tu contraseña actual.',
+  mfa_required: 'Confirma el segundo factor.',
+  mfa_enrollment_required: 'Activa la verificación en dos pasos para continuar.',
   password_policy: 'La nueva contraseña no cumple las reglas indicadas.',
 };
 
@@ -86,6 +97,9 @@ function normalizePath(path: string): string {
     throw new NativeTransportError(400,'invalid_request');
   }
   const full = path.startsWith('/api/v1/') ? path : '/api/v1' + path;
+  if (['/api/v1/auth/login','/api/v1/auth/login/verify','/api/v1/auth/android/login','/api/v1/auth/android/login/verify','/api/v1/telegram/webhook'].includes(full.split('?')[0]!)) {
+    throw new NativeTransportError(400,'invalid_request');
+  }
   return full === '/api/v1/auth/reset' ? '/api/v1/auth/android/reset' : full;
 }
 
@@ -116,17 +130,57 @@ function unknownFailure(): NativeTransportError {
   return new NativeTransportError(0, typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'unavailable');
 }
 
-export async function nativeLogin(username: string,password: string): Promise<NativeSafeSession> {
+const markerPattern = /^[A-Za-z0-9_-]{43}$/;
+const mfaCodePattern = /^(?:[0-9]{6}|[0-9a-fA-F]{32}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{8}){3})$/;
+function safeDate(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 40 && value.endsWith('Z') && Number.isFinite(Date.parse(value));
+}
+
+function safeSession(body: unknown): NativeSafeSession {
+  if (!isObject(body) || typeof body.user_id !== 'string'
+    || Object.hasOwn(body,'challenge') || body.mfa_required===true
+    || (body.role !== 'empleado' && body.role !== 'administrador')
+    || typeof body.must_reset !== 'boolean' || !safeDate(body.expires_at)
+    || body.idle_seconds !== 1800
+    || (Object.hasOwn(body,'mfa_enabled') && typeof body.mfa_enabled !== 'boolean')
+    || (Object.hasOwn(body,'mfa_enrollment_required') && typeof body.mfa_enrollment_required !== 'boolean')) {
+    throw new NativeTransportError(502,'invalid_response');
+  }
+  // Al WebView solo retorna la proyección mínima, incluso si el plugin cambia.
+  return {user_id:body.user_id,role:body.role,must_reset:body.must_reset,
+    expires_at:body.expires_at,idle_seconds:1800,
+    ...(typeof body.mfa_enabled==='boolean'?{mfa_enabled:body.mfa_enabled}:{}),
+    ...(typeof body.mfa_enrollment_required==='boolean'?{mfa_enrollment_required:body.mfa_enrollment_required}:{})};
+}
+
+export async function nativeLogin(username: string,password: string): Promise<NativeSafeSession|NativeMfaChallenge> {
   if (!isNative) throw new NativeTransportError(0,'unconfigured');
   try {
-    const body = unwrap<unknown>(await plugin.login({username,password}));
-    if (!isObject(body) || typeof body.user_id !== 'string'
-      || (body.role !== 'empleado' && body.role !== 'administrador')
-      || typeof body.must_reset !== 'boolean' || typeof body.expires_at !== 'string'
-      || body.idle_seconds !== 1800) throw new NativeTransportError(502,'invalid_response');
-    // Al WebView solo retorna la proyección mínima, incluso si el plugin cambia.
-    return {user_id:body.user_id,role:body.role,must_reset:body.must_reset,
-      expires_at:body.expires_at,idle_seconds:1800};
+    const envelope = await plugin.login({username,password});
+    const body = unwrap<unknown>(envelope);
+    if (envelope.status === 202 && isObject(body) && body.mfa_required === true
+      && !['access_token','user_id','token','reauth_token'].some(key=>Object.hasOwn(body,key))
+      && typeof body.challenge === 'string' && markerPattern.test(body.challenge) && safeDate(body.expires_at)) {
+      return {mfa_required:true,challenge:body.challenge,expires_at:body.expires_at};
+    }
+    if (envelope.status !== 200) throw new NativeTransportError(502,'invalid_response');
+    return safeSession(body);
+  } catch (error) {
+    if (error instanceof NativeTransportError) throw error;
+    throw unknownFailure();
+  }
+}
+
+export async function nativeVerifyMfa(challenge: string,code: string): Promise<NativeSafeSession> {
+  if (!isNative) throw new NativeTransportError(0,'unconfigured');
+  if (!markerPattern.test(challenge) || !mfaCodePattern.test(code)) {
+    throw new NativeTransportError(422,'validation_error');
+  }
+  try {
+    const envelope = await plugin.verifyMfa({challenge,code});
+    const body = unwrap<unknown>(envelope);
+    if (envelope.status !== 200) throw new NativeTransportError(502,'invalid_response');
+    return safeSession(body);
   } catch (error) {
     if (error instanceof NativeTransportError) throw error;
     throw unknownFailure();

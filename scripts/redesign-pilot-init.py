@@ -63,7 +63,7 @@ def main():
               to_regclass('atelier.alembic_version') IS NULL AND to_regclass('atelier.users') IS NULL""")).one()
             if not (identity and empty and conn.connection.driver_connection.pgconn.ssl_in_use):
                 raise RuntimeError('Identidad, TLS o base vacía no verificados')
-        command.upgrade(Config('alembic.ini'), 'head')
+        command.upgrade(Config('alembic.ini'), '0005_audit_observability')
         with engine.connect() as conn:
             if conn.scalar(text('SELECT version_num FROM atelier.alembic_version')) != '0005_audit_observability':
                 raise RuntimeError('Revisión inesperada')
