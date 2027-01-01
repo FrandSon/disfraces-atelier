@@ -133,7 +133,22 @@ jobs:
           ATELIER_REQUIRE_ADMIN_TEST: '1'
           ATELIER_TEST_ADMIN_URL: postgresql://migraciones@127.0.0.1:54391/atelier_lab_admin
         run: |
-          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m pip install --only-binary=:all: -r requirements.txt -r requirements-migrations.txt
+          # The remote migration runner has no dev/TestClient dependencies.
+          # Import the exact operator entry point with only its deployed set.
+          python - <<'PYMIG'
+          import os, runpy
+          os.environ.pop("ATELIER_REDESIGN_SECURITY_APPROVAL", None)
+          operator = runpy.run_path("../scripts/redesign-pilot-security-update.py", run_name="migration_import_smoke")
+          try:
+              operator["main"]()
+          except RuntimeError as exc:
+              assert str(exc) == "Gate específico de actualización de seguridad no habilitado"
+          else:
+              raise AssertionError("Migration gate unexpectedly admitted")
+          print("Migration-only import and closed-gate smoke PASS")
+          PYMIG
+          python -m pip install -r requirements-dev.txt
           python -m alembic upgrade head
           python -m alembic current
           # Clon vacío y desechable para primera cuenta de la CLI; no usa datos de otros tests.

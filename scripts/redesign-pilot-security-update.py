@@ -73,11 +73,26 @@ def main():
     finally:
         engine.dispose()
 
+def safe_failure_class(exc):
+    # Classify only; never log provider error text, DSN or credentials.
+    message = str(getattr(exc, "orig", exc)).lower()
+    categories = {
+        "authentication": ("password authentication failed", "authentication failed", "no password supplied"),
+        "tls_certificate": ("certificate", "sslrootcert", "ssl error"),
+        "dns": ("could not translate host name", "name resolution", "could not resolve"),
+        "timeout": ("timeout", "timed out"),
+        "connection": ("connection refused", "network is unreachable", "connection reset"),
+        "permission": ("not permitted to log in", "permission denied", "not allowed"),
+        "endpoint": ("endpoint",),
+    }
+    return next((category for category, markers in categories.items()
+                 if any(marker in message for marker in markers)), "other")
+
 
 if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
         code = getattr(getattr(exc, "orig", exc), "sqlstate", None)
-        print(f"REDESIGN SECURITY FAILED: {type(exc).__name__}; sqlstate={code or 'n/a'}", file=sys.stderr)
+        print(f"REDESIGN SECURITY FAILED: {type(exc).__name__}; sqlstate={code or 'n/a'}; class={safe_failure_class(exc)}", file=sys.stderr)
         raise SystemExit(1) from None

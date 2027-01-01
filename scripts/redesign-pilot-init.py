@@ -12,18 +12,12 @@ from zoneinfo import ZoneInfo
 
 from alembic import command
 from alembic.config import Config
-from fastapi.testclient import TestClient
-import psycopg
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'backend'))
-from app.main import create_app
-from app.settings import Settings
-from scripts.seed_demo import already_seeded, populate, scenario, SCENARIOS, STAFF
 
 DB = 'atelier_redesign_test'
 
@@ -43,8 +37,17 @@ def validate_url(raw, role, host):
 
 
 def main():
+    # Initialization alone needs the HTTP test client and demo seed. Keep the
+    # target validator importable in the migrations-only environment.
     if os.getenv('ATELIER_REDESIGN_INIT') != '1' or any(os.getenv(k) for k in ('PGHOSTADDR','PGSERVICE','PGOPTIONS')):
         raise RuntimeError('Gate de piloto aislado no habilitado')
+    from fastapi.testclient import TestClient
+    import psycopg
+    sys.path.insert(0, str(ROOT / 'backend'))
+    from app.main import create_app
+    from app.settings import Settings
+    from scripts.seed_demo import already_seeded, populate, scenario, SCENARIOS, STAFF
+
     host = os.environ['REDESIGN_ALLOWED_HOST']
     owner_raw = os.environ['MIGRATION_DATABASE_URL']
     runtime_raw = os.environ['REDESIGN_RUNTIME_DATABASE_URL']
