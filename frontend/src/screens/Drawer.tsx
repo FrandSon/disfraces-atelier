@@ -58,7 +58,7 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=
   let animation:Animation;
   try{
    const options:KeyframeAnimationOptions={duration,easing:tokens.getPropertyValue('--at-motion-exit-ease').trim()||'ease-in',fill:'forwards'};
-   animation=node.animate([{opacity:Number(tokens.opacity),transform:tokens.transform},{opacity:.15,transform:'translateY(12px) scale(.965)'}],options);
+   animation=node.animate([{transform:tokens.transform},{transform:'translateY(18px) scale(.95)'}],options);
    // Start the obscuring surface on the same timeline as the modal.
    // Separate CSS transitions can start a frame later on a slow device.
    try{

@@ -16,7 +16,7 @@ Base exacta `1afb26a`. En la revisión manual del piloto web se aprobaron botone
 
 | ID | Resultado esperado | Evidencia exigida |
 |---|---|---|
-| MOV-01 | Páginas y contenidos entran con desplazamiento perceptible, no sólo color | muestreo rAF de transform/opacity durante interacción real, no nombre CSS aislado |
+| MOV-01 | Páginas y contenidos entran con desplazamiento perceptible, no sólo color | muestreo rAF de desplazamiento y opacidad completa del texto durante interacción real, no nombre CSS aislado |
 | MOV-02 | Indicador de pestañas sigue posición/anchura del control; contenido se revela | posición en móvil/desktop y transición observable; sin sustituir composición |
 | MOV-03 | Fotos entran desde derecha/izquierda según avance/retroceso; no autoplay | medición de signo y distancia, estado accesible actual y teclado/toque |
 | MOV-04 | Modal de edición entra y sale con fondo gradual; controles inertes al cerrar, foco restaurado | medición en navegador, guardas de borrador, privacidad y movimiento reducido |
@@ -52,3 +52,7 @@ Verificación local del build final: 89/89 Vitest (13 archivos), lint, typecheck
 4. **¿Por qué no usar una biblioteca de animación?** Los requerimientos se cubren con CSS/SVG y WAAPI nativas. Menos dependencias y bundle, sin coste ni complejidad adicionales.
 5. **¿Cómo se corrigió la vuelta al inicio sin reducir seguridad?** El formulario voluntario participa del historial de la sesión; el obligatorio y la operación pendiente bloquean navegación. La sesión y contenido protegido continúan sujetos a los mismos controles de API.
 6. **¿Por qué no decidir ya menú y pestañas?** Son decisiones de interacción reversibles de diseño que el propietario expresamente quiere elegir. Los prototipos comparan alternativas y conservan la aplicación estable hasta su autorización.
+
+### CAPA del contraste durante animación
+
+Primera CI del candidato cd82953: backend 69 pytest PASS, navegador móvil 30 PASS/2 omisiones/1 FAIL en reflow con axe (Tablero y auditoría, dos fechas pequeñas a 4,26:1 durante la entrada). Escritorio 32 PASS/1 omisión, 0 preauth 429 en ambas; frontend/seguridad/SQL/contenedor PASS. No se desplegó ese candidato. Causa: desvanecer todo un contenedor reduce transitoriamente el contraste aunque el estado final cumpla. Se conserva movimiento visible mediante desplazamiento de 20 px y escala del modal con opacidad completa del contenido; se anima únicamente la opacidad del backdrop. Los oráculos de movimiento exigen transform real y opacidad 1 del texto, sin deshabilitar axe ni esperar para ocultar un defecto.

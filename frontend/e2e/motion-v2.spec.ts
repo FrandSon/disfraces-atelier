@@ -42,7 +42,7 @@ test('transiciones visibles, dirección de fotos, indicador y movimiento reducid
  // action returns. An animation name alone does not prove visible movement.
  const tabs=page.getByRole('group',{name:'Apartados del catálogo'});
  const tabMotion=await watchMotion(page,'.atelier-screen > .motion-tab:not([hidden])',()=>tabs.getByRole('button',{name:'Modelos',exact:true}).click());
- await expect.poll(async()=>(await tabMotion()).some(sample=>sample.y>5&&sample.opacity<.85)).toBe(true);
+ await expect.poll(async()=>(await tabMotion()).some(sample=>sample.y>5&&sample.opacity===1)).toBe(true);
  const indicator=tabs.locator('.selector-indicator');
  await expect(indicator).toBeVisible();
  const selected=await tabs.getByRole('button',{name:'Modelos',exact:true}).boundingBox();
@@ -66,7 +66,7 @@ test('transiciones visibles, dirección de fotos, indicador y movimiento reducid
  await expect.poll(()=>original.evaluate(img=>new DOMMatrixReadOnly(getComputedStyle(img.parentElement!).transform).m41)).toBeCloseTo(0,0);
  await openNavigation(page);
  const navMotion=await watchMotion(page,'[data-active-view=true], nav.navigation button[aria-current=page] > svg',()=>page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).click());
- await expect.poll(async()=>(await navMotion()).some(sample=>sample.y>5&&sample.opacity<.85)).toBe(true);
+ await expect.poll(async()=>(await navMotion()).some(sample=>sample.y>5&&sample.opacity===1)).toBe(true);
  if(page.viewportSize()!.width>=1024)await expect.poll(async()=>(await navMotion()).some(sample=>sample.animation==='atelier-nav-icon'&&sample.x< -1)).toBe(true);
  await page.getByRole('button',{name:'Atelier · Inicio'}).click();
  await tabs.getByRole('button',{name:'Inventario',exact:true}).click();
@@ -80,7 +80,7 @@ test('transiciones visibles, dirección de fotos, indicador y movimiento reducid
  const opening=await watchMotion(page,'dialog[open]',()=>add.click());
  const modal=page.getByRole('dialog',{name:'Nueva unidad'});
  await expect(modal).toBeVisible();
- await expect.poll(async()=>(await opening()).some(sample=>sample.y>5&&sample.opacity<.8&&sample.backdrop<.8)).toBe(true);
+ await expect.poll(async()=>(await opening()).some(sample=>sample.y>5&&sample.opacity===1&&sample.backdrop<.8)).toBe(true);
  await expect.poll(()=>modal.evaluate(node=>Number(getComputedStyle(node).opacity))).toBe(1);
  const close=modal.getByRole('button',{name:'Cerrar formulario'});
  await modal.evaluate(node=>{
@@ -104,7 +104,7 @@ test('transiciones visibles, dirección de fotos, indicador y movimiento reducid
  const closing=await page.evaluate(()=>(window as MotionWindow).motionSamples??[]);
  expect(closing.length,'muestras reales del cierre').toBeGreaterThan(1);
  expect(Math.max(...closing.map(sample=>sample.y)),JSON.stringify(closing)).toBeGreaterThan(2);
- expect(Math.min(...closing.map(sample=>sample.opacity)),JSON.stringify(closing)).toBeLessThan(.8);
+ expect(Math.min(...closing.map(sample=>sample.opacity)),JSON.stringify(closing)).toBe(1);
  expect(Math.min(...closing.map(sample=>sample.backdrop)),JSON.stringify(closing)).toBeLessThan(.8);
  await expect(add).toBeFocused();
  await page.emulateMedia({reducedMotion:'reduce'});
