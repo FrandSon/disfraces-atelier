@@ -41,3 +41,6 @@ SHA `7c43e1e`, GitHub Actions 53071778604: sólo job de rediseño SUCCESS, job R
 
 ## Refinamiento UX posterior a pruebas manuales
 Se registran UX-R01–R10 en [matriz y auditoría de interacción](docs/audits/refinamiento-ux.md). Se conserva SRS interno, identidad visual y reglas de negocio; nueva navegación al catálogo, paneles contextuales, protección de borradores, carrusel manual y controles compactos. Red inicial en test del catálogo; verificación Vitest, lint y build local iniciales aprobados. Chromium local no disponible (binario faltante y descarga 403), PostgreSQL ausente; pendientes CI exacto, evidencia visual y aceptación de la nueva versión. PR #2 en borrador, sin integrar ni promover el piloto.
+
+
+Primer CI de refinamiento db12280: frontend, seguridad, SQL, contenedor y Android PASS; backend 38 E2E PASS / 3 omisiones / 7 FAIL tardíos en acceso. Los 4 casos UX nuevos móvil aprobaron. Se mantiene el limitador de pre-sesión (40 intentos/10min), se separan instancias desechables por proyecto de navegador, se añade prueba PostgreSQL real del límite y se revalida la suite íntegra. Ver CAPA en el informe de refinamiento; falta confirmar nueva corrida.

@@ -179,23 +179,37 @@ jobs:
           npm --prefix frontend run build
           (cd frontend && npx --no-install playwright install --with-deps chromium)
           export APP_WEB_DIR="$PWD/frontend/dist"
-          export APP_AUTH_SECRET="$(openssl rand -hex 32)"
-          echo "::add-mask::$APP_AUTH_SECRET"
           export APP_ORIGIN=http://127.0.0.1:8000
           export PYTHONPATH="$PWD/backend"
           export ATELIER_E2E_USERNAME="e2e-$(openssl rand -hex 5)"
           export ATELIER_E2E_PASSWORD="$(openssl rand -hex 24)"
           echo "::add-mask::$ATELIER_E2E_PASSWORD"
           python backend/scripts/seed_browser_lab.py
-          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/atelier-ci-api.log 2>&1 &
-          api_pid=$!
-          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
-          for i in {1..40}; do
-            if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
-            sleep 0.25
+          # Two independent disposable application instances simulate separate
+          # deployments. A single loopback origin cannot create >=40 preauth
+          # nonces within ten minutes. Keep the real throttle unchanged.
+          api_pid=
+          trap 'if [[ -n "$api_pid" ]]; then kill "$api_pid" 2>/dev/null || true; fi' EXIT
+          failed=0
+          for project in mobile-320 desktop-1280; do
+            if [[ -n "$api_pid" ]]; then kill "$api_pid"; wait "$api_pid" || true; fi
+            api_pid=
+            export APP_AUTH_SECRET="$(openssl rand -hex 32)"
+            echo "::add-mask::$APP_AUTH_SECRET"
+            log="/tmp/atelier-ci-api-$project.log"
+            python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$log" 2>&1 &
+            api_pid=$!
+            for i in {1..40}; do
+              if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --output="test-results/$project" || failed=1
+            # Count only status, never print request headers or credential data.
+            printf 'Preauth throttle 429 (%s): ' "$project"
+            grep -c 'GET /api/v1/auth/csrf HTTP/1.1" 429' "$log" || true
           done
-          curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
-          ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e
+          test "$failed" -eq 0
           # SQLMap: lectura sintética con scope loopback, detección acotada sin extracción.
           scan_venv="$(mktemp -d)"
           python -m venv "$scan_venv"

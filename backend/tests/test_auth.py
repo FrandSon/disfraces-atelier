@@ -464,3 +464,27 @@ def test_mistyped_authenticated_proof_preserves_session_and_rejects_mutation(cha
                 invalid=await client.post('/api/v1/auth/reauthenticate',headers=auth,json={'current_password':PASSWORD,'purpose':'createUser'})
                 assert invalid.status_code==401 and invalid.json()['code']=='unauthenticated'
     asyncio.run(exercise())
+
+
+def test_preauth_new_nonce_budget_is_real_and_reuse_does_not_charge():
+    async def exercise():
+        app = create_app(settings_real())
+        async with app.router.lifespan_context(app):
+            async with client_for(app, "127.0.0.72") as web:
+                headers = {"Sec-Fetch-Site": "same-origin"}
+                first = await web.get("/api/v1/auth/csrf", headers=headers)
+                assert first.status_code == 200
+                # Repeated response from the same unused cookie is not a new nonce.
+                for _ in range(3):
+                    assert (await web.get("/api/v1/auth/csrf", headers=headers)).status_code == 200
+                for _ in range(38):
+                    web.cookies.clear()
+                    assert (await web.get("/api/v1/auth/csrf", headers=headers)).status_code == 200
+                web.cookies.clear()
+                denied = await web.get("/api/v1/auth/csrf", headers=headers)
+                assert denied.status_code == 429
+                assert denied.json()["code"] == "rate_limited"
+                assert 0 < int(denied.headers["Retry-After"]) <= 600
+            async with client_for(app, "127.0.0.73") as independent:
+                assert (await independent.get("/api/v1/auth/csrf", headers=headers)).status_code == 200
+    asyncio.run(exercise())

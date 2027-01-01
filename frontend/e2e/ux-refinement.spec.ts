@@ -10,7 +10,9 @@ async function signIn(page:Page,admin=false){
  await page.goto('/');
  await page.getByLabel('Usuario').fill(username!+(admin?'-admin':''));
  await page.getByLabel('Contraseña',{exact:true}).fill(password!);
+ const csrf=page.waitForResponse(response=>response.url().endsWith('/api/v1/auth/csrf'));
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
+ expect((await csrf).status(),'Emisión de pre-sesión HTTP').toBe(200);
  await expect(page.getByLabel('Buscar en modelos cargados')).toBeVisible();
  return username!;
 }
