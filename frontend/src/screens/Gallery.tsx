@@ -5,7 +5,7 @@ type PhotoView={id:number;label:string};
 const catalogViews:Record<string,PhotoView[]>=demoViews;
 export function photoViews(id:number){return catalogViews[String(id)]??[]}
 export function Photo({id,alt,large=false}:{id:number;alt:string;large?:boolean}){
- return <img className="costume" alt={alt} src={'/coleccion/'+id+'-432.webp'}
+ return <img key={id} className="costume motion-photo" alt={alt} src={'/coleccion/'+id+'-432.webp'}
   srcSet={'/coleccion/'+id+'-432.webp 432w, /coleccion/'+id+'-896.webp 896w'}
   sizes={large?'(max-width: 768px) 96vw, 56vw':'(max-width: 560px) 94vw, 340px'}
   width="896" height="669" loading={large?'eager':'lazy'} decoding="async" draggable={false}/>;

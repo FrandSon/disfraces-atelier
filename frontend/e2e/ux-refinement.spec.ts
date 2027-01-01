@@ -151,3 +151,75 @@ test('historial restaura cada exploración y el panel admite backdrop sin perder
   await expect(open).toBeFocused();
  }
 });
+
+test('modales de edición y alta centrados, movimiento opcional y foco restaurado',async({page},info)=>{
+ const user=await signIn(page,true);
+ await tabs(page).getByRole('button',{name:'Modelos'}).click();
+ const edit=page.getByRole('button',{name:'Editar modelo Modelo E2E '+user});
+ const centered=async(name:string)=>{
+  const dialog=page.getByRole('dialog',{name});
+  await expect(dialog).toBeVisible();
+  const viewport=page.viewportSize()!;
+  await expect.poll(async()=>{
+   const r=await dialog.boundingBox();
+   return r?Math.max(Math.abs(r.x+r.width/2-viewport.width/2),Math.abs(r.y+r.height/2-viewport.height/2)):1000;
+  }).toBeLessThan(3);
+  const box=(await dialog.boundingBox())!;
+  expect(box.width).toBeLessThan(viewport.width);
+  expect(box.height).toBeLessThan(viewport.height);
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  return dialog;
+ };
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ // Optional instrumented local measurement (4x CPU throttling is not physical Android).
+ const instrument=process.env.ATELIER_MOTION_METRICS==='1';
+ const cdp=instrument?await page.context().newCDPSession(page):null;
+ if(cdp&&info.project.name==='mobile-320')await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+ const frames=instrument?page.evaluate(()=>new Promise<number[]>(resolve=>{
+  const start=performance.now(),times:number[]=[];let previous=start;
+  function frame(now:number){times.push(now-previous);previous=now;if(now-start<500)requestAnimationFrame(frame);else resolve(times)}
+  requestAnimationFrame(frame);
+ })):null;
+ await edit.click();
+ const modal=await centered('Editar Modelo E2E '+user);
+ const animation=await modal.evaluate(el=>getComputedStyle(el).animationName);
+ expect(animation).not.toBe('none');
+ if(frames){
+  const deltas=(await frames).slice(1).sort((a,b)=>a-b);
+  const metrics={project:info.project.name,emulatedCpuThrottle:info.project.name==='mobile-320'?4:1,frames:deltas.length,p95Ms:deltas[Math.max(0,Math.ceil(deltas.length*.95)-1)],maxMs:deltas.at(-1)};
+  console.log('MOTION_FRAME_METRICS '+JSON.stringify(metrics));
+  expect(deltas.length).toBeGreaterThan(3);
+  await cdp?.send('Emulation.setCPUThrottlingRate',{rate:1});await cdp?.detach();
+ }
+ await page.screenshot({path:info.outputPath('motion-model-modal.png')});
+ const close=modal.getByRole('button',{name:'Cerrar edición'});
+ const last=modal.getByLabel('Confirmo estos cambios.');
+ await close.focus();await page.keyboard.press('Shift+Tab');await expect(last).toBeFocused();
+ await page.keyboard.press('Tab');await expect(close).toBeFocused();
+ await page.keyboard.press('Escape');await expect(modal).toHaveCount(0);await expect(edit).toBeFocused();
+
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await tabs(page).getByRole('button',{name:'Inventario',exact:true}).click();
+ const add=page.getByRole('button',{name:'Nueva unidad'});
+ await add.click();
+ const unit=await centered('Nueva unidad');
+ expect(await unit.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+ const field=unit.getByLabel('SKU de la unidad',{exact:true});
+ await expect(field).toBeVisible();
+ await unit.getByRole('button',{name:'Cerrar formulario'}).click();
+ await expect(unit).toHaveCount(0);await expect(add).toBeFocused();
+
+ const detailButton=page.getByRole('button',{name:'Ver detalles de '+user.toUpperCase()+'-K'});
+ await detailButton.click();
+ const detail=await centered('Detalle de unidad');
+ await expect(detail.getByRole('heading',{name:'Detalle de unidad'})).toBeVisible();
+ const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
+ expect(results.violations).toEqual([]);
+ await page.screenshot({path:info.outputPath('motion-unit-modal.png')});
+ if(info.project.name==='mobile-320'){
+  await page.setViewportSize({width:390,height:500});await centered('Detalle de unidad');
+  await expect.poll(()=>detail.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true);
+  await page.screenshot({path:info.outputPath('motion-unit-short.png')});
+ }
+ await page.keyboard.press('Escape');await expect(detail).toHaveCount(0);await expect(detailButton).toBeFocused();
+});

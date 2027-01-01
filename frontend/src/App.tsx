@@ -214,7 +214,7 @@ export default function App(){
     {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass><PasswordChange api={api} offline={offline} onBusyChange={setChangeBusy} onDone={()=>clear('Contraseña actualizada. Inicia sesión nuevamente.')}/>{!session.must_reset&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={()=>setChanging(false)}>Cancelar</button>}</div>}
     <div className="staff-layout" ref={privateArea} hidden={logoutBusy||checking||changing||session.must_reset}>
     {compact?expanded&&!checking&&!changing&&!session.must_reset&&!logoutBusy&&
-      <Drawer label="Navegación" onDismiss={()=>setExpanded(false)}>
+      <Drawer compact label="Navegación" onDismiss={()=>setExpanded(false)}>
        <div className="atelier-record-top"><Brand onHome={goHome}/><CloseDrawer onClick={()=>setExpanded(false)}>Cerrar menú</CloseDrawer></div>
        <p>{session.username} · {role==='administrador'?'Administrador':'Empleado'}</p>
        {navigation}

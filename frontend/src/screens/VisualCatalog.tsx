@@ -62,7 +62,7 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
    <PageStatus page={page} online={online} more={browse.query?'Buscar en los siguientes modelos':undefined} empty="Todavía no hay modelos registrados."/>
   </div>
   {selectedId&&<><div className="catalog-back"><button className="secondary icon-action" type="button" ref={back} aria-label="Volver al catálogo visual" title="Volver al catálogo visual" onClick={onBack}><ArrowLeft aria-hidden="true"/></button></div>
-   {!selected?<p role="status">{page.loading?'Consultando modelos…':'Este modelo no está entre los resultados actuales. Regresa al catálogo y consulta de nuevo.'}</p>:<div className="product-detail">
+   {!selected?<p role="status">{page.loading?'Consultando modelos…':'Este modelo no está entre los resultados actuales. Regresa al catálogo y consulta de nuevo.'}</p>:<div className="product-detail motion-tab">
     {photo&&<Gallery key={selected.id} id={photo} name={selected.name}/>}
     <section className="panel"><p className="eyebrow">{selected.category}</p><h2>{selected.name}</h2>
      <p>{selected.description}</p>{photo&&<p>Imagen ilustrativa de la colección de demostración.</p>}

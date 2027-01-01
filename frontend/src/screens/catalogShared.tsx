@@ -112,7 +112,7 @@ export function Notice({error,success}:{error?:Problem|null;success?:string}){
   },[error]);
   return <>
     {error&&<div ref={summary} tabIndex={-1} className="atelier-error" role="alert">{error.message}{error.status===409&&<p>Consulta la versión actual antes de repetir o reconfirmar.</p>}</div>}
-    {success&&<p className="atelier-success" role="status">{success}</p>}
+    {success&&<p className="atelier-success feedback-with-icon" role="status"><svg className="feedback-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4 10-11" pathLength="1"/></svg><span>{success}</span></p>}
   </>;
 }
 export function Offline({online}:{online:boolean}){
@@ -122,7 +122,7 @@ export function PageStatus<T>({page,online,more='Cargar más resultados',empty='
   return <><span role="status" aria-live="polite">{page.loading?'Consultando servidor…':online&&!page.error&&!page.data.items.length?empty:''}</span>
     <Notice error={page.error}/>
     {page.error&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.reload()}>Volver a consultar</button>}
-    {page.data.next_cursor&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.more()}>{more}</button>}</>;
+    {page.data.next_cursor&&<button type="button" disabled={!online||page.loading} className="atelier-secondary text-action" onClick={()=>void page.more()}>{more}</button>}</>;
 }
 export type FieldAttrs={id:string;'aria-invalid'?:true;'aria-describedby'?:string};
 type NativeField=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
@@ -184,7 +184,7 @@ export function Registration({heading,label,busy,children}:{heading:string;label
   const id=useId();
   return <>
     <div className="atelier-record-top"><h2>{heading}</h2>
-      <button type="button" aria-expanded={open} aria-controls={id} disabled={busy}
+      <button type="button" className={open?'secondary text-action':undefined} aria-expanded={open} aria-controls={id} disabled={busy}
         onClick={()=>setOpen(!open)}>{open?'Ocultar formulario':label}</button>
     </div>
     <div id={id} hidden={!open} className="registration">{open&&children}</div>

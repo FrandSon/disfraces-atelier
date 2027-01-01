@@ -580,7 +580,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           {filterClients.length?<label>Filtrar por cliente<select value={range.customerId} disabled={locked} onChange={e=>setRange({...range,customerId:e.target.value})}>
             <option value="">Todos los clientes</option>{filterClients.map(c=><option key={c.id} value={c.id}>{c.name} · {c.masked_phone}</option>)}
           </select></label>:<button type="button" className="ticket-secondary choose-client" disabled={locked} onClick={()=>void task(()=>selectClients())}>Elegir cliente</button>}
-          {moreClients&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>selectClients(moreClients))}>Más clientes</button>}
+          {moreClients&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>void task(()=>selectClients(moreClients))}>Más clientes</button>}
           <label className="ticket-check"><input type="checkbox" checked={affectedOnly} onChange={e=>setAffectedOnly(e.currentTarget.checked)} disabled={locked}/> Solo reservas afectadas</label></div>
         <div className="actions"><button disabled={locked}>Aplicar filtros</button>
         <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setRange(blankRange);setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,{...blankRange,status:'',affectedOnly:false}))}}>Limpiar filtros de tickets</button></div>
@@ -595,14 +595,14 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <p>{businessDateLabel(t.pickup_date)} a {businessDateLabel(t.due_date)} · {t.units.length} {t.units.length===1?'unidad':'unidades'}</p>
           {t.affected&&<p className="notice">Reserva afectada: {t.affected_reasons.map(r=>affectedText[r]??'Revisar disponibilidad').join('; ')}</p>}</div>
           <strong className="ticket-total"><span className="sr-only">Total del alquiler </span>{money(t.total)}</strong>
-          <button type="button" className="ticket-secondary" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
-      {next&&<button type="button" disabled={locked} onClick={()=>void task(()=>list(next))}>Cargar más tickets</button>}
+          <button type="button" className="ticket-secondary text-action" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
+      {next&&<button className="ticket-secondary text-action" type="button" disabled={locked} onClick={()=>void task(()=>list(next))}>Cargar más tickets</button>}
     </>}
     {view==='new'&&<div className="new-ticket"><div>
-      <button type="button" className="ticket-secondary" onClick={showList} disabled={locked}>Volver a tickets</button>
+      <button type="button" className="ticket-secondary text-action" onClick={showList} disabled={locked}>Volver a tickets</button>
       <h2>1. Cliente</h2><label>Cliente registrado<select required value={customer} onChange={e=>setCustomer(e.currentTarget.value)} disabled={locked} {...invalid('customer_id')}>
         <option value="">Selecciona un cliente</option>{customers.map(c=><option value={c.id} key={c.id}>{c.name} · {c.masked_phone}</option>)}</select></label>
-      <div className="actions">{customerCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>loadCustomers(customerCursor))}>Más clientes</button>}
+      <div className="actions">{customerCursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>void task(()=>loadCustomers(customerCursor))}>Más clientes</button>}
         <button type="button" className="ticket-secondary" disabled={locked} onClick={()=>setAddCustomer(!addCustomer)}>{addCustomer?'Ocultar nuevo cliente':'Registrar cliente'}</button></div>
       {addCustomer&&<form className="ticket-form" onSubmit={addNewCustomer}><div className="grid ticket-grid">
         <CustomerFields values={{name:customerName,phone,email}} update={(field,value)=>{if(field==='name')setCustomerName(value);else if(field==='phone')setPhone(value);else setEmail(value)}} error={error?{message:error.message,fields:error.fields.map(field=>({field,code:'invalid'}))}:null} disabled={locked}/>
@@ -628,7 +628,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
             <button type="button" className="ticket-secondary" aria-label={'Quitar unidad '+(unitTitle(id))} onClick={()=>{setSelected(before=>before.filter(x=>x!==id));const removed=terms.filter(t=>t.unit_id===id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))));invalidateSelection()}}>Quitar</button></li>)}</ul>}
         </fieldset>
         {appliedUnitSearch&&<p>Resultado de búsqueda: {appliedUnitSearch}</p>}
-        {unitCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>loadUnits(unitCursor))}>Más unidades</button>}
+        {unitCursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>void task(()=>loadUnits(unitCursor))}>Más unidades</button>}
         {conflictRecovery&&selected.length>0&&<section className="notice" aria-label="Recuperación de disponibilidad">
           <h3>Reemplazos compatibles</h3><p>Elige una unidad seleccionada para consultar otras de su modelo y talla en las fechas del ticket. Conserva las demás unidades.</p>
           {selected.map(id=><button key={id} type="button" disabled={locked} className="ticket-secondary" onClick={()=>findCompatible(id)}>Buscar reemplazo de {unitTitle(id)}</button>)}
@@ -656,7 +656,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
       </form>}
     </div>}
     {view==='detail'&&detail&&<>
-      <div className="actions"><button type="button" className="ticket-secondary" onClick={showList} disabled={locked}>Volver a tickets</button>
+      <div className="actions"><button type="button" className="ticket-secondary text-action" onClick={showList} disabled={locked}>Volver a tickets</button>
         <button type="button" disabled={locked} onClick={()=>void task(()=>openDetail(detail.id))}>Actualizar detalle</button></div>
       <div className="ticket-facts"><div><h2>Ticket {detail.id.slice(0,8)}</h2><details><summary>Identificador completo</summary><p className="ticket-id">{detail.id}</p></details>
       <p><strong>{stateText[detail.status]}</strong>{detail.overdue?' · Vencido':''}</p>
@@ -668,7 +668,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
         detail.component_terms.length>0?<ul>{detail.component_terms.map(p=><li key={p.id}>{p.name}: {p.expected_qty} previstas · {unitTitle(p.unit_id)}</li>)}</ul>:<p>Sin piezas registradas.</p>}
       <h2>Movimientos y recibos</h2>{detail.payments.length===0?<p>No hay cobros registrados.</p>:<ul className="ticket-list">{detail.payments.map(p=>
         <li key={p.id}><span>{paymentText[p.kind]??p.kind}: {money(p.amount)} · Ref. {p.receipt_reference}</span></li>)}</ul>}
-      {detail.payments_next_cursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={morePayments}>Más movimientos</button>}
+      {detail.payments_next_cursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={morePayments}>Más movimientos</button>}
       <h2>Acciones permitidas</h2><div className="actions">
         {detail.status==='reservado'&&<><button type="button" disabled={locked||!editing||detail.pickup_date!==businessToday()} onClick={()=>chooseAction('deliverTicket')}>Registrar entrega</button>
           <button type="button" className="ticket-secondary" disabled={locked||!editing} onClick={()=>chooseAction('reassignUnit')}>Reasignar unidad</button>
@@ -702,7 +702,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <button type="button" disabled={locked} className="ticket-secondary" onClick={()=>loadAlternatives()}>Buscar reemplazos compatibles</button>
           <label>Unidad de reemplazo<select required disabled={locked} value={newUnit} onChange={e=>setNewUnit(e.currentTarget.value)} {...invalid('new_unit_id')}><option value="">Selecciona un reemplazo</option>
             {alternatives.map(u=><option key={u.id} value={u.id}>{u.sku} · {u.size}</option>)}</select></label>
-          {alternativeCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>loadAlternatives(alternativeCursor)}>Más reemplazos compatibles</button>}
+          {alternativeCursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>loadAlternatives(alternativeCursor)}>Más reemplazos compatibles</button>}
           {!alternatives.length&&<p>Consulta las alternativas de la misma talla y modelo. No se garantiza disponibilidad hasta confirmar.</p>}
         </>}
         {(action==='cancelTicket'||action==='reassignUnit')&&<label>Motivo de la operación<textarea value={reason} required minLength={3} maxLength={500}

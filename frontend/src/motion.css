@@ -1,0 +1,70 @@
+/* Atelier interaction tokens. Motion is opt-in by user preference; no JS
+   dependencies, autoplay or continuous motion. Layout, focus and requests never wait. */
+:root{
+ --at-motion-press:90ms;
+ --at-motion-fast:140ms;
+ --at-motion-enter:180ms;
+ --at-motion-exit:110ms;
+ --at-motion-ease:cubic-bezier(.2,.75,.25,1);
+ --at-motion-exit-ease:cubic-bezier(.4,0,1,1);
+}
+/* Secondary queries and disclosures keep the native button, full hit target
+   and focus ring while avoiding a field of competing filled controls. */
+button.text-action,button.atelier-secondary.text-action,.tickets-screen button.ticket-secondary.text-action{
+ background:transparent;border-color:transparent;color:var(--at-primary);padding-inline:.6rem;
+ font-weight:600;text-decoration:none;min-inline-size:var(--at-control-min);min-block-size:var(--at-control-min);
+}
+button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets-screen button.ticket-secondary.text-action:disabled{
+ background:transparent;border-color:transparent;color:var(--at-disabled-text);opacity:1;
+}
+@media(hover:hover){
+ button.text-action:not(:disabled):hover,.atelier-screen button.text-action:not(:disabled):hover,.tickets-screen button.ticket-secondary.text-action:not(:disabled):hover{background:transparent;text-decoration:underline;text-underline-offset:.2em}
+ .catalog-card:hover:has(.card-open:hover){border-color:var(--at-primary)}
+}
+.atelier-actions .text-action,.actions .text-action{flex:0 1 auto;inline-size:auto;justify-content:flex-start}
+.rate-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem}
+.disclosure-action svg{transform:rotate(0deg)}
+.disclosure-action[aria-expanded=true] svg{transform:rotate(180deg)}
+.filter-panel .filter-toggle{background:transparent;border-color:var(--at-line);color:var(--at-primary)}
+.filter-panel .filter-toggle .filter-chevron{margin-inline-start:auto;transform:rotate(0deg)}
+.filter-panel .filter-toggle[aria-expanded=true] .filter-chevron{transform:rotate(180deg)}
+.feedback-with-icon{display:flex;gap:.5rem;align-items:flex-start}
+.feedback-mark{inline-size:1.25rem;block-size:1.25rem;flex:none;margin-top:.12rem}
+.photo-indicators i,.photo-indicators i[data-current=true]{inline-size:9px;block-size:6px;background:transparent;display:grid;place-items:center}
+.photo-indicators i::before{content:"";inline-size:5px;block-size:5px;border-radius:4px;background:var(--at-border);transform:scaleX(1)}
+.photo-indicators i[data-current=true]::before{background:var(--at-primary);transform:scaleX(2.5)}
+.filter-panel .filter-toggle[aria-expanded=true]{background:var(--at-tint);border-color:var(--at-primary)}
+/* Make screenshots and controls immediately usable at normal and reduced
+   motion. State/visibility changes are semantic and synchronous. */
+@media(prefers-reduced-motion:no-preference){
+ button:not(.card-open),.atelier-secondary,.ticket-secondary{
+  transition:background-color var(--at-motion-fast) var(--at-motion-ease),color var(--at-motion-fast) var(--at-motion-ease),border-color var(--at-motion-fast) var(--at-motion-ease);
+ }
+ button:not(.card-open)>svg{transition:transform var(--at-motion-press) var(--at-motion-ease)}
+ button:not(.card-open):not(.disclosure-action):not(.filter-toggle):not(:disabled):active>svg{transform:scale(.92)}
+ button.disclosure-action svg,.filter-panel .filter-chevron{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
+ input:not([type=checkbox]):not([type=radio]),select,textarea{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
+ .catalog-card{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
+ .photo-indicators i::before{transition:background-color var(--at-motion-fast) var(--at-motion-ease),transform var(--at-motion-fast) var(--at-motion-ease)}
+ .feedback-mark path{stroke-dasharray:1;animation:atelier-check-trace var(--at-motion-enter) var(--at-motion-ease)}
+ .motion-photo{animation:atelier-photo-in var(--at-motion-fast) var(--at-motion-ease)}
+ [data-active-view=true],.motion-tab:not([hidden]),.registration:not([hidden]){animation:atelier-content-in var(--at-motion-enter) var(--at-motion-ease)}
+ @media(max-width:48rem){
+  .filter-panel .filter-toggle[aria-expanded=true]+div{animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
+  /* One composited surface on small screens: no separate full-screen fade. */
+  dialog[open]::backdrop{animation:none}
+ }
+ details[open]>:not(summary){animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
+ .atelier-success,.atelier-error,.state-ready,.state-unavailable,.state-offline,.state-unconfigured{animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
+ dialog[open]{animation:atelier-dialog-in var(--at-motion-enter) var(--at-motion-ease)}
+ dialog[open]::backdrop{animation:atelier-backdrop-in var(--at-motion-enter) var(--at-motion-ease)}
+}
+@keyframes atelier-content-in{from{opacity:.94}to{opacity:1}}
+@keyframes atelier-photo-in{from{opacity:.84}to{opacity:1}}
+@keyframes atelier-dialog-in{from{opacity:.86;transform:translateY(4px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes atelier-check-trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes atelier-backdrop-in{from{opacity:.5}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ dialog::backdrop,dialog[open]::backdrop{animation:none!important;transition:none!important}
+ .disclosure-action svg{transition:none!important}
+}

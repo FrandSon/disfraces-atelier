@@ -23,8 +23,8 @@ function AdminContent({api,currentUserId,activeView}:{api:ApiClient;currentUserI
       <button type="button" aria-pressed={view==='staff'} onClick={()=>setView('staff')}>Personal</button>
       <button type="button" aria-pressed={view==='tariffs'} onClick={()=>{setTariffsVisited(true);setView('tariffs');}}>Tarifas</button>
     </div>
-    <div hidden={view!=='staff'}><Personnel api={api} online={online} currentUserId={currentUserId} activeView={activeView&&view==='staff'}/></div>
-    {tariffsVisited&&<div className="tariff-layout" hidden={view!=='tariffs'}><Tariffs api={api} online={online}/></div>}
+    <div className="motion-tab" hidden={view!=='staff'}><Personnel api={api} online={online} currentUserId={currentUserId} activeView={activeView&&view==='staff'}/></div>
+    {tariffsVisited&&<div className="tariff-layout motion-tab" hidden={view!=='tariffs'}><Tariffs api={api} online={online}/></div>}
   </section>;
 }
 function Personnel({api,online,currentUserId,activeView}:{api:ApiClient;online:boolean;currentUserId?:string;activeView:boolean}){
@@ -86,7 +86,7 @@ function Personnel({api,online,currentUserId,activeView}:{api:ApiClient;online:b
       <Field label="Filtrar por estado de cuenta" name="active">{a=><select {...a} value={activeFilter} disabled={!online} onChange={e=>{setActiveFilter(e.target.value);setSelected(null);}}><option value="">Todas</option><option value="true">Activas</option><option value="false">Inactivas</option></select>}</Field>
       <ul className="atelier-card-list directory staff-rows">{page.data.items.map(u=><li className="atelier-record" key={u.id}>
         <div className="atelier-record-top"><strong>{u.username}</strong><span className={`atelier-badge ${u.active&&!u.locked?'ready':'wait'}`}>{u.active?'Activa':'Inactiva'}{u.locked?' · Bloqueada':''}</span></div><p>{roleLabel[u.role]}</p>
-        <div className="atelier-actions"><button type="button" className="atelier-secondary" aria-expanded={selected===u.id} aria-label={selected===u.id?`Cerrar gestión de ${u.username}`:`Gestionar cuenta ${u.username}`} disabled={!online} onClick={()=>setSelected(selected===u.id?null:u.id)}>{selected===u.id?'Cerrar gestión':'Gestionar cuenta'}</button></div>
+        <div className="atelier-actions"><button type="button" className="atelier-secondary text-action" aria-expanded={selected===u.id} aria-label={selected===u.id?`Cerrar gestión de ${u.username}`:`Gestionar cuenta ${u.username}`} disabled={!online} onClick={()=>setSelected(selected===u.id?null:u.id)}>{selected===u.id?'Cerrar gestión':'Gestionar cuenta'}</button></div>
         {selected===u.id&&<StaffEditor key={u.id+':'+u.version} api={api} user={u} online={online} ownAccount={currentUserId===u.id} onCode={acceptCode} onSaved={async()=>await page.reload()}/>}
       </li>)}</ul><PageStatus page={page} online={online} empty="No se encontraron cuentas."/>
     </article>

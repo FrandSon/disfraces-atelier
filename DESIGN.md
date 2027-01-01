@@ -9,7 +9,7 @@ Referencia original de [Stitch](https://github.com/FrandSon/disfraces-atelier/bl
 | Inter y Fraunces variables locales | Inter para operación y números tabulares, Fraunces para Atelier. Pesos y subconjunto latino en WOFF2 |
 | Radios de 10 y 14 px, separación base de 16 px, sombra tenue | Control, contenedor y separación visual de listas y resumen |
 | Lucide y marca de percha en SVG propio | Nombre accesible aunque solo se vea el icono. Bordes y texto para estados, no depender del color |
-| 44 px de objetivo base y foco de 3 px | Botones nativos, selección con aria-current o aria-pressed, Escape y retorno del foco en paneles. Transición de 150 ms anulada al reducir movimiento |
+| 44 px de objetivo base y foco de 3 px | Botones nativos, selección con aria-current o aria-pressed, Escape y retorno del foco en modales. Motion adaptado a la preferencia de movimiento |
 | 42, 48, 56, 64 y 72 rem | Cabecera compacta, ficha en dos columnas, acceso dividido, navegación lateral e inventario en filas, resumen de cotización lateral |
 
 ## Patrones de uso
@@ -24,10 +24,25 @@ En frontend/public/coleccion se incluyen dos anchos WebP por imagen, 432 y 896 p
 
 ## Refinamiento de catálogo y marca
 
-La revisión final vuelve más compacto el encabezado y las listas operativas, conservando navegación, información de negocio, controles críticos y objetivos mínimos de 44 px. La posición del contador numérico visual se sustituye por puntos; el estado completo de fotografía se anuncia sin cubrir la imagen. El detalle de contacto usa un diálogo nativo centrado, con retorno de foco, tabulación contenida y ocultación de datos al cerrar. Los formularios complejos siguen utilizando drawer. Para modelos sin foto se presenta un marcador descriptivo neutral, sin asociar imágenes ajenas.
+La revisión final vuelve más compacto el encabezado y las listas operativas, conservando navegación, información de negocio, controles críticos y objetivos mínimos de 44 px. La posición del contador numérico visual se sustituye por puntos; el estado completo de fotografía se anuncia sin cubrir la imagen. El detalle de contacto usa un diálogo nativo centrado, con retorno de foco, tabulación contenida y ocultación de datos al cerrar. Las ediciones y consultas usan modales centrados que se dimensionan según el contenido; se conserva el identificador interno Drawer para no romper las guardas y el historial. Para modelos sin foto se presenta un marcador descriptivo neutral, sin asociar imágenes ajenas.
 
 La lista explícita `demoPhotoViews.json` identifica ángulos y detalles asociados al catálogo de demostración. Los recursos +100 son **recortes de detalle del frente**, derivados de los originales propios del proyecto, no nuevas fotografías tomadas ni ángulos generados. Todos los recursos se sirven en WebP 432/896 px con carga diferida, reserva de espacio y texto alternativo. La asignación sólo es ilustrativa y no autoriza acceso ni clasifica estado real.
 
 Se unifica la percha de Atelier en favicon vectorial, marca interna, iconos PWA 192/512 y recursos adaptativos Android. El fondo burdeos y el trazado marfil mantienen legibilidad; el primer plano transparente adaptativo queda dentro de la zona central segura. Se mantienen recursos de launcher por densidad y propósito maskable PWA.
 
 Se incorporaron 16 fotografías **sintéticas nuevas** (generación incluida en la suscripción, cuatro hojas de cuatro imágenes): doce vistas laterales de tres cuartos para los doce modelos anteriores, y frente/lateral para Astrónomo de medianoche y Capa de viajera. Se ajustaron a WebP 432/896 sin incorporar las hojas de alta resolución. Se añadieron también catorce detalles del frente derivados de las fotos; no se presentan como ángulos independientes ni fotos de inventario real. La colección contiene 45 vistas (90 WebP) para 14 modelos de demostración, todos con frente, detalle y lateral; el Conde conserva sus tres vistas históricas adicionales. La procedencia se distingue en la documentación y la interfaz sigue señalando que son ilustrativas. No se incluye foto de un registro real sin imagen.
+
+## Interacción y movimiento
+
+| Token | Valor | Uso |
+|---|---:|---|
+| press | 90 ms | Retroalimentación de iconos al presionar |
+| fast | 140 ms | Color, borde, fotografía, indicadores, filtros y expansión |
+| enter | 180 ms | Entrada de modal, navegación de vista y confirmación de éxito |
+| exit | 110 ms | Salida voluntaria del modal de edición/consulta no compacto |
+| easing | cubic-bezier(.2,.75,.25,1) | Respuesta rápida con asentamiento suave |
+| exit easing | cubic-bezier(.4,0,1,1) | Salida breve |
+
+Movimiento productivo, sin bucles, sin scroll animado, sin parallax, sin retraso de guardado ni transiciones de layout costosas. Se utiliza CSS/SVG local y Web Animations sólo para una salida voluntaria e inerte; si falta soporte se cierra inmediatamente. No se captura una vista previa del DOM, ni se anima la ocultación de contacto privado o de una sesión protegida. Con `prefers-reduced-motion: reduce` no hay animaciones ni transiciones adicionales. Foco y feedback de estado permanecen perceptibles.
+
+Modales nativos: 26 rem compactos, 36 rem edición estándar, 46 rem detalle/alta compleja, siempre con límite de viewport y desplazamiento interno. La altura depende del contenido y conserva márgenes; el menú móvil también es centrado. La navegación persistente de escritorio se mantiene al no ser una edición/consulta. Escape, Back, clic fuera, borradores, reautenticación, bloqueos y retorno de foco se conservan. Las acciones de consulta, alternancia y paginación pasan a texto sin fondo (`text-action`) donde no necesitan competir con registrar/guardar/confirmar; la semántica sigue siendo botón, 44 px, nombre accesible y foco visible. La tasa de incidencias previsualiza cuatro unidades y expande/contrae las ya cargadas; la paginación se conserva sin volver a consultar para contraer.

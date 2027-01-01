@@ -25,27 +25,49 @@ export function useHasDrawerDraft(){const drafts=useContext(Drafts);return ()=>[
 
 export function CloseDrawer({onClick,children}:{onClick:()=>void;children:ReactNode}){
  const request=useContext(Dismiss);
- const label=typeof children==='string'?children:'Cerrar panel';
+ const label=typeof children==='string'?children:'Cerrar ventana';
  return <button type="button" className="secondary icon-action" title={label} aria-label={label} disabled={useContext(Busy)} onClick={request??onClick}><X aria-hidden="true"/></button>;
 }
 
-export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=false}:{compact?:boolean;resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
+export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=false,wide=false}:{compact?:boolean;wide?:boolean;resume?:boolean;label:string;onDismiss:()=>void;onSuspend?:()=>void;children:ReactNode}){
  const concealed=useContext(Concealed);
  const [pending,setPending]=useState(0),[confirm,setConfirm]=useState(false),[blocked,setBlocked]=useState(false);
  const [drafts]=useState(()=>new Map<symbol,{dirty:boolean;blocked:boolean}>());
  const ref=useRef<HTMLDialogElement>(null),keep=useRef<HTMLButtonElement>(null);
  const invoker=useRef<Element|null>(null),priorFocus=useRef<HTMLElement|null>(null);
- const marker=useRef<string|null>(null);
+ const marker=useRef<string|null>(null),exitMotion=useRef<Animation|null>(null);
 
  const latest=useRef({pending,onDismiss});
  useLayoutEffect(()=>{latest.current={pending,onDismiss}},[pending,onDismiss]);
  function discard(suspend=false){
   // A single extra history entry represents a drawer. The native/browser
   // Back action can then dismiss it before navigating away from the workspace.
-  if(marker.current&&history.state?.atelierDrawer===marker.current){marker.current=null;history.back()}
-  if(suspend&&onSuspend){setBlocked(false);onSuspend()}else latest.current.onDismiss();
+  if(exitMotion.current)return;
+  const finish=()=>{
+   if(marker.current&&history.state?.atelierDrawer===marker.current){marker.current=null;history.back()}
+   if(suspend&&onSuspend){setBlocked(false);onSuspend()}else latest.current.onDismiss();
+  };
+  const node=ref.current;
+  // Private contact, background/session concealment and suspended operations
+  // close synchronously. No snapshot of sensitive DOM and no delay on Back.
+  if(suspend||compact||!node?.open||!window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches||!('inert' in node)||typeof node.animate!=='function'){finish();return}
+  const tokens=getComputedStyle(node),duration=Number.parseFloat(tokens.getPropertyValue('--at-motion-exit'))||110;
+  node.inert=true;
+  let animation:Animation;
+  try{
+   animation=node.animate([{opacity:Number(tokens.opacity),transform:tokens.transform},{opacity:.88,transform:'translateY(3px) scale(.99)'}],
+    {duration,easing:tokens.getPropertyValue('--at-motion-exit-ease').trim()||'ease-in',fill:'forwards'});
+   if(!animation.finished){animation.cancel();node.inert=false;finish();return}
+  }catch{node.inert=false;finish();return}
+  exitMotion.current=animation;
+  void animation.finished.then(()=>{
+   if(exitMotion.current!==animation)return;
+   exitMotion.current=null;
+   if(node.isConnected&&node.open)finish();
+  },()=>{if(exitMotion.current===animation){exitMotion.current=null;node.inert=false;if(node.isConnected&&node.open)finish()}});
  }
  function requestDismiss(fromBack=false){
+  if(exitMotion.current)return false;
   const values=[...drafts.values()];
   if(latest.current.pending||values.some(v=>v.blocked)){
    setBlocked(true);return false;
@@ -94,6 +116,7 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=
    dialog.removeEventListener('atelier:back-dismiss',nativeBack);
    window.removeEventListener('popstate',pop,true);
    window.removeEventListener('beforeunload',unload);
+   const animation=exitMotion.current;exitMotion.current=null;animation?.cancel();dialog.inert=false;
    dialog.close();
    if(opener instanceof HTMLElement&&opener.isConnected&&!opener.closest('[hidden]'))opener.focus();
    queueMicrotask(()=>{
@@ -102,11 +125,11 @@ export function Drawer({label,onDismiss,children,resume=false,onSuspend,compact=
   };
  },[concealed]);
  useLayoutEffect(()=>{if(confirm)keep.current?.focus()},[confirm]);
- return <dialog data-resume={resume?true:undefined} ref={ref} className="drawer" data-compact={compact||undefined} aria-label={label} {...backdrop}
+ return <dialog data-resume={resume?true:undefined} ref={ref} className="drawer" data-compact={compact||undefined} data-wide={wide||undefined} aria-label={label} {...backdrop}
   onKeyDown={event=>{
-   // A read-only compact dialog can have one tab stop; keep Tab on its visible controls.
-   if(!compact||event.key!=='Tab')return;
-   const controls=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]'))
+   // Keep focus within every modal, including a single-control dialog.
+   if(event.key!=='Tab')return;
+   const controls=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]'))
     .filter(control=>control.tabIndex>=0&&control.getClientRects().length>0&&!control.closest('[hidden],[inert]'));
    const first=controls.at(0),last=controls.at(-1);
    if(first&&last&&((event.shiftKey&&document.activeElement===first)||(!event.shiftKey&&document.activeElement===last))){

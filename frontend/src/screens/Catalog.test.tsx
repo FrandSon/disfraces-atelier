@@ -232,3 +232,26 @@ it('un conflicto de versión conserva los borradores de unidad y accesorio al co
  expect((screen.getByLabelText('Editar accesorio: nombre') as HTMLInputElement).value).toBe('Gorro de ensayo');
  expect(screen.getByRole('button',{name:'Guardar unidad'}).matches(':disabled')).toBe(true);
 });
+
+it('el cierre de un modal no depende de que Web Animations esté operativo',async()=>{
+ const model={id:'m-1',name:'Capa',category:'Teatro',description:'',active:true,version:1};
+ const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?[model]:[],next_cursor:null}));
+ vi.stubGlobal('matchMedia',()=>({matches:true}));
+ const descriptor=Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype,'animate');
+ const inert=Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype,'inert');
+ Object.defineProperty(HTMLDialogElement.prototype,'inert',{value:false,writable:true,configurable:true});
+ Object.defineProperty(HTMLDialogElement.prototype,'animate',{value:()=>{throw new Error('Animación indisponible')},configurable:true});
+ try{
+  render(<CatalogScreen api={{request} as unknown as ApiClient} role={adminRole}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Modelos'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Editar modelo Capa'}));
+  const count=request.mock.calls.length;
+  fireEvent.click(screen.getByRole('button',{name:'Cerrar edición'}));
+  expect(screen.queryByRole('dialog',{name:'Editar Capa'})).toBeNull();
+  expect(request).toHaveBeenCalledTimes(count);
+ }finally{
+  vi.unstubAllGlobals();
+  if(descriptor)Object.defineProperty(HTMLDialogElement.prototype,'animate',descriptor);else Reflect.deleteProperty(HTMLDialogElement.prototype,'animate');
+  if(inert)Object.defineProperty(HTMLDialogElement.prototype,'inert',inert);else Reflect.deleteProperty(HTMLDialogElement.prototype,'inert');
+ }
+});

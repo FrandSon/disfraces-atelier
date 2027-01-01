@@ -178,10 +178,20 @@ dl.grid>.notice dd{font-weight:700;font-size:1.5rem}
 .angles button.secondary{border:2px solid transparent;padding:2px}
 .angles button[aria-pressed=true]{border-color:var(--at-primary)}
 @media(min-width:48rem){.product-detail{grid-template-columns:3fr 2fr}}
-dialog.drawer{position:fixed;inset:0 0 0 auto;margin:0;max-width:100vw;width:min(100vw,30rem);height:100dvh;max-height:100dvh;border:0;border-radius:0;overscroll-behavior:contain;padding:1.25rem;padding-bottom:max(1.25rem,env(safe-area-inset-bottom))}
-body:has(.drawer[open]){overflow:hidden}
+/* El componente histórico Drawer conserva sus guardas de borrador e historial;
+   su presentación ahora es una ventana modal centrada, nunca un panel lateral. */
+dialog.drawer{position:fixed;inset:0;margin:auto;inline-size:min(36rem,calc(100% - 2rem));max-inline-size:calc(100% - 2rem);block-size:fit-content;max-block-size:calc(100dvh - max(2rem,env(safe-area-inset-top) + env(safe-area-inset-bottom) + 1rem));border:1px solid var(--at-line);border-radius:var(--at-radius-panel);overscroll-behavior:contain;padding:clamp(.85rem,3vw,1.4rem);scroll-padding-block:1rem;background:var(--at-surface);box-shadow:0 18px 60px rgb(36 27 32 / .16)}
+dialog.drawer[data-wide]{inline-size:min(46rem,calc(100% - 2rem))}
+dialog.drawer[data-compact]{inline-size:min(26rem,calc(100% - 2rem));padding:1.25rem}
+dialog.drawer>.atelier-record{border:0;padding:0;background:transparent}
+
+body:has(dialog[open]){overflow:hidden}
 .drawer .atelier-section{border:0;padding:0;box-shadow:none}
-.drawer form{margin-block:1rem}
+.drawer form{margin-block:.65rem 0}
+.unit-detail-body{display:grid;gap:.85rem;min-width:0}
+.unit-summary{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .9rem;padding:.65rem .85rem;background:var(--at-accent);border:1px solid var(--at-line);border-radius:var(--at-radius-control)}
+.unit-summary h3,.unit-summary p{margin:0}
+.unit-detail-body .atelier-record{gap:.65rem;padding:.8rem}
 .atelier-screen .drawer h2{margin:0}
 summary{cursor:pointer;color:var(--at-primary);padding:.65rem 0;min-height:44px}
 summary:focus-visible{outline:3px solid var(--at-ink)}
@@ -214,7 +224,7 @@ summary:focus-visible{outline:3px solid var(--at-ink)}
 
 .staff{padding-inline:max(.75rem,env(safe-area-inset-left)) max(.75rem,env(safe-area-inset-right))}
 .staff button.secondary{min-width:var(--at-control-min)}
-dialog.drawer:has(nav){inset:0 auto 0 0;width:min(90vw,22rem);padding:max(1rem,env(safe-area-inset-top)) 1rem max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left))}
+dialog.drawer:has(nav){inline-size:min(24rem,calc(100% - 2rem))}
 .drawer nav.navigation{display:grid;grid-template-columns:minmax(0,1fr);border:none;padding:0;margin-top:1.25rem}
 .drawer nav.navigation button{justify-content:start;text-align:left;flex-wrap:nowrap;padding:.65rem}
 
@@ -231,7 +241,7 @@ dialog.drawer:has(nav){inset:0 auto 0 0;width:min(90vw,22rem);padding:max(1rem,e
 [data-private-pass]{max-width:38rem;margin-inline:auto}
 .staff-layout [data-active-view=true] h1:focus-visible{outline:var(--at-focus-width) solid var(--at-ink);outline-offset:var(--at-focus-offset)}
 button:enabled:active{box-shadow:inset 0 0 0 2px currentColor}
-dialog.drawer{padding-top:max(1.25rem,env(safe-area-inset-top));padding-right:max(1.25rem,env(safe-area-inset-right))}
+
 main.workspace{padding-bottom:env(safe-area-inset-bottom)}
 @media(min-width:64rem){
  .directory{gap:0}
@@ -314,7 +324,7 @@ button.brand-home:focus-visible{outline:3px solid var(--at-ink);outline-offset:3
 .catalog-back button.secondary,.drawer .icon-action{border-color:transparent;background:transparent;color:var(--at-primary)}
 .catalog-back button,.drawer .icon-action{display:grid;place-items:center}
 .catalog-back svg,.drawer .icon-action svg{width:20px;height:20px}
-dialog.drawer[data-compact]{inset:0;margin:auto;width:min(26rem,calc(100% - 2rem));height:fit-content;max-height:calc(100dvh - 2rem);padding:1.25rem;border-radius:var(--at-radius-panel);background:var(--at-surface)}
+
 .contact-details{margin-top:.65rem;border-top:1px solid var(--at-line);padding-top:1rem}
 .contact-details dl{display:grid;gap:.6rem;margin-top:.75rem}
 .contact-details dl>div{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.75rem}
