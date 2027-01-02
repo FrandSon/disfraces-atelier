@@ -16,7 +16,7 @@ test('real employee login, accessible inventory, no admin access, logout and rel
   await expect(page.getByRole('button',{name:'Administración',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Tablero y auditoría'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Más',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('navigation').getByRole('button',{name:'Cambiar contraseña',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation').getByRole('button',{name:'Seguridad de la cuenta',exact:true})).toBeVisible();
   const denied=await page.request.get('/api/v1/audit');
   expect(denied.status()).toBe(403);
   const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();

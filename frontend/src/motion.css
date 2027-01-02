@@ -62,7 +62,6 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
  }
  button:not(.card-open)>svg{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
  button:not(.card-open):not(:disabled):active{transform:translateY(1px)}
- button:not(.card-open):not(.disclosure-action):not(.filter-toggle):not(:disabled):active>svg{transform:scale(.83)}
  button.disclosure-action svg,.filter-panel .filter-chevron{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
  input:not([type=checkbox]):not([type=radio]),select,textarea{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
  .catalog-card{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
@@ -75,8 +74,6 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
  /* The tabbed screens animate the selected pane, not its parent as well.
     Visual catalogue list/detail separately animates only when that route changes. */
  [data-active-view=true]:has(>.atelier-screen>.motion-tab:not([hidden])){animation:none}
- nav.navigation button[aria-current=page]>svg{animation:atelier-nav-icon var(--at-motion-enter) var(--at-motion-ease)}
- .photo-control:active svg{animation:atelier-nav-icon var(--at-motion-fast) var(--at-motion-ease)}
 
  @media(max-width:48rem){
   .filter-panel .filter-toggle[aria-expanded=true]+div{animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
@@ -92,7 +89,6 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
 @keyframes atelier-content-in{from{transform:translateY(20px)}to{transform:none}}
 @keyframes atelier-photo-enter{from{transform:translateX(var(--photo-from))}to{transform:translateX(0)}}
 @keyframes atelier-photo-exit{from{transform:translateX(0)}to{transform:translateX(var(--photo-to))}}
-@keyframes atelier-nav-icon{0%{transform:translateX(-3px) scale(.8)}65%{transform:translateX(1px) scale(1.08)}100%{transform:none}}
 @keyframes atelier-dialog-in{from{transform:translateY(20px) scale(.95)}to{transform:none}}
 @keyframes atelier-backdrop-in{from{opacity:0}to{opacity:1}}
 @keyframes atelier-backdrop-out{from{opacity:1}to{opacity:0}}
@@ -116,6 +112,9 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
 .selector-scroll-cue{font-size:.75rem;color:var(--at-subtle);margin:.2rem 4px .45rem}
 @media(forced-colors:active){.atelier-screen .atelier-selector.selector-scroll{scrollbar-color:auto}}
 
-@media(forced-colors:active){
- nav.navigation button[aria-current=page]>svg,.photo-control:active svg{animation:none!important}
+/* Traces are decorative paint, never a separate target. The base icon
+   remains visible even before the JavaScript preference listener runs. */
+[data-icon-trace]{pointer-events:none;opacity:0}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){
+ [data-icon-trace]{display:none!important}
 }

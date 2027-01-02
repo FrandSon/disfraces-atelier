@@ -107,7 +107,7 @@ function Login({api,onLogin,offline}:{api:AtelierApi;onLogin:(s:Session)=>void;o
  <HealthPanel/></section>
  </div></div>
 }
-function PasswordChange({api,onDone,onBusyChange,offline,mfaEnabled,externalBusy}:{api:AtelierApi;onDone:()=>void;onBusyChange:(busy:boolean)=>void;offline:boolean;mfaEnabled:boolean;externalBusy:boolean}){
+function PasswordChange({api,onDone,onBusyChange,offline,mfaEnabled,externalBusy,mandatory}:{api:AtelierApi;onDone:()=>void;onBusyChange:(busy:boolean)=>void;offline:boolean;mfaEnabled:boolean;externalBusy:boolean;mandatory:boolean}){
  const [busy,setBusy]=useState(false);const [problem,setProblem]=useState<AuthProblem>();const [needsCode,setNeedsCode]=useState(false);const requireCode=mfaEnabled||needsCode;const ref=useRef<HTMLFormElement>(null);const lock=useRef(false);const retry=useRetryWait();
  useEffect(()=>{if(!busy&&problem?.field&&problem.focus)(ref.current?.elements.namedItem(problem.field) as HTMLElement|null)?.focus()},[problem,busy]);
  function checkField(field:string,blur=false){if(busy||!ref.current||(!blur&&!problem))return;const data=new FormData(ref.current);if(blur&&!String(data.get(field)??''))return;if(blur||problem?.field===field){const invalid=localAuthProblem(data,'change',field);if(invalid){setProblem(invalid);return}if(problem?.field===field)setProblem(undefined)}else if(!problem?.field)setProblem(undefined)}
@@ -124,7 +124,7 @@ function PasswordChange({api,onDone,onBusyChange,offline,mfaEnabled,externalBusy
   }
   finally{lock.current=false;setBusy(false);onBusyChange(false)}
  }
- return <section className="panel"><h1>Cambiar contraseña</h1><p>Por seguridad, se cerrarán tus sesiones al completar el cambio.</p>
+ return <section className="panel" aria-labelledby="security-password-title">{mandatory?<h1 id="security-password-title">Cambiar contraseña</h1>:<h2 id="security-password-title">Cambiar contraseña</h2>}<p>Por seguridad, se cerrarán tus sesiones al completar el cambio.</p>
   <AuthError problem={problem&&!problem.field?problem:undefined} id="change-error"/>
   <RetryFeedback seconds={retry.seconds} hasWait={retry.hasWait}/>
   <form ref={ref} onSubmit={e=>void submit(e)} className="stack" noValidate aria-busy={busy}>
@@ -275,12 +275,12 @@ export default function App(){
     {logoutBusy&&<p role="status">Cerrando sesión y protegiendo los datos de este dispositivo…</p>}
     {!logoutBusy&&checking&&<section className="panel" role="status"><h1>Sesión protegida</h1><p>Confirma la conexión antes de volver a mostrar datos privados.</p><button type="button" disabled={offline} onClick={()=>void revalidate()}>Verificar sesión</button></section>}
     {!logoutBusy&&!checking&&(changing||session.must_reset)&&<div data-private-pass className="security-page">
-    {!session.must_reset&&<p className="eyebrow">Seguridad de la cuenta</p>}
+    {!session.must_reset&&(enrollmentRequired?<p className="eyebrow">Seguridad de la cuenta</p>:<h1 id="security-account-title">Seguridad de la cuenta</h1>)}
     {!session.must_reset&&!enrollmentRequired&&<div className="security-shortcuts" role="group" aria-label="Accesos a seguridad">
      <button className="secondary" type="button" disabled={changeBusy} onClick={()=>document.getElementById('security-mfa-title')?.focus()}>Verificación en dos pasos</button>
      <button className="secondary" type="button" disabled={changeBusy} onClick={()=>document.getElementById('security-telegram-title')?.focus()}>Alertas por Telegram</button>
     </div>}
-    {enrollmentRequired&&!session.must_reset?<section className="panel"><h1>Protege tu cuenta</h1><p>Debes activar la verificación en dos pasos para continuar como administrador. Puedes cerrar sesión y volver cuando tengas tu aplicación autenticadora.</p></section>:<PasswordChange api={api} offline={offline} mfaEnabled={!!session.mfa_enabled} externalBusy={changeBusy} onBusyChange={securityBusy} onDone={()=>{if(securityEpoch===sessionEpoch.current)clear('Contraseña actualizada. Inicia sesión nuevamente.')}}/>}
+    {enrollmentRequired&&!session.must_reset?<section className="panel"><h1>Protege tu cuenta</h1><p>Debes activar la verificación en dos pasos para continuar como administrador. Puedes cerrar sesión y volver cuando tengas tu aplicación autenticadora.</p></section>:<PasswordChange api={api} offline={offline} mandatory={session.must_reset} mfaEnabled={!!session.mfa_enabled} externalBusy={changeBusy} onBusyChange={securityBusy} onDone={()=>{if(securityEpoch===sessionEpoch.current)clear('Contraseña actualizada. Inicia sesión nuevamente.')}}/>}
     {!session.must_reset&&<AccountSecurity api={api} offline={offline} required={enrollmentRequired} externalBusy={changeBusy} onBusyChange={securityBusy} onFactorChanged={refreshSecurityIdentity}/>}
     {!session.must_reset&&!enrollmentRequired&&<button className="secondary" type="button" disabled={changeBusy||logoutBusy} onClick={backFromPassword}>Cancelar</button>}{compact&&session.role==='empleado'&&!session.must_reset&&!enrollmentRequired&&<section className="panel navigation-preferences" aria-labelledby="navigation-preferences-heading"><h2 id="navigation-preferences-heading">Preferencias de navegación</h2><NavigationPreference pinned={navigationPinned} onPinned={setNavigationPinned} disabled={changeBusy}/></section>}</div>}
     <div className="staff-layout" data-desktop-open={!compact&&expanded} ref={privateArea} hidden={!canNavigate}>

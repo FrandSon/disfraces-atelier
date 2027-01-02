@@ -38,7 +38,7 @@ test('una prueba de contraseña inválida no cierra la sesión ni autoriza el ca
  vi.stubGlobal('fetch',fetcher);
  render(<App/>);
  fireEvent.click(await screen.findByRole('button',{name:'Menú principal'}));
- fireEvent.click(await screen.findByRole('button',{name:'Cambiar contraseña'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Seguridad de la cuenta'}));
  const main=within(screen.getByRole('main'));
  fireEvent.change(main.getByLabelText('Contraseña actual'),{target:{value:'Errónea ficticia'}});
  fireEvent.change(main.getByLabelText('Nueva contraseña'),{target:{value:'Frase sintética larga'}});
@@ -158,7 +158,9 @@ test('cambio obligatorio nunca muestra navegación ni salida hacia catálogo',as
  const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','X-Atelier-Session-Context':ctx}});
  vi.stubGlobal('fetch',vi.fn((path:string)=>Promise.resolve(path.endsWith('/auth/me')?json(session):json({items:[],next_cursor:null}))));
  render(<App/>);
- expect(await screen.findByRole('heading',{name:'Cambiar contraseña'})).toBeTruthy();
+ expect(await screen.findByRole('heading',{name:'Cambiar contraseña',level:1})).toBeTruthy();
+ expect(screen.queryByRole('heading',{name:'Seguridad de la cuenta'})).toBeNull();
+ expect(screen.queryByRole('heading',{name:'Verificación en dos pasos'})).toBeNull();
  expect(screen.queryByRole('button',{name:'Atelier · Inicio'})).toBeNull();
  expect(screen.queryByRole('button',{name:'Cancelar'})).toBeNull();
  expect(screen.queryByRole('navigation')).toBeNull();

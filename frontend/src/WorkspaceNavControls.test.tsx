@@ -17,10 +17,10 @@ test('el escritorio oculta acciones de cuenta en el panel hasta abrirlo',async()
  const menu=await screen.findByRole('button',{name:'Menú principal'});
  expect(menu.getAttribute('aria-expanded')).toBe('false');
  expect(screen.queryByRole('button',{name:'Cerrar sesión'})).toBeNull();
- expect(screen.queryByRole('button',{name:'Cambiar contraseña'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'Seguridad de la cuenta'})).toBeNull();
  fireEvent.click(menu);
  const nav=await screen.findByRole('navigation',{name:'Navegación principal'});
- expect(within(nav).getByRole('button',{name:'Cambiar contraseña'})).toBeTruthy();
+ expect(within(nav).getByRole('button',{name:'Seguridad de la cuenta'}).textContent).toBe('Seguridad de la cuenta');
  expect(within(nav).getByRole('button',{name:'Cerrar sesión'})).toBeTruthy();
  fireEvent.click(within(nav).getByRole('button',{name:'Tickets'}));
  expect(await screen.findByRole('heading',{name:'Tickets de alquiler'})).toBeTruthy();
@@ -35,22 +35,28 @@ test('el móvil muestra tres destinos y Más sin menú superior ni contraseña e
  expect(screen.queryByRole('button',{name:'Menú principal'})).toBeNull();
  const header=within(screen.getByRole('banner'));
  expect(header.getByRole('button',{name:'Cerrar sesión'})).toBeTruthy();
- expect(header.queryByRole('button',{name:'Cambiar contraseña'})).toBeNull();
+ expect(header.queryByRole('button',{name:'Seguridad de la cuenta'})).toBeNull();
  expect(nav.getByRole('button',{name:'Más'}).getAttribute('aria-haspopup')).toBe('dialog');
  fireEvent.click(nav.getByRole('button',{name:'Tickets'}));
  expect(await screen.findByRole('heading',{name:'Tickets de alquiler'})).toBeTruthy();
  expect(nav.getByRole('button',{name:'Tickets'}).getAttribute('aria-current')).toBe('page');
 });
 
-test('el empleado abre contraseña directamente y conserva preferencia de navegación fuera del formulario',async()=>{
+test('el empleado abre seguridad directamente y conserva preferencia de navegación fuera del formulario',async()=>{
  session(true,'empleado');
  const nav=within(await screen.findByRole('navigation',{name:'Navegación principal'}));
  expect(nav.queryByRole('button',{name:'Más'})).toBeNull();
- const password=nav.getByRole('button',{name:'Cambiar contraseña'});
- expect(password.textContent).toBe('Contraseña');
+ expect(nav.queryByRole('button',{name:'Cambiar contraseña'})).toBeNull();
+ const password=nav.getByRole('button',{name:'Seguridad de la cuenta'});
+ expect(password.textContent).toBe('Seguridad de la cuenta');
  expect((password as HTMLButtonElement).disabled).toBe(false);
  fireEvent.click(password);
- expect(await screen.findByRole('heading',{name:'Cambiar contraseña'})).toBeTruthy();
+ const title=await screen.findByRole('heading',{name:'Seguridad de la cuenta',level:1});
+ await waitFor(()=>expect(document.activeElement).toBe(title));
+ expect(screen.getByRole('heading',{name:'Cambiar contraseña',level:2})).toBeTruthy();
+ expect(screen.getByRole('region',{name:'Cambiar contraseña'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Verificación en dos pasos',level:2})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:'Alertas por Telegram',level:2})).toBeTruthy();
  const preference=screen.getByRole('checkbox',{name:'Mantener navegación visible'});
  expect(preference.closest('form')).toBeNull();
  fireEvent.click(preference);
@@ -80,12 +86,12 @@ test('la flecha sustituye el botón textual sólo tras desplazar suficiente cont
  expect(screen.getByRole('heading',{name:'Inventario'})).toBe(document.activeElement);
 });
 
-test('la acción directa de contraseña del empleado queda bloqueada sin conexión',async()=>{
+test('la acción directa de seguridad del empleado queda bloqueada sin conexión',async()=>{
  session(true,'empleado');
  const nav=within(await screen.findByRole('navigation',{name:'Navegación principal'}));
- const password=nav.getByRole('button',{name:'Cambiar contraseña'});
+ const password=nav.getByRole('button',{name:'Seguridad de la cuenta'});
  fireEvent(window,new Event('offline'));
  expect((password as HTMLButtonElement).disabled).toBe(true);
  fireEvent.click(password);
- expect(screen.queryByRole('heading',{name:'Cambiar contraseña'})).toBeNull();
+ expect(screen.queryByRole('heading',{name:'Seguridad de la cuenta'})).toBeNull();
 });

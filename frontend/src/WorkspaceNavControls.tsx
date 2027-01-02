@@ -21,8 +21,8 @@ export function NavigationToggle({expanded,onToggle}:{expanded:boolean;onToggle:
 export function LogoutButton({busy,disabled=false,onLogout}:{busy:boolean;disabled?:boolean;onLogout:()=>void}){
  return <button type="button" className="secondary" disabled={disabled||busy} onClick={onLogout}><LogOut aria-hidden="true"/><span>{busy?'Cerrando sesión…':'Cerrar sesión'}</span></button>;
 }
-function AccountPassword({offline,onPassword,compact=false}:{offline:boolean;onPassword:()=>void;compact?:boolean}){
- return <button type="button" className="secondary" aria-label="Cambiar contraseña" disabled={offline} onClick={onPassword}><KeyRound aria-hidden="true"/><span>{compact?'Contraseña':'Cambiar contraseña'}</span></button>;
+function AccountSecurityButton({offline,onPassword}:{offline:boolean;onPassword:()=>void}){
+ return <button type="button" className="secondary" disabled={offline} onClick={onPassword}><KeyRound aria-hidden="true"/><span>Seguridad de la cuenta</span></button>;
 }
 export function NavigationPreference({pinned,onPinned,disabled=false}:{pinned:boolean;onPinned:(value:boolean)=>void;disabled?:boolean}){
  return <>
@@ -37,7 +37,7 @@ export function DesktopNavigation({expanded,view,role,username,offline,onNavigat
    <div className="desktop-destinations"><Destinations items={items} view={view} onNavigate={onNavigate}/></div>
    <div className="desktop-account">
     <p className="workspace-account-name">{username&&<>{username} · </>}{role==='administrador'?'Administrador':'Empleado'}</p>
-    <AccountPassword offline={offline} onPassword={onPassword}/>
+    <AccountSecurityButton offline={offline} onPassword={onPassword}/>
     <LogoutButton busy={logoutBusy} onLogout={onLogout}/>
    </div>
   </nav>
@@ -157,7 +157,7 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
   {showReturnTop&&showTop&&!keyboardOpen&&<button ref={topControl} type="button" className="secondary mobile-scroll-top" aria-label="Volver al inicio de la página" title="Volver al inicio de la página" onClick={returnToTop}><svg data-icon-static="true" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round"><path className="scroll-arrow-halo" d="M12 19V5M6 11l6-6 6 6"/><path className="scroll-arrow-line" d="M12 19V5M6 11l6-6 6 6"/></svg></button>}
   <nav ref={bar} id="navigation" className="navigation mobile-navigation" aria-label="Navegación principal" aria-hidden={!visible||undefined} inert={!visible}>
    <Destinations items={destinations.slice(0,3)} view={view} onNavigate={choose}/>
-   {role==='empleado'?<AccountPassword compact offline={offline} onPassword={onPassword}/>:<button type="button" className={view==='dashboard'||view==='admin'?'selected':'secondary'} aria-describedby={view==='dashboard'||view==='admin'?'more-current':undefined} aria-haspopup="dialog" aria-expanded={more} onClick={e=>{e.currentTarget.focus();setMore(true)}}><Ellipsis aria-hidden="true"/><span>Más</span></button>}
+   {role==='empleado'?<AccountSecurityButton offline={offline} onPassword={onPassword}/>:<button type="button" className={view==='dashboard'||view==='admin'?'selected':'secondary'} aria-describedby={view==='dashboard'||view==='admin'?'more-current':undefined} aria-haspopup="dialog" aria-expanded={more} onClick={e=>{e.currentTarget.focus();setMore(true)}}><Ellipsis aria-hidden="true"/><span>Más</span></button>}
    {(view==='dashboard'||view==='admin')&&<span className="sr-only" id="more-current">Sección actual: {view==='dashboard'?'Tablero y auditoría':'Administración'}</span>}
   </nav>
   {role==='administrador'&&more&&<Drawer compact sheet animateExit label="Más opciones" onDismiss={()=>setMore(false)}>
@@ -166,7 +166,7 @@ export function MobileNavigation({view,role,username,offline,onNavigate,onPasswo
     <p className="workspace-account-name">{username&&<>{username} · </>}{role==='administrador'?'Administrador':'Empleado'}</p>
     <div className="more-destinations">
      {role==='administrador'&&<Destinations items={destinations.slice(3)} view={view} onNavigate={choose}/>}
-     <AccountPassword offline={offline} onPassword={()=>{setMore(false);onPassword()}}/>
+     <AccountSecurityButton offline={offline} onPassword={()=>{setMore(false);onPassword()}}/>
     </div>
     <NavigationPreference pinned={pinned} onPinned={onPinned}/>
    </div>

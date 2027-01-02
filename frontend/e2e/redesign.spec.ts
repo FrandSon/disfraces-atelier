@@ -35,7 +35,7 @@ test('menú y panel de unidad con Escape, foco y teclado',async({page})=>{
  }else{
   await expect(page.getByRole('button',{name:'Más',exact:true})).toHaveCount(0);
   await openPassword(page);
-  await expect(page.getByRole('heading',{name:'Cambiar contraseña',exact:true})).toBeFocused();
+  await expect(page.getByRole('heading',{name:'Seguridad de la cuenta',exact:true})).toBeFocused();
   await page.getByRole('button',{name:'Cancelar',exact:true}).click();
   await expect(page.getByRole('navigation',{name:'Navegación principal'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toBeFocused();

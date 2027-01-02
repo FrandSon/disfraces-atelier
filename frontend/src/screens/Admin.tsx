@@ -112,7 +112,7 @@ function StaffEditor({api,user,online,ownAccount,onCode,onSaved}:{api:ApiClient;
   }
   return <section aria-label={`Configuración de ${user.username}`}>
     <h3>Permisos y acceso</h3>
-    {ownAccount&&<p role="status">Estás gestionando tu propia cuenta. Para proteger tu acceso, no puedes cambiar tu rol, desactivarla ni recuperar tu contraseña desde aquí. Usa Cambiar contraseña.</p>}
+    {ownAccount&&<p role="status">Estás gestionando tu propia cuenta. Para proteger tu acceso, no puedes cambiar tu rol, desactivarla ni recuperar tu contraseña desde aquí. Usa Seguridad de la cuenta para cambiar tu contraseña.</p>}
     <form onSubmit={update}><fieldset disabled={!online||ownAccount||mutation.busy||actionMutation.busy}>
       <Field label="Rol asignado" name="role" error={mutation.error}>{a=><select {...a} disabled={ownAccount} value={role} onChange={e=>{setRole(e.target.value as Role);setConfirm(false);}}><option value="empleado">Empleado</option><option value="administrador">Administrador</option></select>}</Field>
       <label className="atelier-check"><input type="checkbox" checked={active} onChange={e=>{setActive(e.target.checked);setConfirm(false);}}/>Cuenta activa</label>

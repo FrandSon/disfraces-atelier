@@ -45,7 +45,7 @@ test('configura TOTP localmente, confirma la clave y no conserva códigos al sal
  });
  vi.stubGlobal('fetch',fetcher);render(<App/>);
  fireEvent.click(await screen.findByRole('button',{name:'Menú principal'}));
- fireEvent.click(await screen.findByRole('button',{name:'Cambiar contraseña'}));
+ fireEvent.click(await screen.findByRole('button',{name:'Seguridad de la cuenta'}));
  fireEvent.click(await screen.findByRole('button',{name:'Activar verificación en dos pasos'}));
  const panel=within(screen.getByRole('region',{name:'Verificación en dos pasos'}));
  fireEvent.change(panel.getByLabelText('Contraseña actual'),{target:{value:'Frase ficticia'}});

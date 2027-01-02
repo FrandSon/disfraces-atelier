@@ -12,7 +12,7 @@ test('marca desde contraseña voluntaria vuelve a inicio sin modificar sesión',
  await page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Tickets',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Tickets de alquiler'})).toBeVisible();
  await openPassword(page);
- const change=page.getByRole('heading',{name:'Cambiar contraseña'});
+ const change=page.getByRole('heading',{name:'Seguridad de la cuenta'});
  await expect(change).toBeVisible();
  await page.getByLabel('Nueva contraseña',{exact:true}).fill('Frase ficticia sin enviar');
  await page.getByRole('button',{name:'Atelier · Inicio'}).click();
@@ -39,7 +39,7 @@ test('Atrás y Adelante recorren el formulario voluntario sin revelar datos',asy
  await page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Tickets de alquiler'})).toBeVisible();
  await openPassword(page);
- const title=page.getByRole('heading',{name:'Cambiar contraseña'});
+ const title=page.getByRole('heading',{name:'Seguridad de la cuenta'});
  await expect(title).toBeFocused();
  await page.getByLabel('Nueva contraseña',{exact:true}).fill('Ficticia sin enviar');
  await page.goBack();
@@ -111,7 +111,7 @@ test('Atrás no expone contenido durante cambio de contraseña pendiente',async(
  try{
   await intercepted;
   await page.goBack();
-  await expect(main.getByRole('heading',{name:'Cambiar contraseña'})).toBeVisible();
+  await expect(main.getByRole('heading',{name:'Seguridad de la cuenta'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Atelier · Inicio'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toHaveCount(0);
  }finally{finish()}
@@ -144,7 +144,7 @@ test('el panel de escritorio no reserva espacio al cerrarse y el foco cruza modo
  await expect(ticket).toBeFocused();
  await expect(page.getByRole('button',{name:'Menú principal'})).toHaveCount(0);
  const sheet=await openMore(page);
- await sheet.getByRole('button',{name:'Cambiar contraseña'}).focus();
+ await sheet.getByRole('button',{name:'Seguridad de la cuenta'}).focus();
  await page.setViewportSize({width:1280,height:900});
  await expect(sheet).toHaveCount(0);
  await expect(toggle).toBeFocused();

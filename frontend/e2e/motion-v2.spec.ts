@@ -67,7 +67,13 @@ test('transiciones visibles, dirección de fotos, indicador y movimiento reducid
  await openNavigation(page);
  const navMotion=await watchMotion(page,'[data-active-view=true], nav.navigation button[aria-current=page] > svg',()=>page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).click());
  await expect.poll(async()=>(await navMotion()).some(sample=>sample.y>5&&sample.opacity===1)).toBe(true);
- if(page.viewportSize()!.width>=1024)await expect.poll(async()=>(await navMotion()).some(sample=>sample.animation==='atelier-nav-icon'&&sample.x< -1)).toBe(true);
+ // The page transition is preserved, but the selected icon no longer
+ // jumps or scales; its contour feedback is covered in tabs-icons-v3.
+ if(page.viewportSize()!.width>=1024){
+  const selectedIcon=page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}).locator('svg');
+  await expect(selectedIcon).toHaveCSS('transform','none');
+  expect((await navMotion()).some(sample=>sample.animation==='atelier-nav-icon')).toBe(false);
+ }
  await page.getByRole('button',{name:'Atelier · Inicio'}).click();
  await tabs.getByRole('button',{name:'Inventario',exact:true}).click();
  const filter=page.locator('.filter-panel .filter-toggle').first();

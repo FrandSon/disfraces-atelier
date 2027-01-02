@@ -79,7 +79,7 @@ for(const name of ['Clientes','Modelos']){await btn(name).click();await shot(nam
  await btn('Ocultar formulario').click()}
 await btn('Catálogo visual').click();await p.getByRole('article').first().waitFor();await shot('visual');
 await btn('Ver modelo Conde Vampiro Victoriano').click();await shot('modelo');
-await btn('Cambiar contraseña').click();await shot('clave');
+await btn('Seguridad de la cuenta').click();await shot('clave');
 await btn('Cerrar sesión').click();
 await btn('Iniciar sesión').waitFor();
 }finally{await b.close()}

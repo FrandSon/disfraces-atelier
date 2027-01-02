@@ -32,8 +32,9 @@ export async function navigateTo(page:Page,name:string){
  await expect(page.getByRole('dialog',{name:'Más opciones'})).toHaveCount(0);
 }
 export async function openPassword(page:Page){
- await navigateTo(page,'Cambiar contraseña');
- await expect(page.getByRole('heading',{name:'Cambiar contraseña'})).toBeVisible();
+ await navigateTo(page,'Seguridad de la cuenta');
+ await expect(page.getByRole('heading',{name:'Seguridad de la cuenta',level:1,exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Cambiar contraseña',level:2,exact:true})).toBeVisible();
 }
 export async function signOut(page:Page){
  const logout=page.getByRole('button',{name:'Cerrar sesión',exact:true});

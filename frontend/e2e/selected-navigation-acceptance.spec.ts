@@ -13,7 +13,7 @@ test('navegación M5/M1 elegida: acceso, recuperación y movimiento real',async(
  if(info.project.name==='mobile-320'){
   const menu=page.getByRole('button',{name:'Menú principal'});
   await expect(menu).toHaveCount(0);
-  await expect(header.getByRole('button',{name:'Cambiar contraseña'})).toHaveCount(0);
+  await expect(header.getByRole('button',{name:'Seguridad de la cuenta'})).toHaveCount(0);
   const logout=header.getByRole('button',{name:'Cerrar sesión'});
   await expect(logout).toBeVisible();
   const brand=header.getByRole('button',{name:'Atelier · Inicio'});
@@ -58,7 +58,7 @@ test('navegación M5/M1 elegida: acceso, recuperación y movimiento real',async(
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('button',{name:'Tablero y auditoría'})).toBeVisible();
   await expect(sheet.getByRole('button',{name:'Administración'})).toBeVisible();
-  await expect(sheet.getByRole('button',{name:'Cambiar contraseña'})).toBeVisible();
+  await expect(sheet.getByRole('button',{name:'Seguridad de la cuenta'})).toBeVisible();
   await expect(sheet.getByRole('button',{name:'Cerrar sesión'})).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
@@ -76,10 +76,19 @@ test('navegación M5/M1 elegida: acceso, recuperación y movimiento real',async(
   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
   await expect(top).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await nav.getByRole('button',{name:'Más',exact:true}).click();
+  const account=sheet.getByRole('button',{name:'Seguridad de la cuenta',exact:true});
+  await expect(account).toHaveText('Seguridad de la cuenta');
+  await account.click();
+  await expect(page.getByRole('heading',{name:'Seguridad de la cuenta',level:1,exact:true})).toBeFocused();
+  await expect(page.getByRole('heading',{name:'Cambiar contraseña',level:2,exact:true})).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await header.getByRole('button',{name:'Atelier · Inicio'}).click();
+  await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toBeVisible();
   await logout.click();
  }else{
   await expect(header.getByRole('button',{name:'Cerrar sesión'})).toHaveCount(0);
-  await expect(header.getByRole('button',{name:'Cambiar contraseña'})).toHaveCount(0);
+  await expect(header.getByRole('button',{name:'Seguridad de la cuenta'})).toHaveCount(0);
   const trigger=header.getByRole('button',{name:'Menú principal'});
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await expect(nav).toHaveCount(0);
@@ -98,7 +107,7 @@ test('navegación M5/M1 elegida: acceso, recuperación y movimiento real',async(
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded','true');
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole('button',{name:'Cambiar contraseña'})).toBeVisible();
+  await expect(nav.getByRole('button',{name:'Seguridad de la cuenta'})).toBeVisible();
   await expect(nav.getByRole('button',{name:'Cerrar sesión'})).toBeVisible();
   const samples=await trace;
   expect(samples.length).toBeGreaterThan(2);
@@ -114,8 +123,9 @@ test('navegación M5/M1 elegida: acceso, recuperación y movimiento real',async(
   await expect(nav).toBeVisible();
   await expect.poll(async()=>((await content.boundingBox())?.x??0)-initialContent.x).toBeGreaterThan(220);
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await nav.getByRole('button',{name:'Cambiar contraseña'}).click();
-  await expect(page.getByRole('heading',{name:'Cambiar contraseña'})).toBeVisible();
+  await nav.getByRole('button',{name:'Seguridad de la cuenta'}).click();
+  await expect(page.getByRole('heading',{name:'Seguridad de la cuenta',level:1,exact:true})).toBeFocused();
+  await expect(page.getByRole('heading',{name:'Cambiar contraseña',level:2,exact:true})).toBeVisible();
   await header.getByRole('button',{name:'Atelier · Inicio'}).click();
   await expect(page.getByRole('heading',{name:'Catálogo visual',exact:true})).toBeVisible();
   if(await trigger.getAttribute('aria-expanded')==='false')await trigger.click();
