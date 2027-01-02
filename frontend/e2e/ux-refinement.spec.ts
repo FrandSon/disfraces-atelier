@@ -144,10 +144,25 @@ test('historial restaura cada exploración y el panel admite backdrop sin perder
  await search.fill('Clase A');
  await page.getByRole('navigation',{name:'Paginación del catálogo'}).getByRole('button',{name:'Página 4'}).click();
  const first=page.getByRole('button',{name:'Ver modelo Clase A 19'});
+ // Page 4 enters 14px below its final position and resets scroll smoothly.
+ // Capture the user's stable exploration position, not a transient frame
+ // before Playwright rechecks actionability and scrolls the card for clicking.
+ await expect(page.locator('.products[data-pagination-motion]')).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);
  await first.scrollIntoViewIfNeeded();
  const offset=await page.evaluate(()=>window.scrollY);
  expect(offset).toBeGreaterThan(0);
- await first.click();const back=page.getByRole('button',{name:'Volver al catálogo visual'});
+ let observeClick:(value:number)=>void=()=>{};
+ const clickedOffset=new Promise<number>(resolve=>{observeClick=resolve});
+ await page.exposeFunction('recordCatalogClickScroll',observeClick);
+ await first.evaluate(button=>button.addEventListener('click',()=>{
+  void (window as Window&{recordCatalogClickScroll:(value:number)=>Promise<void>}).recordCatalogClickScroll(window.scrollY);
+ },{capture:true,once:true}));
+ await first.click();
+ // Verify sampling captured the actual click-time position. Restore must
+ // still equal it exactly; neither animation nor rounding is tolerated.
+ expect(await clickedOffset).toBe(offset);
+ const back=page.getByRole('button',{name:'Volver al catálogo visual'});
  await tabs(page).getByRole('button',{name:'Catálogo visual'}).click();
  await search.fill('Clase B');
  await page.getByRole('button',{name:'Ver modelo Clase B 21'}).click();
