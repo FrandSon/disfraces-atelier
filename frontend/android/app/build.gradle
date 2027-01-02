@@ -1,0 +1,80 @@
+apply plugin: 'com.android.application'
+
+// Origen público de API aprobado al compilar. Vacío = APK sin backend configurado.
+// No se acepta URL del WebView, secreto, ruta, redirección ni origen mutable.
+def rawApiOrigin = System.getenv('VITE_ATELIER_API_ORIGIN') ?: ''
+def apiOrigin = ''
+if (!rawApiOrigin.isEmpty()) {
+    try {
+        def uri = new java.net.URI(rawApiOrigin)
+        if (uri.scheme != 'https' || !uri.host || uri.userInfo != null ||
+            uri.rawQuery != null || uri.rawFragment != null ||
+            !(uri.rawPath in ['', '/']) || (uri.port != -1 && (uri.port < 1 || uri.port > 65535)) ||
+            !(uri.rawAuthority ==~ /[A-Za-z0-9.\[\]:-]+/)) {
+            throw new IllegalArgumentException('invalid origin')
+        }
+        apiOrigin = "https://${uri.rawAuthority}"
+    } catch (Exception ignored) {
+        throw new GradleException('VITE_ATELIER_API_ORIGIN debe ser un origen HTTPS sin ruta ni credenciales.')
+    }
+}
+
+// Construcciones de comprobación de continuidad firmada: el valor por defecto
+// sigue siendo el del candidato; la propiedad explícita se valida y sólo la
+// usa CI para dos versionCode consecutivos. No almacena secretos.
+def rawVersionCode = (project.findProperty('atelierVersionCode') ?: '5').toString()
+if (!(rawVersionCode ==~ /[1-9][0-9]{0,8}/) || rawVersionCode.toInteger() < 5) {
+    throw new GradleException('atelierVersionCode inválido.')
+}
+def redesignTest = System.getenv('ATELIER_ANDROID_REDESIGN_TEST') == '1'
+if (redesignTest && apiOrigin != 'https://atelier-redesign-test.onrender.com') {
+    throw new GradleException('El APK de rediseño sólo admite el piloto separado autorizado.')
+}
+android {
+    namespace = "com.atelier.academic"
+    compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId (redesignTest ? "com.atelier.academic.redesign" : "com.atelier.academic")
+        manifestPlaceholders = [atelierAppLabel: redesignTest ? "Atelier Pruebas" : "@string/app_name", atelierActivityLabel: redesignTest ? "Atelier Pruebas" : "@string/title_activity_main"]
+        buildConfigField "String", "ATELIER_API_ORIGIN", '"' + apiOrigin + '"'
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode rawVersionCode.toInteger()
+        versionName (redesignTest ? "0.8.0-redesign-test" : "0.8.0-rc.3")
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // Cliente dedicado sin CookieJar, independiente de CapacitorHttp/WebView.
+    implementation 'com.squareup.okhttp3:okhttp:5.4.0'
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

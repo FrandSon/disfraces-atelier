@@ -1,0 +1,427 @@
+name: Atelier CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+      - name: SCA y SBOM web
+        run: |
+          mkdir -p ../build-evidence
+          npm sbom --sbom-format=cyclonedx > ../build-evidence/frontend.cdx.json
+          npm audit --audit-level=high
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.head_ref != 'work/atelier-redesign' && vars.ATELIER_ARTIFACTS_OK == 'true'
+        with:
+          name: frontend-sbom
+          path: build-evidence/frontend.cdx.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  postgres-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+        env:
+          POSTGRES_DB: atelier_lab
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:54391:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d atelier_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '54391'
+      PGDATABASE: atelier_lab
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Cliente PostgreSQL
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y postgresql-client-16
+          fi
+          psql -X --version
+          psql -X -v ON_ERROR_STOP=1 -c 'select version()'
+      - name: Roles, migración lógica, permisos y reglas
+        run: |
+          for f in sql/00_roles.sql sql/01_schema.sql sql/02_grants.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+          PGUSER=app_runtime psql -X -v ON_ERROR_STOP=1 -f sql/03_checks.sql
+          ATELIER_SQL_TEST=1 PGUSER=app_runtime bash sql/04_concurrency.sh
+
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+        env:
+          POSTGRES_DB: atelier_lab
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:54391:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d atelier_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '54391'
+      PGDATABASE: atelier_lab
+      PGUSER: postgres
+      ATELIER_REQUIRE_PG_TEST: '1'
+      ATELIER_TEST_DATABASE_URL: postgresql://app_runtime@127.0.0.1:54391/atelier_lab
+      DATABASE_URL: postgresql://app_runtime@127.0.0.1:54391/atelier_lab
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+      - name: Preparar roles de la instancia de prueba separada
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y postgresql-client-16
+          fi
+          psql -X -v ON_ERROR_STOP=1 -f sql/00_roles.sql
+      - name: Instalar dependencias, migrar como propietario y probar API
+        working-directory: backend
+        env:
+          MIGRATION_DATABASE_URL: postgresql://migraciones@127.0.0.1:54391/atelier_lab
+          ATELIER_MIGRATION_ENV: local
+          ATELIER_REQUIRE_ADMIN_TEST: '1'
+          ATELIER_TEST_ADMIN_URL: postgresql://migraciones@127.0.0.1:54391/atelier_lab_admin
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt -r requirements-migrations.txt
+          # The remote migration runner has no dev/TestClient dependencies.
+          # Import the exact operator entry point with only its deployed set.
+          python - <<'PYMIG'
+          import os, runpy
+          os.environ.pop("ATELIER_REDESIGN_SECURITY_APPROVAL", None)
+          operator = runpy.run_path("../scripts/redesign-pilot-security-update.py", run_name="migration_import_smoke")
+          try:
+              operator["main"]()
+          except RuntimeError as exc:
+              assert str(exc) == "Gate específico de actualización de seguridad no habilitado"
+          else:
+              raise AssertionError("Migration gate unexpectedly admitted")
+          print("Migration-only import and closed-gate smoke PASS")
+          PYMIG
+          python -m pip install -r requirements-dev.txt
+          python -m alembic upgrade head
+          python -m alembic current
+          # Clon vacío y desechable para primera cuenta de la CLI; no usa datos de otros tests.
+          createdb -T atelier_lab atelier_lab_admin
+          psql -X -v ON_ERROR_STOP=1 -d atelier_lab_admin -c 'REVOKE CREATE, TEMPORARY ON DATABASE atelier_lab_admin FROM PUBLIC, app_runtime'
+          # Bases independientes para comprobar que los datos ficticios sólo se cargan en un laboratorio válido.
+          for db in atelier_lab_demo atelier_lab_empty; do
+            createdb -T atelier_lab "$db"
+            psql -X -v ON_ERROR_STOP=1 -d "$db" -c "REVOKE CREATE, TEMPORARY ON DATABASE $db FROM PUBLIC, app_runtime"
+          done
+          export APP_ENV=local
+          export ATELIER_DEMO_URL=postgresql://app_runtime@127.0.0.1:54391/atelier_lab_demo
+          export ATELIER_EMPTY_DEMO_TEST=postgresql://app_runtime@127.0.0.1:54391/atelier_lab_empty
+          export ATELIER_TEST_SEEDED_DEMO="$ATELIER_DEMO_URL"
+          export DEMO_ADMIN="$(openssl rand -hex 24)"
+          export DEMO_EMPLEADO="$(openssl rand -hex 24)"
+          echo "::add-mask::$DEMO_ADMIN"
+          echo "::add-mask::$DEMO_EMPLEADO"
+          python -m scripts.seed_demo
+          python -m scripts.seed_demo
+          unset DEMO_ADMIN DEMO_EMPLEADO
+          ATELIER_REQUIRE_PG_TEST=1 python -m pytest -q
+      - name: Respaldo cifrado y recuperación con rol lector (laboratorio)
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/16/bin/initdb ]]; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-contrib
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl -fsSL --max-time 90 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o "$tmp/age.tar.gz"
+          printf '%s  %s\n' 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd "$tmp/age.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/age.tar.gz" -C "$tmp"
+          ATELIER_RUN_BACKUP_REHEARSAL=1 PG_BIN=/usr/lib/postgresql/16/bin AGE_BIN_DIR="$tmp/age" PYTHON="$(command -v python)" bash scripts/backup-rehearse.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Verificación E2E mínima accesible con PostgreSQL real
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+          (cd frontend && npx --no-install playwright install --with-deps chromium)
+          export APP_ENV=local
+          export APP_WEB_DIR="$PWD/frontend/dist"
+          export APP_ORIGIN=http://127.0.0.1:8000
+          export PYTHONPATH="$PWD/backend"
+          export ATELIER_E2E_USERNAME="e2e-$(openssl rand -hex 5)"
+          export ATELIER_E2E_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ATELIER_E2E_PASSWORD"
+          python backend/scripts/seed_browser_lab.py
+          # Two independent disposable application instances simulate separate
+          # deployments. A single loopback origin cannot create >=40 preauth
+          # nonces within ten minutes. Keep the real throttle unchanged.
+          api_pid=
+          trap 'if [[ -n "$api_pid" ]]; then kill "$api_pid" 2>/dev/null || true; fi' EXIT
+          failed=0
+          for project in mobile-320 desktop-1280; do
+            if [[ -n "$api_pid" ]]; then kill "$api_pid"; wait "$api_pid" || true; fi
+            api_pid=
+            export APP_AUTH_SECRET="$(openssl rand -hex 32)"
+            echo "::add-mask::$APP_AUTH_SECRET"
+            log="/tmp/atelier-ci-api-$project.log"
+            python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$log" 2>&1 &
+            api_pid=$!
+            for i in {1..40}; do
+              if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --grep-invert "@security-account" --output="test-results/$project" || failed=1
+            # Count only status, never print request headers or credential data.
+            printf 'Preauth throttle 429 (%s): ' "$project"
+            grep -c 'GET /api/v1/auth/csrf HTTP/1.1" 429' "$log" || true
+          done
+          # Separate auth test instance and synthetic accounts: maintain the
+          # real persistent preauth rate limit and never print QR/recovery data.
+          export ATELIER_E2E_MFA=1 APP_MFA_REQUIRE_ADMIN=0
+          export APP_MFA_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$APP_MFA_KEY"
+          for project in mobile-320 desktop-1280; do
+            if [[ -n "$api_pid" ]]; then kill "$api_pid"; wait "$api_pid" || true; fi
+            api_pid=
+            export APP_AUTH_SECRET="$(openssl rand -hex 32)"
+            echo "::add-mask::$APP_AUTH_SECRET"
+            log="/tmp/atelier-ci-mfa-$project.log"
+            python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$log" 2>&1 &
+            api_pid=$!
+            for i in {1..40}; do
+              if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --grep "@security-account" --grep-invert "@telegram-browser" --output="test-results/security-$project" || failed=1
+          done
+          # Telegram browser verification uses a strictly loopback fake
+          # delivery adapter. No real bot/token or external request in CI.
+          export ATELIER_TELEGRAM_BROWSER_LAB=1 ATELIER_E2E_TELEGRAM=1
+          export ATELIER_TELEGRAM_BROWSER_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$ATELIER_TELEGRAM_BROWSER_SECRET"
+          for project in mobile-320 desktop-1280; do
+            if [[ -n "$api_pid" ]]; then kill "$api_pid"; wait "$api_pid" || true; fi
+            api_pid=
+            export APP_AUTH_SECRET="$(openssl rand -hex 32)"
+            echo "::add-mask::$APP_AUTH_SECRET"
+            log="/tmp/atelier-ci-telegram-$project.log"
+            python -m uvicorn scripts.telegram_browser_lab:app --host 127.0.0.1 --port 8000 > "$log" 2>&1 &
+            api_pid=$!
+            for i in {1..40}; do
+              if curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null; then break; fi
+              sleep 0.25
+            done
+            curl -fsS http://127.0.0.1:8000/api/v1/health >/dev/null
+            ATELIER_E2E_URL=http://127.0.0.1:8000 npm --prefix frontend run test:e2e -- --project="$project" --grep "@telegram-browser" --output="test-results/telegram-$project" || failed=1
+          done
+          unset ATELIER_E2E_MFA APP_MFA_KEY APP_MFA_REQUIRE_ADMIN ATELIER_TELEGRAM_BROWSER_LAB ATELIER_E2E_TELEGRAM ATELIER_TELEGRAM_BROWSER_SECRET
+          test "$failed" -eq 0
+          # SQLMap: lectura sintética con scope loopback, detección acotada sin extracción.
+          scan_venv="$(mktemp -d)"
+          python -m venv "$scan_venv"
+          printf '%s\n' 'sqlmap==1.10.12 --hash=sha256:ed4d729181cfcf7dd3ebc4d3a18d7845aef346e7eeca1159e54e04d0812f58e8' > "$scan_venv/requirements.txt"
+          "$scan_venv/bin/python" -m pip install --require-hashes --only-binary=:all: -r "$scan_venv/requirements.txt"
+          ATELIER_SQLMAP_LAB=1 PATH="$scan_venv/bin:$PATH" python scripts/sqlmap-lab-check.py
+          rm -rf "$scan_venv"
+      - name: Acotar evidencia visual sintética de rediseño
+        if: always() && github.head_ref == 'work/atelier-redesign'
+        id: ux-evidence
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          files = list(Path('frontend/test-results').glob('**/ux-*.png'))
+          total = sum(p.stat().st_size for p in files)
+          valid = 0 < len(files) <= 4 and total <= 5 * 1024 * 1024
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write(f"upload={'true' if valid else 'false'}\n")
+          print(f"Evidencia visual sintética: {len(files)} archivos, {total} bytes; dentro del límite: {valid}")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.head_ref == 'work/atelier-redesign' && steps.ux-evidence.outputs.upload == 'true'
+        with:
+          name: ux-evidence
+          path: frontend/test-results/**/ux-*.png
+          retention-days: 1
+          if-no-files-found: error
+      - name: Validar diseño y contrato
+        run: |
+          python -m pip install -r docs/api/validation-requirements.txt
+          python docs/api/validate_contract.py
+          python scripts/check_phase2_design.py
+          python scripts/check_runtime_routes.py
+      - name: SCA y SBOM servidor
+        run: |
+          mkdir -p build-evidence
+          python -m pip install pip-audit==2.10.1 cyclonedx-bom==9.0.2
+          cyclonedx-py requirements backend/requirements.txt --output-format JSON -o build-evidence/backend.cdx.json
+          pip-audit --strict -r backend/requirements.txt -r backend/requirements-dev.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.head_ref != 'work/atelier-redesign' && vars.ATELIER_ARTIFACTS_OK == 'true'
+        with:
+          name: backend-sbom
+          path: build-evidence/backend.cdx.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.16'
+      - name: Gitleaks historial completo (redacción absoluta)
+        run: |
+          work="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$work/gitleaks.tar.gz"
+          printf '%s  %s\n' '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' "$work/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$work/gitleaks.tar.gz" -C "$work" gitleaks
+          "$work/gitleaks" version
+          "$work/gitleaks" git --no-banner --redact=100 --log-opts="--all" --exit-code=1 .
+      - name: Semgrep local (sin envío de código)
+        run: |
+          python -m pip install semgrep==1.190.0
+          semgrep scan --config .semgrep.yml --metrics off --disable-version-check --strict --error backend/app frontend/src
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Construir imagen local y validar Dockerfile
+        run: |
+          docker build --pull -t atelier-ci:local .
+          docker build --target migration-tools -t atelier-migrate-ci:local .
+          for image in atelier-ci:local atelier-migrate-ci:local; do
+            user="$(docker image inspect "$image" --format '{{.Config.User}}')"
+            test -n "$user"
+            case "$user" in root|root:*|0|0:*) echo "No root requerido"; exit 1;; esac
+          done
+      - name: Instalar Trivy verificado y evaluar imagen / configuración
+        run: |
+          work="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o "$work/trivy.tar.gz"
+          printf '%s  %s\n' 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6' "$work/trivy.tar.gz" | sha256sum --check
+          tar -xzf "$work/trivy.tar.gz" -C "$work" trivy
+          "$work/trivy" --version
+          mkdir -p build-evidence
+          "$work/trivy" image --format cyclonedx --output build-evidence/container.cdx.json atelier-ci:local
+          "$work/trivy" config --severity HIGH,CRITICAL --exit-code 1 Dockerfile
+          "$work/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 atelier-ci:local
+          "$work/trivy" image --format cyclonedx --output build-evidence/migration.cdx.json atelier-migrate-ci:local
+          "$work/trivy" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 atelier-migrate-ci:local
+      - name: Prueba de humo Docker Compose (imagen ya escaneada)
+        run: |
+          export ATELIER_PG_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export ATELIER_MIGRATIONS_PASSWORD="$(openssl rand -hex 24)"
+          export ATELIER_RUNTIME_PASSWORD="$(openssl rand -hex 24)"
+          export ATELIER_AUTH_SECRET="$(openssl rand -hex 32)"
+          for secret in "$ATELIER_PG_ADMIN_PASSWORD" "$ATELIER_MIGRATIONS_PASSWORD" "$ATELIER_RUNTIME_PASSWORD" "$ATELIER_AUTH_SECRET"; do echo "::add-mask::$secret"; done
+          override="$(mktemp)"
+          printf 'services:\n  app:\n    image: atelier-ci:local\n  migrate:\n    image: atelier-migrate-ci:local\n' > "$override"
+          compose=(docker compose -p atelierci -f compose.yaml -f "$override")
+          scan_dir="$(mktemp -d)"
+          scan_net="atelierci_scan"
+          trap 'docker rm -f atelierci_zap >/dev/null 2>&1 || true; docker network disconnect "$scan_net" "$("${compose[@]}" ps -q app)" >/dev/null 2>&1 || true; docker network rm "$scan_net" >/dev/null 2>&1 || true; "${compose[@]}" down -v --remove-orphans; rm -rf "$scan_dir"; rm -f "$override"' EXIT
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up -d --no-build --wait --wait-timeout 90
+          curl -fsS http://127.0.0.1:8000/api/v1/health | python -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok"}'
+          curl -fsS http://127.0.0.1:8000/ -o /tmp/atelier-ci-index.html
+          grep -q '<div id="root">' /tmp/atelier-ci-index.html
+          # ZAP pasivo sólo sobre app propia sintética en red interna sin egress.
+          # Digest del índice oficial GHCR consultado 2026-12-30.
+          zap=ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+          docker pull "$zap"
+          docker network create --internal "$scan_net"
+          docker network connect --alias atelier-lab "$scan_net" "$("${compose[@]}" ps -q app)"
+          # Directorio temporal exclusivamente de salida sintética del scanner.
+          chmod 0777 "$scan_dir"
+          status=0
+          timeout 360 docker run --rm --name atelierci_zap --network "$scan_net" -v "$scan_dir:/zap/wrk:rw" "$zap" zap-baseline.py \
+            -t http://atelier-lab:8000/ -m 1 -J zap.json \
+            -z "-config autoupdate.checkOnStart=false -config autoupdate.installAddonUpdates=false" || status=$?
+          # 2 significa alertas WARN; evaluar el nivel real sin ocultarlas.
+          [[ "$status" == 0 || "$status" == 2 ]]
+          python - "$scan_dir/zap.json" <<'PYZAP'
+          import collections, json, sys
+          report=json.load(open(sys.argv[1]))
+          sites=report.get("site", [])
+          assert sites, "ZAP no generó sitios"
+          alerts=[a for site in sites for a in site.get("alerts",[])]
+          levels=collections.Counter(int(a["riskcode"]) for a in alerts)
+          for risk in sorted(levels):
+              print(f"ZAP riskcode {risk}: {levels[risk]}")
+          print("Revisión de avisos medios/bajos:")
+          for a in alerts:
+              print(f"{a['riskcode']} | {a.get('pluginid')} | {a.get('alert')}")
+          assert not any(int(a["riskcode"])>=3 for a in alerts),"ZAP alertó riesgo alto/crítico"
+          PYZAP
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && github.head_ref != 'work/atelier-redesign' && vars.ATELIER_ARTIFACTS_OK == 'true'
+        with:
+          name: container-sbom
+          path: |
+            build-evidence/container.cdx.json
+            build-evidence/migration.cdx.json
+          if-no-files-found: warn
+          retention-days: 1

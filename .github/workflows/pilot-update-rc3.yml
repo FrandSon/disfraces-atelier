@@ -1,0 +1,38 @@
+name: Atelier RC3 synthetic pilot update
+# Actualización sintética excepcional ya ejecutada. Deshabilitar trigger push.
+# Cualquier nueva ejecución requiere nueva autorización, confirmación manual,
+# credencial limitada temporal y un esquema exacto 0004; jamás auto-deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_rc3_update:
+        description: 'Autorizar actualización síntetica previa copia/restauración; 0004 a 0005'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: atelier-synthetic-pilot-migration
+  cancel-in-progress: false
+jobs:
+  update-pilot-rc3:
+    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-foundation' && github.event_name == 'workflow_dispatch' && inputs.confirm_rc3_update == true && vars.ATELIER_RC3_MIGRATION_OK == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: atelier-synthetic-pilot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.16'
+      - run: |
+          python -m pip install --only-binary=:all: -r backend/requirements.txt -r backend/requirements-migrations.txt
+      - name: Actualizar exclusivamente piloto existente 0004 a 0005
+        env:
+          ATELIER_PILOT_UPDATE_APPROVAL: ${{ secrets.PILOT_RC3_UPDATE_APPROVAL }}
+          ATELIER_PILOT_HOST: ${{ secrets.PILOT_ALLOWED_HOST }}
+          MIGRATION_DATABASE_URL: ${{ secrets.PILOT_MIGRATION_DATABASE_URL }}
+        run: python scripts/pilot-update-rc3.py

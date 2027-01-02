@@ -1,0 +1,119 @@
+Atelier · código 20d2745 y pruebas de navegador 62104bc
+PostgreSQL 16 · Python 3.12 · Node 24 · Chromium
+Datos sintéticos y servicios loopback. Extracto de las salidas, sin variables de entorno.
+
+58 passed, 1 warning in 29.82s
+Test Files  12 passed (12)
+Tests  78 passed (78)
+dist/index.html                                          0.79 kB │ gzip:   0.42 kB
+dist/assets/fraunces-latin-wght-normal-C5-ghFHp.woff2   37.58 kB
+dist/assets/inter-latin-wght-normal-CKz6SPC4.woff2      49.23 kB
+dist/assets/index-DuoWigXa.css                          34.83 kB │ gzip:   8.07 kB
+dist/assets/index-DP6UXeuP.js                          415.15 kB │ gzip: 123.63 kB
+✓ built in 1.78s
+found 0 vulnerabilities
+Demostración local cargada.
+Demostración ya cargada.
+
+PASS OpenAPI 3.1 meta-validation
+PASS 893 internal references
+PASS 111 component schemas; nested objects closed
+PASS all 36 SRS original operations; 44 total
+PASS 466 application/json request and response examples
+PASS declared RBAC, cookie/CSRF AND, bearer alternative, idempotency and reauth headers
+PASS 23 negative contract specimens
+NOT RUN: HTTP server behavior, RBAC enforcement, SQL/concurrency, runtime error redaction, PWA or Android sessions. Phase 5–7.
+Contract route coverage: 44/44
+PASS SRS historical IDs: 51/51
+PASS traceability: each historic ID + RF-12/13 exactly once
+PASS 30 distinct STRIDE threat IDs
+PASS 30 corresponding STRIDE test IDs
+PASS OpenAPI 3.1
+PASS all 36 SRS API operations represented; 44 total
+PASS unique API operationId
+PASS every operation declares roles and security
+PASS OpenAPI internal references resolve (893 references)
+PASS all required Phase 2 artifacts exist and are non-empty
+
+Playwright · pruebas de interacción
+✓   1 [mobile-320] › e2e/admin.spec.ts:5:1 › real administrator dashboard, personnel reauth and private audit (4.9s)
+✓   2 [mobile-320] › e2e/conflict-recovery.spec.ts:5:1 › a committed conflicting reservation preserves draft and requotes a compatible replacement (5.7s)
+✓   3 [mobile-320] › e2e/health.spec.ts:4:1 › health reached through real HTTP, keyboard and responsive layout (2.2s)
+-   4 [mobile-320] › e2e/keyboard.spec.ts:22:1 › keyboard-only reservation, delivery and settlement on desktop
+✓   5 [mobile-320] › e2e/quality.spec.ts:13:1 › oculta identidad y panel de inmediato y conserva el borrador al verificar (1.7s)
+✓   6 [mobile-320] › e2e/quality.spec.ts:30:1 › navegación compacta, retorno del foco y filtros móviles (1.7s)
+✓   7 [mobile-320] › e2e/quality.spec.ts:57:1 › crear un modelo y verificar una respuesta de alta de unidad perdida (2.0s)
+✓   8 [mobile-320] › e2e/redesign.spec.ts:5:1 › catálogo y compra simulada no acceden a operaciones internas (2.1s)
+✓   9 [mobile-320] › e2e/redesign.spec.ts:28:1 › menú y panel de unidad con Escape, foco y teclado (2.7s)
+✓  10 [mobile-320] › e2e/redesign.spec.ts:57:1 › conserva el carrito y bloquea la simulación sin conexión (1.3s)
+✓  11 [mobile-320] › e2e/redesign.spec.ts:71:1 › el panel no se descarta durante una escritura (1.6s)
+✓  12 [mobile-320] › e2e/reflow.spec.ts:7:1 › admin views at 320px support enlarged text and user spacing (8.7s)
+✓  13 [mobile-320] › e2e/rental.spec.ts:4:1 › real direct rental, missing piece and deposit settlement through UI (3.2s)
+✓  14 [mobile-320] › e2e/session.spec.ts:5:1 › real employee login, accessible inventory, no admin access, logout and reload (3.0s)
+✓  15 [mobile-320] › e2e/session.spec.ts:31:1 › offline signout purges local UI and does not restore old session after reload (2.2s)
+✓  16 [mobile-320] › e2e/session.spec.ts:66:1 › local idle expiry hides all private screens and does not silently reauthenticate (1.9s)
+✓  17 [mobile-320] › e2e/session.spec.ts:85:1 › restored page masks data until valid online session check (1.6s)
+✓  18 [mobile-320] › e2e/session.spec.ts:106:1 › a tab cannot use a different account session created in another tab (2.4s)
+-  19 [mobile-320] › e2e/session.spec.ts:133:1 › an in-flight session check cannot reveal a newer concealed page
+✓  20 [mobile-320] › e2e/t11-lost-response.spec.ts:6:1 › T11 recovery after the server committed but the response was lost (2.4s)
+✓  21 [desktop-1280] › e2e/admin.spec.ts:5:1 › real administrator dashboard, personnel reauth and private audit (4.6s)
+✓  22 [desktop-1280] › e2e/conflict-recovery.spec.ts:5:1 › a committed conflicting reservation preserves draft and requotes a compatible replacement (5.5s)
+✓  23 [desktop-1280] › e2e/health.spec.ts:4:1 › health reached through real HTTP, keyboard and responsive layout (2.2s)
+✓  24 [desktop-1280] › e2e/keyboard.spec.ts:22:1 › keyboard-only reservation, delivery and settlement on desktop (5.2s)
+✓  25 [desktop-1280] › e2e/quality.spec.ts:13:1 › oculta identidad y panel de inmediato y conserva el borrador al verificar (1.6s)
+✓  26 [desktop-1280] › e2e/quality.spec.ts:30:1 › navegación compacta, retorno del foco y filtros móviles (2.0s)
+✓  27 [desktop-1280] › e2e/quality.spec.ts:57:1 › crear un modelo y verificar una respuesta de alta de unidad perdida (1.9s)
+✓  28 [desktop-1280] › e2e/redesign.spec.ts:5:1 › catálogo y compra simulada no acceden a operaciones internas (1.7s)
+✓  29 [desktop-1280] › e2e/redesign.spec.ts:28:1 › menú y panel de unidad con Escape, foco y teclado (2.8s)
+✓  30 [desktop-1280] › e2e/redesign.spec.ts:57:1 › conserva el carrito y bloquea la simulación sin conexión (1.4s)
+✓  31 [desktop-1280] › e2e/redesign.spec.ts:71:1 › el panel no se descarta durante una escritura (1.7s)
+-  32 [desktop-1280] › e2e/reflow.spec.ts:7:1 › admin views at 320px support enlarged text and user spacing
+✓  33 [desktop-1280] › e2e/rental.spec.ts:4:1 › real direct rental, missing piece and deposit settlement through UI (3.0s)
+✓  34 [desktop-1280] › e2e/session.spec.ts:5:1 › real employee login, accessible inventory, no admin access, logout and reload (3.5s)
+✓  35 [desktop-1280] › e2e/session.spec.ts:31:1 › offline signout purges local UI and does not restore old session after reload (2.3s)
+✓  36 [desktop-1280] › e2e/session.spec.ts:66:1 › local idle expiry hides all private screens and does not silently reauthenticate (1.9s)
+✓  37 [desktop-1280] › e2e/session.spec.ts:85:1 › restored page masks data until valid online session check (1.7s)
+✓  38 [desktop-1280] › e2e/session.spec.ts:106:1 › a tab cannot use a different account session created in another tab (2.8s)
+✓  39 [desktop-1280] › e2e/session.spec.ts:133:1 › an in-flight session check cannot reveal a newer concealed page (1.7s)
+✓  40 [desktop-1280] › e2e/t11-lost-response.spec.ts:6:1 › T11 recovery after the server committed but the response was lost (2.8s)
+3 skipped
+37 passed (1.8m)
+
+Visual · cf37c8c
+acceso checked
+activar checked
+publico checked
+epoca checked
+ficha checked
+carrito checked
+comprobante checked
+tablero checked
+Administración checked
+cuenta checked
+tarifas checked
+Tickets checked
+ticket checked
+nuevo checked
+Devoluciones checked
+inspeccion checked
+Inventario checked
+alta checked
+unidad checked
+Clientes checked
+alta-Clientes checked
+Modelos checked
+alta-Modelos checked
+visual checked
+modelo checked
+clave checked
+
+Visual · repetición de vistas en 20d2745
+tarifas checked
+Tickets checked
+nuevo checked
+alta checked
+alta-Modelos checked
+visual checked
+modelo checked
+
+Comparador · 99 imágenes decodificadas en cada versión, autónoma y del repositorio.

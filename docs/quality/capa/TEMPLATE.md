@@ -1,0 +1,13 @@
+# CAPA: <identificador>
+- Fecha y fase:
+- Requisito/control:
+- Entorno y commit:
+- Evidencia verificable (sin secretos):
+- No conformidad, impacto, riesgo residual:
+- Causa confirmada / hipótesis:
+- Contención:
+- Corrección:
+- Prevención de regresión:
+- Responsable y plazo:
+- Prueba de retest (resultado, fecha, commit):
+- Estado (abierta/en verificación/cerrada), criterio de cierre:

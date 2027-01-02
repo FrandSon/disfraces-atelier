@@ -1,0 +1,63 @@
+name: Atelier pilot migration
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_empty_pilot:
+        description: 'Instalación sintética INIT autorizada sobre base vacía; nunca actualización'
+        required: true
+        type: boolean
+        default: false
+      confirm_redesign_test:
+        description: 'INIT del nuevo piloto sintético aislado de rediseño (nunca RC3)'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: atelier-synthetic-pilot-migration
+  cancel-in-progress: false
+jobs:
+  migrate-pilot:
+    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-foundation' && github.event_name == 'workflow_dispatch' && inputs.confirm_empty_pilot == true && inputs.confirm_redesign_test == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: atelier-synthetic-pilot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.16'
+      - run: |
+          python -m pip install --only-binary=:all: -r backend/requirements.txt -r backend/requirements-migrations.txt
+      - name: Migrar exclusivamente base sintética autorizada
+        env:
+          ATELIER_SYNTHETIC_PILOT: '1'
+          ATELIER_PILOT_HOST: ${{ secrets.PILOT_ALLOWED_HOST }}
+          MIGRATION_DATABASE_URL: ${{ secrets.PILOT_MIGRATION_DATABASE_URL }}
+          ATELIER_PILOT_ADMIN_PASSWORD: ${{ secrets.PILOT_ADMIN_PASSWORD }}
+        run: python scripts/pilot-migrate.py
+
+  init-redesign-test:
+    if: github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && github.event_name == 'workflow_dispatch' && inputs.confirm_redesign_test == true && inputs.confirm_empty_pilot == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: atelier-redesign-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.16'
+      - run: |
+          python -m pip install --only-binary=:all: -r backend/requirements-dev.txt
+      - name: Inicializar exclusivamente base nueva aislada
+        env:
+          ATELIER_REDESIGN_INIT: '1'
+          REDESIGN_ALLOWED_HOST: ${{ secrets.REDESIGN_ALLOWED_HOST }}
+          MIGRATION_DATABASE_URL: ${{ secrets.REDESIGN_MIGRATION_DATABASE_URL }}
+          REDESIGN_RUNTIME_DATABASE_URL: ${{ secrets.REDESIGN_RUNTIME_DATABASE_URL }}
+        run: python scripts/redesign-pilot-init.py

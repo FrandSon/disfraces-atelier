@@ -1,0 +1,281 @@
+name: Atelier Android debug APK
+
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [work/atelier-redesign]
+  workflow_dispatch:
+    inputs:
+      redesign_test:
+        description: 'APK aislado para el piloto sintético de rediseño'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debug-apk:
+    # Both integration branches remain web-only until the owner authorizes
+    # the exact APK candidate. Merging redesign into foundation updates PR #1.
+    # A skipped Android job is NOT a passed Android release gate.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' &&
+      ((github.head_ref != 'work/atelier-redesign' && github.head_ref != 'work/atelier-foundation') ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.head_ref == 'work/atelier-redesign' &&
+      vars.ATELIER_REDESIGN_APK_SHA == github.event.pull_request.head.sha &&
+      vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true') ||
+      (github.head_ref == 'work/atelier-foundation' &&
+      vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha &&
+      vars.ATELIER_APK_ARTIFACT_OK == 'true'))))) ||
+      (github.event_name == 'push' && github.repository == 'FrandSon/disfraces-atelier' &&
+      github.ref == 'refs/heads/work/atelier-redesign' &&
+      vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ATELIER_ANDROID_REDESIGN_TEST: ${{ github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && '1' || '0' }}
+      VITE_ATELIER_API_ORIGIN: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_API_ORIGIN || github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && 'https://atelier-redesign-test.onrender.com' || '' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Verificar SDK Android 36
+        run: |
+          command -v sdkmanager
+          java -version
+          test -x "${ANDROID_HOME:?Android SDK no disponible}/build-tools/36.0.0/apksigner"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
+      - name: Sincronizar proyecto nativo existente
+        run: |
+          test -f android/gradle/wrapper/gradle-wrapper.jar
+          test -f android/gradle/wrapper/gradle-wrapper.properties
+          test -x android/gradlew
+          grep -Eq '^distributionSha256Sum=[0-9a-f]{64}$' android/gradle/wrapper/gradle-wrapper.properties
+          npx --no-install cap sync android
+      - name: Verificar Gradle Wrapper y compilar APK debug
+        working-directory: frontend/android
+        run: |
+          gradle_version="$(sed -nE 's/^distributionUrl=.*gradle-([0-9]+(\.[0-9]+)+)-(bin|all)\.zip$/\1/p' gradle/wrapper/gradle-wrapper.properties)"
+          test -n "$gradle_version"
+          # Gradle publica SHA-256 de su wrapper oficial por versión.
+          expected="$(curl --fail --silent --show-error --location "https://services.gradle.org/distributions/gradle-${gradle_version}-wrapper.jar.sha256")"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$expected" gradle/wrapper/gradle-wrapper.jar | sha256sum --check
+          ./gradlew --no-daemon --version
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+      - name: Compilar dos APK release sin firmar para prueba de continuidad
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation'
+        working-directory: frontend/android
+        run: |
+          set -euo pipefail
+          mkdir -p ../../build-evidence/unsigned
+          for code in 5 6; do
+            ./gradlew --no-daemon --stacktrace :app:assembleRelease -PatelierVersionCode="$code"
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+            test -s "$apk"
+            test "$(stat -c%s "$apk")" -le 10485760
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -E "^package: name='com.atelier.academic' versionCode='$code'"
+            if "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk" >/dev/null 2>&1; then
+              echo 'Se esperaba APK release sin firmar'; exit 1
+            fi
+            if "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -q '^application-debuggable'; then
+              echo 'El APK release no debe ser depurable'; exit 1
+            fi
+            cp "$apk" "../../build-evidence/unsigned/atelier-rc3-code${code}-unsigned.apk"
+          done
+          (cd ../../build-evidence/unsigned && sha256sum *.apk > SHA256SUMS)
+          git rev-parse HEAD > ../../build-evidence/unsigned/commit.txt
+          echo "PASS: releases sin firma, ID y códigos 5/6; no equivale a actualización verificada." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verificar firma y huella del APK
+        run: |
+          apk="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          mkdir -p ../build-evidence
+          cp "$apk" ../build-evidence/atelier-debug.apk
+          (cd ../build-evidence && sha256sum atelier-debug.apk > atelier-debug.apk.sha256)
+          git rev-parse HEAD > ../build-evidence/commit.txt
+      - name: Resumen verificable sin almacenamiento
+        run: |
+          test "$(stat -c%s ../build-evidence/atelier-debug.apk)" -le 52428800
+          (cd ../build-evidence && sha256sum --check atelier-debug.apk.sha256)
+          stat -c "%s bytes" ../build-evidence/atelier-debug.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          cat ../build-evidence/atelier-debug.apk.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          cat ../build-evidence/commit.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Instalación y arranque Android en emulador de CI
+        run: |
+          set -euo pipefail
+          # Runner público estándar, nunca emulador/SDK en el PC del estudiante.
+          # Sin KVM se registra explícitamente NE (no prueba física).
+          if [[ ! -c /dev/kvm ]]; then
+            echo "NE: runner sin KVM; instalación física pendiente." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          sudo chmod 600 /dev/kvm
+          # QEMU bundled with the SDK links PulseAudio even with -no-audio.
+          # Hosted Ubuntu test-runner deps only (nothing enters the APK).
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libpulse0 libgl1 libnss3 libx11-xcb1 libxkbcommon0 libxcb-cursor0
+          sdkmanager "emulator" "system-images;android-35;default;x86_64" >/tmp/atelier-sdk.log 2>&1
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          # Pin the AVD metadata/data directory for both tools: SDK command-line
+          # tools and emulator may otherwise infer different Android homes.
+          export ANDROID_SDK_HOME="$RUNNER_TEMP/atelier-ci-home"
+          export ANDROID_USER_HOME="$ANDROID_SDK_HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force --name atelier-ci --package "system-images;android-35;default;x86_64" --path "$ANDROID_AVD_HOME/atelier-ci.avd"
+          test -f "$ANDROID_AVD_HOME/atelier-ci.ini"
+          emulator -list-avds | grep -Fx atelier-ci
+          # Use SDK launcher (sets bundled Qt/protobuf library search paths), not direct qemu ldd.
+          emulator -version
+          if ! emulator -accel-check; then
+            echo "NE: hipervisor KVM no utilizable según preflight del SDK." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          adb start-server
+          # Software renderer supported by current SDK; no deprecated indirect modes.
+          emulator -avd atelier-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan -memory 2048 -cores 2 -accel on > /tmp/atelier-emulator.log 2>&1 &
+          emu_pid=$!
+          trap 'rc=$?; if [[ $rc != 0 ]]; then echo "Diagnóstico emulador (fixture aislado):"; tail -60 /tmp/atelier-emulator.log | sed -E "/adb public key|androidboot.qemu.adb.pubkey/d"; adb devices -l; fi; adb -e emu kill >/dev/null 2>&1 || true; kill "$emu_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in {1..150}; do
+            if ! kill -0 "$emu_pid" 2>/dev/null; then echo "El emulador terminó antes del arranque"; exit 1; fi
+            if [[ "$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          adb -e shell input keyevent 82
+          # AVD default 320x640 clips the diagnostic below the login form.
+          # Use a tall phone-like viewport; WCAG 320px is already tested separately.
+          adb -e shell wm size 1080x2400
+          adb -e shell wm density 320
+          adb -e shell settings put global window_animation_scale 0
+          adb -e shell settings put global transition_animation_scale 0
+          adb -e shell settings put global animator_duration_scale 0
+          adb -e install android/app/build/outputs/apk/debug/app-debug.apk
+          package_id=com.atelier.academic
+          if [[ "$ATELIER_ANDROID_REDESIGN_TEST" == 1 ]]; then package_id=com.atelier.academic.redesign; fi
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging ../build-evidence/atelier-debug.apk | grep -F "package: name='$package_id'"
+          adb -e shell am start -W -n "$package_id/com.atelier.academic.MainActivity"
+          adb -e shell pidof "$package_id" >/dev/null
+          # Verificación de superficie real WebView sin credenciales, datos ni red externos.
+          ready=0
+          for i in {1..12}; do
+            adb -e shell uiautomator dump /sdcard/atelier-ci.xml >/dev/null 2>&1 || true
+            adb -e shell cat /sdcard/atelier-ci.xml > /tmp/atelier-ci.xml 2>/dev/null || true
+            # Validar el acceso de personal actual, no un título histórico de RC3.
+            # Exigir las tres etiquetas en nodos de accesibilidad antes de tocar el diagnóstico.
+            if python -c 'import xml.etree.ElementTree as E; labels={value for n in E.parse("/tmp/atelier-ci.xml").iter("node") for value in (n.get("text"),n.get("content-desc")) if value}; assert {"Iniciar sesión","Usuario","Comprobar conexión"} <= labels; assert "Explorar catálogo" not in labels' 2>/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          echo "PASS emulador API35: APK instalado y pantalla de acceso presente; no equivale a dispositivo físico." | tee -a "$GITHUB_STEP_SUMMARY"
+          # Piloto sintético autorizado: sólo una consulta de health (no ataque),
+          # permite despertar el Free antes del plazo corto de la app móvil.
+          if [[ -n "$VITE_ATELIER_API_ORIGIN" ]]; then
+            curl --fail --silent --show-error --max-time 70 "$VITE_ATELIER_API_ORIGIN/api/v1/health" | python -c 'import json,sys; assert json.load(sys.stdin)=={"status":"ok"}'
+            expected_health='Servidor y base de datos disponibles.'
+          else
+            expected_health='Servidor HTTPS no configurado'
+          fi
+          read -r x y < <(python -c 'import re,xml.etree.ElementTree as E; n=next(n for n in E.parse("/tmp/atelier-ci.xml").iter("node") if n.get("text")=="Comprobar conexión" or n.get("content-desc")=="Comprobar conexión"); a,b,c,d=map(int,re.findall("[0-9]+",n.get("bounds"))); print((a+c)//2,(b+d)//2)')
+          test "$x" -gt 0 && test "$y" -gt 0 && test "$x" -lt 1080 && test "$y" -lt 2400
+          adb -e shell input tap "$x" "$y"
+          ready=0
+          for i in {1..12}; do
+            adb -e shell uiautomator dump /sdcard/atelier-ci.xml >/dev/null 2>&1 || true
+            adb -e shell cat /sdcard/atelier-ci.xml > /tmp/atelier-ci.xml 2>/dev/null || true
+            if grep -Fq "$expected_health" /tmp/atelier-ci.xml; then ready=1; break; fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then
+            python -c 'import xml.etree.ElementTree as E; s=" ".join((n.get("text","")+" "+n.get("content-desc","")) for n in E.parse("/tmp/atelier-ci.xml").iter("node")); print("Estado visible:", [x for x in ["Sin verificar","Comprobando","Sin conexión","No se pudo confirmar la conexión","Servidor HTTPS no configurado","Servidor y base de datos disponibles."] if x in s])' || true
+            exit 1
+          fi
+          if [[ -n "$VITE_ATELIER_API_ORIGIN" ]]; then
+            echo 'PASS diagnóstico HTTPS nativo: respuesta real de health y DB del piloto.' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'PASS diagnóstico nativo: origen no configurado, no hay conexión externa.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Asegurar artefacto APK pequeño y sin secretos
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
+        run: |
+          test "$(stat -c%s ../build-evidence/atelier-debug.apk)" -le 10485760
+          python - <<'PYAPK'
+          import re,zipfile
+          with zipfile.ZipFile('../build-evidence/atelier-debug.apk') as z:
+              for name in z.namelist():
+                  if name.startswith('assets/public/') or name.endswith('.dex'):
+                      data=z.read(name)
+                      assert not re.search(rb'npg_[A-Za-z0-9]{12,}|postgres(?:ql)?://[^\s]+:[^\s]+@|@proton\.me|dotmail\.com|BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{40}',data), 'Posible dato sensible en APK'
+          print('APK: tamaño <=10MiB y patrones sensibles ausentes en assets/Dex')
+          PYAPK
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_APK_ARTIFACT_OK == 'true' && vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha) || (github.repository == 'FrandSon/disfraces-atelier' && github.ref == 'refs/heads/work/atelier-redesign' && ((github.event_name == 'workflow_dispatch' && inputs.redesign_test) || (github.event_name == 'push' && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')) && vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')
+        with:
+          name: atelier-android-debug
+          path: |
+            build-evidence/atelier-debug.apk
+            build-evidence/atelier-debug.apk.sha256
+            build-evidence/commit.txt
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Validar APK release sin firma para almacenamiento temporal
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_UNSIGNED_ARTIFACT_SHA == github.event.pull_request.head.sha && vars.ATELIER_APK_ARTIFACT_OK == 'true'
+        working-directory: .
+        run: |
+          set -euo pipefail
+          (cd build-evidence/unsigned && sha256sum -c SHA256SUMS)
+          python - <<'PYAPK'
+          import pathlib, re, zipfile
+          paths=list(pathlib.Path('build-evidence/unsigned').glob('*.apk'))
+          assert len(paths)==2
+          assert sum(p.stat().st_size for p in paths)<=20*1024*1024
+          for p in paths:
+              with zipfile.ZipFile(p) as z:
+                  for name in z.namelist():
+                      if name.startswith('assets/public/') or name.endswith('.dex'):
+                          assert not re.search(rb'npg_[A-Za-z0-9]{12,}|postgres(?:ql)?://[^\s]+:[^\s]+@|@proton\.me|dotmail\.com|BEGIN [A-Z ]*PRIVATE KEY-----\s+[A-Za-z0-9+/=]{40}',z.read(name)), 'Posible dato sensible en APK'
+          print('Dos APK sin firma, tamaño <=20MiB total, assets/Dex sin patrones sensibles')
+          PYAPK
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'work/atelier-foundation' && vars.ATELIER_UNSIGNED_ARTIFACT_SHA == github.event.pull_request.head.sha && vars.ATELIER_APK_ARTIFACT_OK == 'true'
+        with:
+          name: atelier-rc3-unsigned-continuity
+          path: build-evidence/unsigned/
+          retention-days: 1
+          if-no-files-found: error
