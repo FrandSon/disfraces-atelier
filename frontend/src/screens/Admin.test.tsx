@@ -19,6 +19,7 @@ it('crea usuario con reautenticación y muestra código de activación solo tras
     throw new Error('Solicitud inesperada');
   });
   render(<AdminScreen api={{request} as unknown as ApiClient} role={adminRole}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Nueva cuenta'}));
   fireEvent.change(screen.getByLabelText('Nuevo nombre de usuario'),{target:{value:'empleado.demo'}});
   fireEvent.click(screen.getByLabelText('Confirmo la creación de esta cuenta.'));
   fireEvent.click(screen.getByRole('button',{name:'Crear cuenta'}));
@@ -72,6 +73,7 @@ it('purga el código de un uso al cambiar de módulo sin volver a revelarlo',asy
  const request=vi.fn(async(path:string,options?:{method?:string})=>path==='/users'&&options?.method==='POST'?{id:'u',activation_token:'codigo-sintetico-local'}:{items:[],next_cursor:null});
  const api={request} as unknown as ApiClient;
  const view=render(<AdminScreen api={api} role={adminRole} activeView/>);
+ fireEvent.click(screen.getByRole('button',{name:'Nueva cuenta'}));
  fireEvent.change(screen.getByLabelText('Nuevo nombre de usuario'),{target:{value:'empleado.demo'}});
  fireEvent.click(screen.getByLabelText('Confirmo la creación de esta cuenta.'));
  fireEvent.click(screen.getByRole('button',{name:'Crear cuenta'}));
@@ -88,6 +90,7 @@ it('no revela un código cuya respuesta llega después de salir y volver al mód
  const request=vi.fn(async(path:string,options?:{method?:string})=>path==='/users'&&options?.method==='POST'?await deferred:{items:[],next_cursor:null});
  const api={request} as unknown as ApiClient;
  const view=render(<AdminScreen api={api} role={adminRole} activeView/>);
+ fireEvent.click(screen.getByRole('button',{name:'Nueva cuenta'}));
  fireEvent.change(screen.getByLabelText('Nuevo nombre de usuario'),{target:{value:'empleado.demo'}});
  fireEvent.click(screen.getByLabelText('Confirmo la creación de esta cuenta.'));
  fireEvent.click(screen.getByRole('button',{name:'Crear cuenta'}));
@@ -127,6 +130,7 @@ it('avisa antes de descartar una tarifa de otro modelo y distingue versiones vig
 it('conserva borradores al alternar Personal y Tarifas sin persistirlos fuera de la sesión',async()=>{
  const request=vi.fn(async(path:string)=>path.startsWith('/models')?{items:[{id:'m1',name:'Capa',category:'Prueba',active:true,version:1}],next_cursor:null}:{items:[],next_cursor:null});
  render(<AdminScreen api={{request} as unknown as ApiClient} role={adminRole}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Nueva cuenta'}));
  fireEvent.change(screen.getByLabelText('Nuevo nombre de usuario'),{target:{value:'nuevo.demo'}});
  fireEvent.click(screen.getByRole('button',{name:'Tarifas'}));
  await screen.findByRole('option',{name:'Capa · Prueba'});

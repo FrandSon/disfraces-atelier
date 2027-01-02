@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
@@ -30,6 +31,7 @@ def test_migrated_head_is_immutable_and_has_owner_only_permissions(monkeypatch):
     runtime_url = local_url("ATELIER_TEST_DATABASE_URL")
     cfg = Config(str(BASE / "alembic.ini"))
     monkeypatch.setenv("ATELIER_MIGRATION_ENV", "local")
+    expected_head = ScriptDirectory.from_config(cfg).get_current_head()
     # Head reaplicado no crea objetos duplicados ni recrea esquema.
     command.upgrade(cfg, "head")
     owner = create_engine(owner_url, hide_parameters=True)
@@ -37,11 +39,11 @@ def test_migrated_head_is_immutable_and_has_owner_only_permissions(monkeypatch):
     try:
         with owner.connect() as c:
             assert c.scalar(text("SELECT session_user")) == "migraciones"
-            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0005_audit_observability"
+            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == expected_head
         with pytest.raises(RuntimeError, match="Downgrade"):
             command.downgrade(cfg, "-1")
         with owner.connect() as c:
-            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == "0005_audit_observability"
+            assert c.scalar(text("SELECT version_num FROM atelier.alembic_version")) == expected_head
         with runtime.connect() as c:
             assert c.scalar(text("SELECT session_user")) == "app_runtime"
             assert c.scalar(text("SELECT has_table_privilege(current_user, 'atelier.alembic_version', 'SELECT')")) is False

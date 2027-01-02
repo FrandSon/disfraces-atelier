@@ -1,10 +1,16 @@
-import {useRef,useState} from 'react';
+import {DateField} from './DateInput';
+import {useId,useRef,useState} from 'react';
+import {ChevronDown} from 'lucide-react';
 import type {FormEvent} from 'react';
 import type {ApiClient,Role} from '../api';
 import {ApiError} from '../api';
 import {useOnline,businessToday as today,businessDateLabel as dateLabel,dollars} from './catalogShared';
 
-type Dashboard={rented:number;overdue:number;laundry:number;repair:number;rental_income:string;retained:string;incidents_by_unit:{unit_id:string;rate:string}[];next_cursor:string|null};
+type Dashboard={rented:number;overdue:number;laundry:number;repair:number;rental_income:string;retained:string;incidents_by_unit:{unit_id:string;sku:string;rate:string}[];next_cursor:string|null};
+const RATE_PREVIEW=4;
+function RateRows({rows,label}:{rows:Dashboard['incidents_by_unit'];label:string}){
+ return <ul className="rates" aria-label={label}>{rows.map(row=><li key={row.unit_id}><span>Unidad {row.sku??row.unit_id.slice(0,8)}</span>: {(Number(row.rate)*100).toFixed(2)} %</li>)}</ul>;
+}
 type AuditEvent={id:string;actor_id:string|null;action:string;entity_type:string;entity_id:string|null;result:'success'|'denied'|'failure';request_id:string;occurred_at:string};
 type AffectedPage={items:{id:string;status:string;due_date:string;affected_reasons:string[]}[];next_cursor:string|null};
 type SecurityActivity={blocked_requests:number;suppressed_events:number;covered_from:string|null;covered_to:string|null};
@@ -58,6 +64,7 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
  const online=useOnline();
  const [from,setFrom]=useState(today),[to,setTo]=useState(today);
  const [actor,setActor]=useState(''),[action,setAction]=useState(''),[result,setResult]=useState('');
+ const ratesId=useId(),[ratesExpanded,setRatesExpanded]=useState(false);
  const [dashboard,setDashboard]=useState<Dashboard|null>(null),[audit,setAudit]=useState<AuditPage|null>(null);
  const [affected,setAffected]=useState<AffectedPage|null>(null);
  const [actors,setActors]=useState<ActorPage|null>(null);
@@ -65,13 +72,14 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
  const [dashFilters,setDashFilters]=useState(''),[auditFilters,setAuditFilters]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('');
  const lock=useRef(false);
- if(role!=='administrador')return <section className="panel"><h1>Administración</h1><p role="alert">Acceso reservado al personal administrador.</p></section>;
+ if(role!=='administrador')return <section className="panel dashboard"><h1>Administración</h1><p role="alert">Acceso reservado al personal administrador.</p></section>;
  const query=(includeAudit:boolean)=>{
    const params=new URLSearchParams({from,to});
    if(includeAudit){if(actor.trim())params.set('actor_id',actor.trim());if(action.trim())params.set('action',action.trim());if(result)params.set('result',result);}
    return params.toString();
  };
  const disabled=busy||!online;
+ const ratesOpen=ratesExpanded&&!!dashboard&&dashboard.incidents_by_unit.length>RATE_PREVIEW;
  const dashDirty=!!dashboard&&query(false)!==dashFilters,auditDirty=!!audit&&query(true)!==auditFilters;
  async function load(kind:'dashboard'|'audit',more=false){
    if(lock.current||!navigator.onLine)return;
@@ -82,7 +90,7 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
    try{
       if(kind==='dashboard'){
         const data=await api.request<Dashboard>('/dashboard?'+filters+(next?'&cursor='+encodeURIComponent(next):''));
-        setDashboard(prev=>more&&prev?{...data,incidents_by_unit:[...prev.incidents_by_unit,...data.incidents_by_unit]}:data);setDashFilters(filters);setDashUpdated(new Date().toISOString());
+        setDashboard(prev=>more&&prev?{...data,incidents_by_unit:[...prev.incidents_by_unit,...data.incidents_by_unit]}:data);setDashFilters(filters);setDashUpdated(new Date().toISOString());setRatesExpanded(more);
       }else{
         const data=await api.request<AuditPage>('/audit?'+filters+(next?'&cursor='+encodeURIComponent(next):''));
         setAudit(prev=>more&&prev?{...data,items:[...prev.items,...data.items]}:data);setAuditFilters(filters);setAuditUpdated(new Date().toISOString());
@@ -118,14 +126,14 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
  const actorName=(id:string|null)=>id===null?'Sistema / no identificado':actors?.items.find(u=>u.id===id)?.username??'Cuenta (nombre no cargado)';
  function onDashboard(e:FormEvent){e.preventDefault();void load('dashboard');}
  function onAudit(e:FormEvent){e.preventDefault();void load('audit');}
- return <section className="panel">
+ return <section className="panel dashboard">
    <h1>Tablero y auditoría</h1>
    <p>Indicadores de operación y movimientos netos. Los depósitos reembolsables no son ingresos.</p>
    {!online&&<p className="notice" role="status">Sin conexión. Los resultados anteriores pueden estar desactualizados.</p>}
    <form onSubmit={onDashboard}>
      <fieldset disabled={disabled}><legend>Período de consulta (Ecuador)</legend><div className="grid">
-       <label className="field">Desde<input type="date" required value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
-       <label className="field">Hasta<input type="date" required value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
+       <DateField label="Desde" required value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/>
+       <DateField label="Hasta" required value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/>
      </div><p>Indicadores: hasta 366 días; bitácora: hasta 31 días.</p>
      <button type="submit">Consultar indicadores</button></fieldset>
    </form>
@@ -137,15 +145,32 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
       <div className="notice"><dt>En reparación</dt><dd>{dashboard.repair}</dd></div>
       <div className="notice"><dt>Ingreso neto de alquiler</dt><dd>{dollars(dashboard.rental_income)}</dd></div>
       <div className="notice"><dt>Garantías retenidas netas</dt><dd>{dollars(dashboard.retained)}</dd></div></dl>
+     {(dashboard.overdue>0||dashboard.repair+dashboard.laundry>0)&&<section className="notice" aria-label="Avisos operativos">
+      <h3>Seguimiento de hoy</h3>
+      {dashboard.overdue>0&&<p>{dashboard.overdue===1?'1 alquiler vencido':dashboard.overdue+' alquileres vencidos'} · Revisa las entregas pendientes en Tickets.</p>}
+      {dashboard.repair+dashboard.laundry>0&&<p>{dashboard.repair+dashboard.laundry===1?'1 unidad':(dashboard.repair+dashboard.laundry)+' unidades'} en mantenimiento · Consulta su estado en Inventario.</p>}
+     </section>}
      <h3>Tasa de incidencias por unidad</h3>
-     {dashboard.incidents_by_unit.length?<ul>{dashboard.incidents_by_unit.map(row=><li key={row.unit_id}><span>Unidad {row.unit_id}</span>: {(Number(row.rate)*100).toFixed(2)} %</li>)}</ul>:<p>No hay unidades en la consulta.</p>}
-     {dashboard.next_cursor&&<button disabled={disabled||dashDirty} type="button" onClick={()=>void load('dashboard',true)}>Cargar más unidades</button>}
+     {dashboard.incidents_by_unit.length?<RateRows rows={dashboard.incidents_by_unit.slice(0,RATE_PREVIEW)} label="Resumen de tasas por unidad"/>:<p>No hay unidades en la consulta.</p>}
+     {(dashboard.incidents_by_unit.length>RATE_PREVIEW||dashboard.next_cursor)&&<div className="rate-actions">
+       <span className="sr-only" role="status">{ratesOpen?dashboard.incidents_by_unit.length:Math.min(RATE_PREVIEW,dashboard.incidents_by_unit.length)} de {dashboard.incidents_by_unit.length} unidades cargadas.</span>
+       <button className="secondary text-action disclosure-action" type="button" aria-label={ratesOpen?'Ver menos unidades':'Ver más unidades'}
+        aria-expanded={ratesOpen} aria-controls={ratesId}
+        disabled={!ratesOpen&&dashboard.incidents_by_unit.length<=RATE_PREVIEW&&(disabled||dashDirty)}
+        onClick={()=>ratesOpen?setRatesExpanded(false):dashboard.incidents_by_unit.length>RATE_PREVIEW?setRatesExpanded(true):void load('dashboard',true)}>
+        {ratesOpen?'Ver menos':'Ver más'}<ChevronDown aria-hidden="true"/>
+       </button>
+     </div>}
+     <div id={ratesId} className="motion-tab" hidden={!ratesOpen}>{ratesOpen&&<>
+       <RateRows rows={dashboard.incidents_by_unit.slice(RATE_PREVIEW)} label="Tasas adicionales por unidad"/>
+       {dashboard.next_cursor&&<button className="secondary text-action" disabled={disabled||dashDirty} type="button" aria-label="Ver más unidades del servidor" onClick={()=>void load('dashboard',true)}>Ver más <ChevronDown aria-hidden="true"/></button>}
+     </>}</div>
    </section>}
    <section aria-labelledby="affected-title"><h2 id="affected-title">Reservas afectadas</h2>
-   <p>Consulta las reservas con restricciones y abre el ticket en Alquileres para revisar alternativas.</p>
+   <p>Consulta las reservas con restricciones y abre el ticket en Tickets para revisar alternativas.</p>
    <button type="button" disabled={disabled} onClick={()=>void loadAffected()}>Consultar reservas afectadas</button>
    {affected&&(affected.items.length?<ul>{affected.items.map(t=><li className="notice" key={t.id}>Ticket {t.id.slice(0,8)} · retorno {dateLabel(t.due_date)}<ul>{t.affected_reasons.map(reason=><li key={reason}>{affectedLabels[reason]??'Revisar disponibilidad'}</li>)}</ul>{onOpenTicket&&<button type="button" disabled={disabled} onClick={()=>onOpenTicket(t.id)} aria-label={'Abrir ticket '+t.id.slice(0,8)}>Abrir ticket</button>}</li>)}</ul>:<p>No hay reservas afectadas.</p>)}
-   {affected?.next_cursor&&<button disabled={disabled} type="button" onClick={()=>void loadAffected(true)}>Cargar más reservas</button>}
+   {affected?.next_cursor&&<button className="secondary text-action" disabled={disabled} type="button" onClick={()=>void loadAffected(true)}>Cargar más reservas</button>}
    </section>
    <section aria-labelledby="audit-title"><h2 id="audit-title">Bitácora de auditoría</h2>
    <p>Solo lectura. Los resultados no contienen credenciales ni datos de formularios. El resumen agregado también contabiliza eventos omitidos por los límites de protección. Al filtrar por actor, los fallos de acceso pueden identificar la cuenta objetivo, no una identidad verificada.</p>
@@ -157,8 +182,8 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
        {Object.entries(actions).map(([code,label])=><option key={code} value={code}>{label}</option>)}
        {action&&!Object.hasOwn(actions,action)&&<option value={action}>Otro evento por código</option>}</select></label>
      <label className="field">Resultado<select value={result} onChange={e=>setResult(e.target.value)}><option value="">Todos</option><option value="success">Éxito</option><option value="denied">Denegado</option><option value="failure">Fallido</option></select></label></div>
-    <div className="actions"><button type="button" className="secondary" onClick={()=>void loadActors()}>Cargar actores por nombre</button>
-     {actors?.next_cursor&&<button type="button" className="secondary" onClick={()=>void loadActors(true)}>Cargar más actores</button>}
+    <div className="actions"><button type="button" className="secondary text-action" onClick={()=>void loadActors()}>Cargar actores por nombre</button>
+     {actors?.next_cursor&&<button type="button" className="secondary text-action" onClick={()=>void loadActors(true)}>Cargar más actores</button>}
     </div>
     <details><summary>Filtros técnicos opcionales</summary>
       <div className="grid">
@@ -175,7 +200,7 @@ export function DashboardScreen({api,role,onOpenTicket}:{api:ApiClient;role:Role
      {audit.items.length?<ul>{audit.items.map(event=><li key={event.id} className="notice"><h3>{actions[event.action]??'Otro evento registrado'} · {labels[event.result]}</h3>
      <dl><dt>Fecha y hora (Ecuador)</dt><dd><time dateTime={event.occurred_at}>{timeLabel(event.occurred_at)}</time></dd><dt>{isUnverifiedTarget(event)?'Cuenta objetivo (identidad no verificada)':'Actor'}</dt><dd>{isUnverifiedTarget(event)&&!event.actor_id?'Cuenta no identificada':actorName(event.actor_id)}</dd><dt>Entidad</dt><dd>{entityLabels[event.entity_type]??'Registro'}</dd></dl>
      <details><summary>Datos técnicos</summary><dl><dt>Código de evento</dt><dd>{event.action}</dd><dt>{isUnverifiedTarget(event)?'Identificador de cuenta objetivo':'Identificador de actor'}</dt><dd>{event.actor_id??'No identificado'}</dd><dt>Entidad</dt><dd>{event.entity_type} {event.entity_id??''}</dd><dt>Identificador de solicitud</dt><dd>{event.request_id}</dd></dl></details></li>)}</ul>:<p>No hay eventos individuales para estos filtros.</p>}
-     {audit.next_cursor&&<button disabled={disabled||auditDirty} type="button" onClick={()=>void load('audit',true)}>Cargar más eventos</button>}
+     {audit.next_cursor&&<button className="secondary text-action" disabled={disabled||auditDirty} type="button" onClick={()=>void load('audit',true)}>Cargar más eventos</button>}
    </>}
    </section>
  </section>;

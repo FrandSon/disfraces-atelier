@@ -1,0 +1,12 @@
+{"port":"8023","slow":false,"initial":525201,"lcp":524,"shifts":0.00002137806510497207,"slowEvent":56,"longTasks":1,"images":9,"heapMB":4.68,"taskMs":586}
+{"port":"8031","slow":false,"initial":537116,"lcp":540,"shifts":0.00002137806510497207,"slowEvent":56,"longTasks":1,"images":9,"heapMB":4.66,"taskMs":505}
+{"port":"8023","slow":false,"initial":525082,"lcp":560,"shifts":0.00002137806510497207,"slowEvent":40,"longTasks":2,"images":7,"heapMB":4.84,"taskMs":510}
+{"port":"8031","slow":false,"initial":536997,"lcp":440,"shifts":0.00002137806510497207,"slowEvent":32,"longTasks":0,"images":7,"heapMB":4.72,"taskMs":351}
+{"port":"8023","slow":false,"initial":525082,"lcp":480,"shifts":0.00002137806510497207,"slowEvent":40,"longTasks":1,"images":7,"heapMB":4.76,"taskMs":455}
+{"port":"8031","slow":false,"initial":536997,"lcp":336,"shifts":0.00002137806510497207,"slowEvent":40,"longTasks":0,"images":7,"heapMB":4.73,"taskMs":363}
+{"port":"8023","slow":true,"initial":525082,"lcp":3460,"shifts":0.0001476621933383209,"slowEvent":304,"longTasks":3,"images":9,"heapMB":4.66,"taskMs":1703}
+{"port":"8031","slow":true,"initial":536997,"lcp":3688,"shifts":0.0001476621933383209,"slowEvent":152,"longTasks":4,"images":9,"heapMB":4.67,"taskMs":1799}
+{"port":"8023","slow":true,"initial":525082,"lcp":3348,"shifts":0.0001476621933383209,"slowEvent":160,"longTasks":4,"images":9,"heapMB":4.64,"taskMs":1511}
+{"port":"8031","slow":true,"initial":536997,"lcp":3568,"shifts":0.0001476621933383209,"slowEvent":192,"longTasks":4,"images":9,"heapMB":4.77,"taskMs":1695}
+{"port":"8023","slow":true,"initial":525082,"lcp":3480,"shifts":0.0001476621933383209,"slowEvent":256,"longTasks":4,"images":9,"heapMB":4.66,"taskMs":1864}
+{"port":"8031","slow":true,"initial":536997,"lcp":3572,"shifts":0.0001476621933383209,"slowEvent":312,"longTasks":5,"images":9,"heapMB":4.67,"taskMs":1989}

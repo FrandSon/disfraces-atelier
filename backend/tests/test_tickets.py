@@ -90,6 +90,10 @@ def test_quote_reservation_delivery_extension_cancel_reassign_and_concurrency():
                 assert r.status_code == 201, r.json()
                 ticket = r.json(); tid = ticket["id"]
                 assert ticket["status"] == "reservado" and ticket["balance"] == "14.00"
+                listing = await client.get("/api/v1/tickets", headers=auth, params={"customer_id":str(cid)})
+                item = listing.json()["items"][0]
+                assert item["customer_name"] == "Cliente sintético" and "phone" not in item
+                assert "customer_name" not in ticket
                 replay = await client.post("/api/v1/tickets",headers=key,json=create)
                 assert replay.status_code == 201 and replay.json() == ticket
                 assert (await client.post("/api/v1/tickets",headers=key,json={**create,"payment_reference":"OTHER"})).status_code == 409

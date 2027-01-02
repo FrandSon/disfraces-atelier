@@ -78,6 +78,21 @@ def test_catalog_permissions_versions_and_calendar_with_real_pg():
                 assert detail.status_code == 200
                 assert detail.json() == {"id": cid, **customer, "email": None}
                 assert (await client.get(base + "/customers/" + str(uuid4()), headers=E)).status_code == 404
+                # El cliente anterior no enviaba model_id. El cursor conserva
+                # la misma identidad y criterios, nunca autoriza otro filtro.
+                from types import SimpleNamespace
+                from app.catalog import page as catalog_page
+                legacy = dict(sku=None, size=None, category=None, state=None,
+                              **{"from": str(today), "to": str(today)})
+                sample = [{"id": uuid4()}, {"id": uuid4()}]
+                previous = catalog_page(SimpleNamespace(app=app), sample, 1, "units",
+                                        legacy, SimpleNamespace(user_id=admin_id), dict)
+                params = {"cursor": previous["next_cursor"], "from": str(today), "to": str(today)}
+                assert (await client.get(base + "/units", headers=A, params=params)).status_code == 200
+                assert (await client.get(base + "/units", headers=E, params=params)).status_code == 422
+                assert (await client.get(base + "/units", headers=A,
+                                         params={**params, "model_id": str(uuid4())})).status_code == 422
+
                 # Listado no expone teléfono ni correo completo.
                 # Usar una página suficientemente grande para localizar fixture limitado.
                 listing = await client.get(base + "/customers", headers=E, params={"limit": 100})
@@ -105,6 +120,16 @@ def test_catalog_permissions_versions_and_calendar_with_real_pg():
                 response = await client.post(base + "/units", headers=E, json=unit)
                 assert response.status_code == 201 and response.json()["version"] == 1
                 uid = response.json()["id"]
+                units_url = base + "/units"
+                assert (await client.get(units_url, params={"model_id": mid})).status_code == 401
+                for headers in (E,A):
+                    selected = await client.get(units_url, headers=headers, params={"model_id": mid})
+                    assert selected.status_code == 200
+                    assert [u["id"] for u in selected.json()["items"]] == [uid]
+                    assert selected.json()["items"][0]["pricing_ready"] is False
+                    other = await client.get(units_url, headers=headers, params={"model_id": second.json()["id"]})
+                    assert other.json()["items"] == []
+                    assert (await client.get(units_url, headers=headers, params={"model_id":"bad"})).status_code == 422
                 assert (await client.post(base + "/units", headers=E, json=unit)).status_code == 409
                 piece = {"name": "Capa", "expected_qty": 2, "condition": "bueno", "replacement_cost": "12.30"}
                 assert (await client.post(base + "/units", headers=E,

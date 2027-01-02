@@ -1,0 +1,117 @@
+/* Atelier interaction tokens. Motion is opt-in by user preference; no JS
+   dependencies, autoplay or continuous motion. Layout, focus and requests never wait. */
+:root{
+ --at-motion-press:120ms;
+ --at-motion-fast:220ms;
+ --at-motion-enter:320ms;
+ --at-motion-exit:210ms;
+ --at-motion-slide:360ms;
+ --at-motion-ease:cubic-bezier(.2,.7,.25,1);
+ --at-motion-exit-ease:cubic-bezier(.4,0,1,1);
+}
+/* Secondary queries and disclosures keep the native button, full hit target
+   and focus ring while avoiding a field of competing filled controls. */
+button.text-action,button.atelier-secondary.text-action,.tickets-screen button.ticket-secondary.text-action{
+ background:transparent;border-color:transparent;color:var(--at-primary);padding-inline:.6rem;
+ font-weight:600;text-decoration:none;min-inline-size:var(--at-control-min);min-block-size:var(--at-control-min);
+}
+button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets-screen button.ticket-secondary.text-action:disabled{
+ background:transparent;border-color:transparent;color:var(--at-disabled-text);opacity:1;
+}
+@media(hover:hover){
+ button.text-action:not(:disabled):hover,.atelier-screen button.text-action:not(:disabled):hover,.tickets-screen button.ticket-secondary.text-action:not(:disabled):hover{background:transparent;text-decoration:underline;text-underline-offset:.2em}
+ .catalog-card:hover:has(.card-open:hover){border-color:var(--at-primary)}
+}
+.atelier-actions .text-action,.actions .text-action{flex:0 1 auto;inline-size:auto;justify-content:flex-start}
+.rate-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem}
+.disclosure-action svg{transform:rotate(0deg)}
+.disclosure-action[aria-expanded=true] svg{transform:rotate(180deg)}
+.filter-panel .filter-toggle{background:transparent;border-color:var(--at-line);color:var(--at-primary)}
+.filter-panel .filter-toggle .filter-chevron{margin-inline-start:auto;transform:rotate(0deg)}
+.filter-panel .filter-toggle[aria-expanded=true] .filter-chevron{transform:rotate(180deg)}
+.feedback-with-icon{display:flex;gap:.5rem;align-items:flex-start}
+.feedback-mark{inline-size:1.25rem;block-size:1.25rem;flex:none;margin-top:.12rem}
+.photo-indicators i,.photo-indicators i[data-current=true]{inline-size:9px;block-size:6px;background:transparent;display:grid;place-items:center}
+.photo-indicators i::before{content:"";inline-size:5px;block-size:5px;border-radius:4px;background:var(--at-border);transform:scaleX(1)}
+.photo-indicators i[data-current=true]::before{background:var(--at-primary);transform:scaleX(2.5)}
+.filter-panel .filter-toggle[aria-expanded=true]{background:var(--at-tint);border-color:var(--at-primary)}
+
+/* The single underline follows the actual selected button, including the
+   scroll viewport and other layouts. The original selected border
+   still works before measuring and in unsupported browsers. */
+.atelier-selector{position:relative}
+.selector-indicator{display:none;position:absolute;inset:0 auto auto 0;width:var(--selector-width,0px);height:3px;background:var(--at-primary);transform:translate(var(--selector-x,0px),var(--selector-y,0px));pointer-events:none}
+.atelier-selector[data-indicator-ready=true] .selector-indicator{display:block}
+.atelier-selector[data-indicator-ready=true] button[aria-pressed=true]{border-bottom-color:transparent}
+/* The image viewport always reserves the original aspect ratio. Offscreen
+   outgoing photos are absolute, clipped, and never part of the accessible tree. */
+.photo-slide{position:relative;overflow:hidden;isolation:isolate;aspect-ratio:896/669;border-radius:10px;background:var(--at-accent)}
+.product-detail .photo-slide{border-radius:12px}
+.photo-frame{position:absolute;inset:0}
+.photo-slide .photo-frame img{display:block;width:100%;height:100%;object-fit:cover;border-radius:0}
+.photo-outgoing{display:block;pointer-events:none}
+.photo-awaiting{opacity:0}
+.photo-slide[data-direction=next]{--photo-from:100%;--photo-to:-100%}
+.photo-slide[data-direction=previous]{--photo-from:-100%;--photo-to:100%}
+
+/* Make screenshots and controls immediately usable at normal and reduced
+   motion. State/visibility changes are semantic and synchronous. */
+@media(prefers-reduced-motion:no-preference){
+ button:not(.card-open),.atelier-secondary,.ticket-secondary{
+  transition:background-color var(--at-motion-fast) var(--at-motion-ease),color var(--at-motion-fast) var(--at-motion-ease),border-color var(--at-motion-fast) var(--at-motion-ease),transform var(--at-motion-press) var(--at-motion-ease);
+ }
+ button:not(.card-open)>svg{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
+ button:not(.card-open):not(.password-visibility):not(:disabled):active{transform:translateY(1px)}
+ .password-eye-upper,.password-eye-pupil{transition:transform var(--at-motion-fast) var(--at-motion-ease),opacity var(--at-motion-fast) var(--at-motion-ease)}
+ .password-eye-lashes{transition:opacity var(--at-motion-fast) var(--at-motion-ease)}
+ button.disclosure-action svg,.filter-panel .filter-chevron{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
+ input:not([type=checkbox]):not([type=radio]),select,textarea{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
+ .catalog-card{transition:border-color var(--at-motion-fast) var(--at-motion-ease)}
+ .photo-indicators i::before{transition:background-color var(--at-motion-fast) var(--at-motion-ease),transform var(--at-motion-fast) var(--at-motion-ease)}
+
+ .selector-indicator{transition:transform var(--at-motion-enter) var(--at-motion-ease),width var(--at-motion-enter) var(--at-motion-ease)}
+ .photo-incoming{animation:atelier-photo-enter var(--at-motion-slide) var(--at-motion-ease) both}
+ .photo-leaving{animation:atelier-photo-exit var(--at-motion-slide) var(--at-motion-ease) both}
+ [data-active-view=true],.motion-tab:not([hidden]),.registration:not([hidden]),[data-private-pass]:not([hidden]),.auth-flow-motion,[data-detail-motion=true]{animation:atelier-content-in var(--at-motion-enter) var(--at-motion-ease)}
+ /* The tabbed screens animate the selected pane, not its parent as well.
+    Visual catalogue list/detail separately animates only when that route changes. */
+ [data-active-view=true]:has(>.atelier-screen>.motion-tab:not([hidden])){animation:none}
+
+ @media(max-width:48rem){
+  .filter-panel .filter-toggle[aria-expanded=true]+div{animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
+ }
+ details[open]>:not(summary){animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
+ .atelier-success,.atelier-error,.state-ready,.state-unavailable,.state-offline,.state-unconfigured{animation:atelier-content-in var(--at-motion-fast) var(--at-motion-ease)}
+ dialog[open]{animation:atelier-dialog-in var(--at-motion-enter) var(--at-motion-ease)}
+ dialog[open]::backdrop{animation:atelier-backdrop-in var(--at-motion-enter) var(--at-motion-ease)}
+ dialog[data-motion-closing=css]::backdrop{animation:atelier-backdrop-out var(--at-motion-exit) var(--at-motion-exit-ease) both}
+}
+/* Keep text at full contrast even during a transition. The displacement, not
+   fading readable content, makes the entrance perceptible. */
+@keyframes atelier-content-in{from{transform:translateY(20px)}to{transform:none}}
+@keyframes atelier-photo-enter{from{transform:translateX(var(--photo-from))}to{transform:translateX(0)}}
+@keyframes atelier-photo-exit{from{transform:translateX(0)}to{transform:translateX(var(--photo-to))}}
+@keyframes atelier-dialog-in{from{transform:translateY(20px) scale(.95)}to{transform:none}}
+@keyframes atelier-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes atelier-backdrop-out{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+ dialog::backdrop,dialog[open]::backdrop{animation:none!important;transition:none!important}
+ .disclosure-action svg{transition:none!important}
+ .photo-leaving{display:none!important}
+}
+
+@media(forced-colors:active){
+ .atelier-selector[data-indicator-ready=true] .selector-indicator{display:none}
+ .atelier-selector[data-indicator-ready=true] button[aria-pressed=true]{border-bottom-color:Highlight}
+}
+
+/* T1: the inventory selector remains a single strip even on a narrow screen.
+   The page itself never scrolls horizontally; every full tab label is reachable.
+   Space inside the scroller and an inset outline keep keyboard focus visible. */
+.atelier-screen .atelier-selector.selector-scroll{display:flex;flex-flow:row nowrap;gap:.4rem;inline-size:100%;max-inline-size:100%;min-inline-size:0;overflow-x:auto;overflow-y:hidden;scroll-behavior:auto;scroll-padding-inline:4px;padding:4px;scrollbar-width:thin;scrollbar-color:var(--at-primary) var(--at-accent)}
+.atelier-screen .atelier-selector.selector-scroll>button{flex:0 0 auto;width:auto;min-inline-size:var(--at-control-min);min-block-size:var(--at-control-min);max-inline-size:calc(100% - 8px);white-space:normal;overflow-wrap:anywhere}
+.atelier-screen .atelier-selector.selector-scroll>button:focus-visible{outline-offset:-3px}
+.selector-scroll-cue{font-size:.75rem;color:var(--at-subtle);margin:.2rem 4px .45rem}
+@media(forced-colors:active){.atelier-screen .atelier-selector.selector-scroll{scrollbar-color:auto}}
+
+@media(forced-colors:active){.password-eye-upper,.password-eye-pupil,.password-eye-lashes{transition:none!important}}

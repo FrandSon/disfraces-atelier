@@ -26,17 +26,22 @@ def rawVersionCode = (project.findProperty('atelierVersionCode') ?: '5').toStrin
 if (!(rawVersionCode ==~ /[1-9][0-9]{0,8}/) || rawVersionCode.toInteger() < 5) {
     throw new GradleException('atelierVersionCode inválido.')
 }
+def redesignTest = System.getenv('ATELIER_ANDROID_REDESIGN_TEST') == '1'
+if (redesignTest && apiOrigin != 'https://atelier-redesign-test.onrender.com') {
+    throw new GradleException('El APK de rediseño sólo admite el piloto separado autorizado.')
+}
 android {
     namespace = "com.atelier.academic"
     compileSdk = rootProject.ext.compileSdkVersion
     buildFeatures { buildConfig true }
     defaultConfig {
-        applicationId "com.atelier.academic"
+        applicationId (redesignTest ? "com.atelier.academic.redesign" : "com.atelier.academic")
+        manifestPlaceholders = [atelierAppLabel: redesignTest ? "Atelier Pruebas" : "@string/app_name", atelierActivityLabel: redesignTest ? "Atelier Pruebas" : "@string/title_activity_main"]
         buildConfigField "String", "ATELIER_API_ORIGIN", '"' + apiOrigin + '"'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode rawVersionCode.toInteger()
-        versionName "0.8.0-rc.3"
+        versionName (redesignTest ? "0.8.0-redesign-test" : "0.8.0-rc.3")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

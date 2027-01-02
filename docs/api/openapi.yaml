@@ -2,11 +2,11 @@
 openapi: 3.1.0
 info:
   title: Atelier REST API
-  version: 0.2.0
+  version: 0.3.0
   description: 'Contrato de diseño Fase 2 (SRS 3.2 §§ 5–7; no acredita implementación). Web HTTPS mismo origen y
     APK con puente HTTP nativo. Todas las operaciones protegidas autorizan en servidor usuario activo, sesión no
     revocada, rol y objeto del local; fail-closed. Estados must_reset restringen API a /auth/me, /auth/password
-    y /auth/logout. No cookies en canal Android; no autorizar por User-Agent/Origin ausente. Cookie web + CSRF para
+    y /auth/logout. El flag de alta MFA administrativa restringe además el acceso de cuentas no inscritas a alta propia, consulta de estado, contraseña y salida. Para cuentas con factor activo los intentos de login devuelven 202 sin sesión hasta verificación válida. No cookies en canal Android; no autorizar por User-Agent/Origin ausente. Cookie web + CSRF para
     mutaciones; Origin/Referer exacto adicional (rechazar nulo/inválido; política de Referer documentada). No aceptar
     simultáneamente cookie y bearer. No aceptar peticiones bearer con Origin o Fetch Metadata identificando navegador.
     CORS no habilita orígenes arbitrarios ni flujo móvil en WebView. TTL sesión absoluta 8h, inactividad 30 min.
@@ -162,6 +162,20 @@ paths:
               username: operador.demo
               password: Clave de prueba sintetica
       responses:
+        '202':
+          description: Contraseña verificada; requiere segundo factor. No cookie de sesión, bearer ni acceso privado.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaChallenge'
         '200':
           description: Operación completada.
           headers:
@@ -246,6 +260,20 @@ paths:
               username: operador.demo
               password: Clave de prueba sintetica
       responses:
+        '202':
+          description: Contraseña verificada; requiere segundo factor. No cookie de sesión, bearer ni acceso privado.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaChallenge'
         '200':
           description: Operación completada.
           headers:
@@ -1519,6 +1547,11 @@ paths:
       - RS-06
       x-reject-unknown-query: true
       parameters:
+      - name: model_id
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/UUIDv4'
       - name: sku
         in: query
         required: false
@@ -3474,6 +3507,7 @@ paths:
                 retained: '0.00'
                 incidents_by_unit:
                 - unit_id: 22222222-2222-4222-8222-222222222222
+                  sku: AT-01-M
                   rate: '0.0000'
                 next_cursor: null
         '400':
@@ -3686,8 +3720,958 @@ paths:
           $ref: '#/components/responses/E500'
         '503':
           $ref: '#/components/responses/E503'
+  /auth/login/verify:
+    post:
+      operationId: webVerifyMfa
+      summary: Completar acceso web
+      description: Desafío del primer paso y código. Mismo contexto preautenticado, sin sesión hasta completar. Cookie de sesión
+        sólo en éxito.
+      tags:
+      - Acceso
+      security:
+      - preAuthCookie: []
+        csrfHeader: []
+      x-roles:
+      - publico
+      x-requirements:
+      - SEC-A02
+      - SEC-A03
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaVerify'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            X-Atelier-Session-Context:
+              description: Identificador no secreto de sesión web tras segundo factor.
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+            Set-Cookie:
+              description: Cookie de sesión __Host-atelier_session; Secure; HttpOnly; SameSite=Strict; Path=/; sin Domain.
+              schema:
+                type: string
+                minLength: 1
+                maxLength: 4096
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebLoginResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/android/login/verify:
+    post:
+      operationId: androidVerifyMfa
+      summary: Completar acceso Android
+      description: Desafío nativo sin cookies ni bearer. Token opaco sólo en éxito.
+      tags:
+      - Acceso
+      security: []
+      x-roles:
+      - publico
+      x-requirements:
+      - SEC-A02
+      - SEC-A03
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaVerify'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeLoginResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/mfa:
+    get:
+      operationId: getMfa
+      summary: Estado de segundo factor
+      description: Estado de la cuenta propia, nunca secretos.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A01
+      - SEC-A03
+      - SEC-A04
+      - SEC-A05
+      x-reject-unknown-query: true
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaStatus'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/mfa/enroll:
+    post:
+      operationId: enrollMfa
+      summary: Iniciar alta TOTP
+      description: Contraseña actual, secreto temporal cifrado, QR se genera localmente.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A01
+      - SEC-A03
+      - SEC-A04
+      - SEC-A05
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaEnroll'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaEnrollment'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/mfa/confirm:
+    post:
+      operationId: confirmMfa
+      summary: Confirmar alta TOTP
+      description: Sólo sesión de inicio de alta y código válido; códigos de recuperación visibles una vez.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A01
+      - SEC-A03
+      - SEC-A04
+      - SEC-A05
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaConfirm'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaRecoveryResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/mfa/disable:
+    post:
+      operationId: disableMfa
+      summary: Desactivar segundo factor
+      description: Contraseña y factor; rechazar desactivación bajo política obligatoria.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A01
+      - SEC-A03
+      - SEC-A04
+      - SEC-A05
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaManage'
+      responses:
+        '204':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/mfa/recovery-codes:
+    post:
+      operationId: renewMfaRecovery
+      summary: Renovar recuperación offline
+      description: Contraseña y factor; reemplazar códigos anteriores atómicamente.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A01
+      - SEC-A03
+      - SEC-A04
+      - SEC-A05
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaManage'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaRecoveryResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/telegram:
+    get:
+      operationId: getTelegram
+      summary: Estado del canal Telegram
+      description: Configuración del canal propio; sin identificador de chat ni token.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A06
+      - SEC-A07
+      - SEC-A08
+      x-reject-unknown-query: true
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramStatus'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/telegram/link/start:
+    post:
+      operationId: startTelegramLink
+      summary: Iniciar vínculo de Telegram
+      description: Prueba fresca manageTelegram; enlace efímero de un uso.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A06
+      - SEC-A07
+      - SEC-A08
+      x-reject-unknown-query: true
+      x-reauthentication: true
+      parameters:
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptySecurityRequest'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramLink'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/telegram/link/confirm:
+    post:
+      operationId: confirmTelegramLink
+      summary: Confirmar vínculo de Telegram
+      description: Confirmar posesión chat privado y misma sesión; no autentica una cuenta Atelier.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A06
+      - SEC-A07
+      - SEC-A08
+      x-reject-unknown-query: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramConfirm'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramStatus'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/telegram/link/remove:
+    post:
+      operationId: removeTelegramLink
+      summary: Desvincular canal Telegram
+      description: Prueba fresca manageTelegram; revoca avisos pendientes.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A06
+      - SEC-A07
+      - SEC-A08
+      x-reject-unknown-query: true
+      x-reauthentication: true
+      parameters:
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptySecurityRequest'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramStatus'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /auth/telegram/preferences:
+    patch:
+      operationId: updateTelegramPreferences
+      summary: Actualizar preferencias Telegram
+      description: Consentimiento de cuenta propia; prueba fresca manageTelegram.
+      tags:
+      - Acceso
+      security:
+      - webCookie: []
+        csrfHeader: []
+      - androidBearer: []
+      x-roles:
+      - empleado
+      - administrador
+      x-requirements:
+      - SEC-A06
+      - SEC-A07
+      - SEC-A08
+      x-reject-unknown-query: true
+      x-reauthentication: true
+      parameters:
+      - name: X-Reauth-Token
+        in: header
+        required: true
+        schema:
+          $ref: '#/components/schemas/OpaqueToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramPreferences'
+      responses:
+        '200':
+          description: Operación completada.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramStatus'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+  /telegram/webhook:
+    post:
+      operationId: telegramWebhook
+      summary: Recepción autenticada Telegram
+      description: Exclusivamente Telegram, cabecera del webhook validada; aceptar únicamente el subconjunto de evento privado
+        de vinculación. Sin acceso de sesión Atelier.
+      tags:
+      - Acceso
+      security:
+      - telegramWebhookSecret: []
+      x-roles:
+      - publico
+      x-requirements:
+      - SEC-A06
+      - SEC-A08
+      x-reject-unknown-query: true
+      responses:
+        '200':
+          description: Update reconocido o ignorado sin revelar estado de cuenta.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Request-ID:
+              schema:
+                $ref: '#/components/schemas/UUIDv4'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramWebhookResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '413':
+          $ref: '#/components/responses/E413'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Update de Telegram; los campos del proveedor ajenos a la vinculación se ignoran. El servidor comprueba
+                tipo, identidad de chat privado y formato del mensaje.
 components:
   schemas:
+    MfaCode:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: >
+        Código TOTP de seis cifras o recuperación de 32 caracteres hexadecimales
+        agrupables en 4x8 con guiones. Se acepta texto acotado en el DTO para
+        contabilizar pruebas inválidas. Nunca registrar.
+    MfaChallenge:
+      type: object
+      additionalProperties: false
+      properties:
+        mfa_required:
+          type: boolean
+          const: true
+        challenge:
+          $ref: '#/components/schemas/OpaqueToken'
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+      required:
+      - mfa_required
+      - challenge
+      - expires_at
+    MfaVerify:
+      type: object
+      additionalProperties: false
+      properties:
+        challenge:
+          $ref: '#/components/schemas/OpaqueToken'
+        code:
+          $ref: '#/components/schemas/MfaCode'
+      required:
+      - challenge
+      - code
+    MfaStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        available: &id001
+          type: boolean
+        enabled: *id001
+        required: *id001
+        remaining_recovery_codes:
+          type: integer
+          minimum: 0
+          maximum: 8
+      required:
+      - available
+      - enabled
+      - required
+      - remaining_recovery_codes
+    MfaEnroll:
+      type: object
+      additionalProperties: false
+      properties:
+        current_password:
+          $ref: '#/components/schemas/Password'
+      required:
+      - current_password
+    MfaEnrollment:
+      type: object
+      additionalProperties: false
+      properties:
+        secret:
+          type: string
+          pattern: ^[A-Z2-7]{16,128}$
+        otpauth_uri:
+          type: string
+          pattern: ^otpauth://totp/
+          maxLength: 1024
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+      required:
+      - secret
+      - otpauth_uri
+      - expires_at
+    MfaConfirm:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/MfaCode'
+          description: Sólo se acepta TOTP inicial de seis dígitos como prueba.
+      required:
+      - code
+    MfaManage:
+      type: object
+      additionalProperties: false
+      properties:
+        current_password:
+          $ref: '#/components/schemas/Password'
+        code:
+          $ref: '#/components/schemas/MfaCode'
+      required:
+      - current_password
+      - code
+    MfaRecoveryResult:
+      type: object
+      additionalProperties: false
+      properties:
+        recovery_codes:
+          type: array
+          minItems: 8
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-F0-9]{8}(?:-[A-F0-9]{8}){3}$
+      required:
+      - recovery_codes
+    TelegramPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        login: *id001
+        suspicious: *id001
+        password: *id001
+        two_factor: *id001
+      required:
+      - login
+      - suspicious
+      - password
+      - two_factor
+    TelegramStatus:
+      type: object
+      additionalProperties: false
+      properties:
+        available: *id001
+        linked: *id001
+        pending: *id001
+        preferences:
+          $ref: '#/components/schemas/TelegramPreferences'
+      required:
+      - available
+      - linked
+      - pending
+      - preferences
+    TelegramLink:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          maxLength: 256
+          pattern: ^https://t[.]me/[A-Za-z0-9_]+[?]start=[A-Za-z0-9_-]+$
+        expires_at:
+          $ref: '#/components/schemas/Instant'
+      required:
+      - url
+      - expires_at
+    TelegramWebhookResult:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        properties: {}
+      - type: object
+        additionalProperties: false
+        properties:
+          method:
+            type: string
+            const: sendMessage
+          chat_id:
+            type: integer
+            minimum: 1
+            maximum: 4503599627370495
+          allow_paid_broadcast:
+            type: boolean
+            const: false
+          text:
+            type: string
+            maxLength: 512
+            description: Prueba exclusiva de vinculación (no es código de acceso/recuperación), devuelta sólo al webhook autenticado.
+        required: [method, chat_id, text, allow_paid_broadcast]
+    TelegramConfirm:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          pattern: ^[0-9]{8}$
+      required:
+      - code
+    EmptySecurityRequest:
+      type: object
+      additionalProperties: false
+      properties: {}
     UUIDv4:
       type: string
       format: uuid
@@ -3869,6 +4853,8 @@ components:
       - csrf_invalid
       - reauthentication_required
       - proof_failed
+      - mfa_required
+      - mfa_enrollment_required
       - password_policy
       - version_conflict
       - quote_changed
@@ -3969,6 +4955,10 @@ components:
           const: 1800
         csrf:
           $ref: '#/components/schemas/OpaqueToken'
+        mfa_enabled:
+          type: boolean
+        mfa_enrollment_required:
+          type: boolean
       required:
       - user_id
       - role
@@ -3996,6 +4986,10 @@ components:
         token_type:
           type: string
           const: Bearer
+        mfa_enabled:
+          type: boolean
+        mfa_enrollment_required:
+          type: boolean
       required:
       - user_id
       - role
@@ -4021,6 +5015,10 @@ components:
         idle_seconds:
           type: integer
           const: 1800
+        mfa_enabled:
+          type: boolean
+        mfa_enrollment_required:
+          type: boolean
       required:
       - user_id
       - username
@@ -4036,6 +5034,9 @@ components:
           $ref: '#/components/schemas/Password'
         new_password:
           $ref: '#/components/schemas/NewPassword'
+        code:
+          $ref: '#/components/schemas/MfaCode'
+          description: Obligatorio si la cuenta tiene segundo factor activo.
       required:
       - current_password
       - new_password
@@ -4047,6 +5048,9 @@ components:
           $ref: '#/components/schemas/OpaqueToken'
         new_password:
           $ref: '#/components/schemas/NewPassword'
+        code:
+          $ref: '#/components/schemas/MfaCode'
+          description: Obligatorio si la cuenta tiene segundo factor activo.
       required:
       - token
       - new_password
@@ -4065,6 +5069,7 @@ components:
       - createTariff
       - settleReturn
       - reversePayment
+      - manageTelegram
     Reauthenticate:
       type: object
       additionalProperties: false
@@ -4073,6 +5078,9 @@ components:
           $ref: '#/components/schemas/Password'
         purpose:
           $ref: '#/components/schemas/ReauthPurpose'
+        code:
+          $ref: '#/components/schemas/MfaCode'
+          description: Obligatorio si la cuenta tiene segundo factor activo.
       required:
       - current_password
       - purpose
@@ -4517,6 +5525,11 @@ components:
           $ref: '#/components/schemas/InventoryState'
         physical_state:
           $ref: '#/components/schemas/PhysicalState'
+        pricing_ready:
+          type: boolean
+          description: Existe tarifa vigente para cotizar hoy.
+        model_active:
+          type: boolean
         available:
           type: boolean
         version:
@@ -4565,6 +5578,11 @@ components:
           $ref: '#/components/schemas/InventoryState'
         physical_state:
           $ref: '#/components/schemas/PhysicalState'
+        pricing_ready:
+          type: boolean
+          description: Existe tarifa vigente para cotizar hoy.
+        model_active:
+          type: boolean
         available:
           type: boolean
         version:
@@ -4897,6 +5915,10 @@ components:
           $ref: '#/components/schemas/Version'
         customer_id:
           $ref: '#/components/schemas/UUIDv4'
+        customer_name:
+          type: string
+          maxLength: 120
+          description: Solo listado interno autenticado. Se omite en operaciones persistidas.
         pickup_date:
           $ref: '#/components/schemas/BusinessDate'
         due_date:
@@ -5449,9 +6471,12 @@ components:
       properties:
         unit_id:
           $ref: '#/components/schemas/UUIDv4'
+        sku:
+          $ref: '#/components/schemas/SKU'
         rate:
           $ref: '#/components/schemas/Rate'
       required:
+      - sku
       - unit_id
       - rate
     Dashboard:
@@ -5865,6 +6890,11 @@ components:
             request_id: 11111111-1111-4111-8111-111111111111
             fields: []
   securitySchemes:
+    telegramWebhookSecret:
+      type: apiKey
+      in: header
+      name: X-Telegram-Bot-Api-Secret-Token
+      description: Exclusivo servidor Telegram; comparado de forma constante, nunca enviado a navegador.
     webCookie:
       type: apiKey
       in: cookie

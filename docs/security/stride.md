@@ -210,3 +210,13 @@ Referencias de diseño adicionales: [OWASP Threat Modeling](https://owasp.org/ww
 5. Actualizar modelo al cambiar trust boundary, roles/estados/tarifas, transporte móvil, proveedor/regiones, almacenamiento, identidad de servicio o permitir PII real/ficheros. Revisar riesgo al cierre de cada fase y cuando aparezca un defecto. En cada cambio mantener trazabilidad requisito→amenaza→control→prueba→evidencia→CAPA/issue→revisión.
 
 **Evidencia de este documento:** la matriz es un artefacto de diseño. Validación estática de 30 combinaciones no certifica implementación. Los resultados de los ensayos SQL/API se registran por separado en sus propios archivos y se enlazan cuando existan.
+
+## Anexo de rediseño · RD01 a RD09
+
+| Superficie y riesgo | Control y prueba | Riesgo residual y responsable |
+|---|---|---|
+| Escaparate público (RD07/RD08, descartados) | Retirar entrada, componente, carrito y comprobante de la aplicación. Los datos de prueba del seed siguen en backend/scripts, no en el bundle. API conserva autorización de personal | La referencia histórica no representa funcionalidad actual. El shell PWA anterior puede persistir hasta que se actualice y se cierre la versión antigua; no hay API comercial |
+| Disponibilidad interna, acceso indebido y manipulación | Sesión y rol por petición, filtro model_id UUIDv4 parametrizado con cursor vinculado a filtros. test_catalog cubre ambos roles, anónimo, otro modelo y formato inválido | Disponibilidad y tarifa cambian. Operaciones revalida al confirmar y conserva la exclusión SQL |
+| Nombre del cliente y SKU en reportes, divulgación | Solo listado interno de tickets para el nombre, sin teléfono añadido, sin persistir nombre en el resultado de emisión. SKU en KPI exclusivo A. test_tickets, test_returns y test_auth | El personal autorizado ve información operativa de un único local. Revisar alcance si se introducen múltiples locales |
+| Paneles y desconexión, pérdida de resultado y repudio | Guardar bloquea descarte voluntario, cambio de visibilidad conserva el cierre de seguridad y se mantiene la recuperación idempotente de tickets. Pruebas redesign, session y t11-lost-response | Tras pérdida de sesión durante un alta de unidad se debe consultar SKU antes de repetir |
+| Seed, escritura accidental y elevación | Solo ejecución manual fuera de Docker, APP_ENV local, rol runtime, IP loopback, nombre exacto, sin opciones extra y comprobación de conexión. test_demo | Administrador de laboratorio debe evitar túneles y custodiar variables locales. APP_ENV y loopback por sí solos no autentican la infraestructura |

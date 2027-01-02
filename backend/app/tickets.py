@@ -439,7 +439,8 @@ async def list_tickets(request: Request, principal: User, status: State | None =
         await lock_principal(conn,principal)
         today = await current_day(conn)
         rows = await many(conn,"WITH filtered AS ("+TICKET_SELECT+""")
-          SELECT * FROM filtered WHERE (CAST(:status AS text) IS NULL OR status=:status)
+          SELECT filtered.*, (SELECT name FROM atelier.customers c WHERE c.id=filtered.customer_id) AS customer_name
+          FROM filtered WHERE (CAST(:status AS text) IS NULL OR status=:status)
           AND (CAST(:affected AS bool) IS NULL OR affected=:affected)
           AND (CAST(:first AS date) IS NULL OR due_date>=CAST(:first AS date))
           AND (CAST(:final AS date) IS NULL OR pickup_date<=CAST(:final AS date))
@@ -448,6 +449,9 @@ async def list_tickets(request: Request, principal: User, status: State | None =
           ORDER BY id LIMIT :count""",status=status,affected=affected,first=first,final=final,
           customer=UUID(customer_id) if customer_id else None,last=last,count=limit+1,today=today)
         summaries = await ticket_summaries(conn,rows[:limit],today)
+        # Sólo listado autenticado. No persistir nombres en respuestas idempotentes.
+        for summary_row, ticket_row in zip(summaries, rows[:limit], strict=True):
+            summary_row["customer_name"] = ticket_row["customer_name"]
         continuation = page(request,rows,limit,"tickets",filters,principal,lambda r:None)["next_cursor"]
     return {"items":summaries,"next_cursor":continuation}
 

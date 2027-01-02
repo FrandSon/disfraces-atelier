@@ -40,6 +40,28 @@ UPDATE atelier.sessions SET revoked_at=greatest(clock_timestamp(),created_at) WH
 UPDATE atelier.reset_tokens SET used_at=greatest(statement_timestamp(),created_at) WHERE used_at IS NULL AND expires_at>statement_timestamp();
 UPDATE atelier.reauth_tokens SET used_at=greatest(statement_timestamp(),created_at) WHERE used_at IS NULL AND expires_at>statement_timestamp();
 UPDATE atelier.preauth_nonces SET used_at=greatest(statement_timestamp(),created_at) WHERE used_at IS NULL AND expires_at>statement_timestamp();
+-- A restored snapshot can revive spent codes and revoked consent.
+-- Keep enrolled TOTP secrets encrypted, fail closed, invalidate outstanding
+-- challenges, recovery codes, incomplete enrollment and restored Telegram
+-- consent. Re-enroll notification consent and generate fresh recovery codes
+-- after testing the retained factor; never serve a restored snapshot blindly.
+DO $$
+BEGIN
+  IF to_regclass('atelier.mfa_login_challenges') IS NOT NULL THEN
+    UPDATE atelier.mfa_login_challenges SET used=true WHERE NOT used;
+    UPDATE atelier.users SET mfa_pending_secret=NULL,mfa_pending_session=NULL,
+      mfa_pending_version=NULL,mfa_pending_expires=NULL,
+      mfa_recovery_hashes='{}'::text[],version=version+1,
+      mfa_last_step=CASE WHEN mfa_secret IS NOT NULL
+        THEN greatest(mfa_last_step,floor(extract(epoch FROM clock_timestamp())/30)::bigint+1)
+        ELSE NULL END
+      WHERE mfa_secret IS NOT NULL OR mfa_pending_secret IS NOT NULL;
+  END IF;
+  IF to_regclass('atelier.telegram_links') IS NOT NULL THEN
+    DELETE FROM atelier.telegram_link_pending;
+    DELETE FROM atelier.telegram_links; -- outbox cascades; opt-in again explicitly
+  END IF;
+END $$;
 INSERT INTO atelier.audit_logs(id,action,entity_type,result,request_id,safe_details)
 VALUES (gen_random_uuid(),'recovery.restore_lab','database','success',gen_random_uuid(),'{"source":"restore_lab","sessions":"invalidated"}');
 COMMIT;

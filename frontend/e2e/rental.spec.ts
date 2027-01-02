@@ -1,3 +1,4 @@
+import {openNavigation,signOut} from './navigation';
 import {test,expect} from '@playwright/test';
 
 test('real direct rental, missing piece and deposit settlement through UI',async({page},info)=>{
@@ -8,6 +9,7 @@ test('real direct rental, missing piece and deposit settlement through UI',async
   await page.getByLabel('Usuario').fill(username!);await page.getByLabel('Contraseña',{exact:true}).fill(password!);
   await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();
   const nav=page.getByRole('navigation',{name:'Navegación principal'});
+  await openNavigation(page);
   await nav.getByRole('button',{name:'Tickets',exact:true}).click();
   await page.getByRole('button',{name:'Nuevo ticket',exact:true}).click();
   const customer=page.getByLabel('Cliente registrado');
@@ -25,6 +27,15 @@ test('real direct rental, missing piece and deposit settlement through UI',async
   await page.getByRole('button',{name:'Confirmar operación'}).click();
   await expect(page.getByRole('heading',{name:'Detalle del ticket'})).toBeVisible();
   await page.getByRole('button',{name:'Registrar devolución'}).click();
+  const requested=await page.getByLabel('Identificador del ticket').inputValue();
+  expect(requested).toMatch(/^[0-9a-f-]{36}$/);
+  // A second explicit navigation for the same rental must recover its ID,
+  // even after the operator typed a different search (no financial write).
+  await page.getByLabel('Identificador del ticket').fill('55555555-5555-4555-8555-555555555555');
+  await openNavigation(page);
+  await nav.getByRole('button',{name:'Tickets',exact:true}).click();
+  await page.getByRole('button',{name:'Registrar devolución'}).click();
+  await expect(page.getByLabel('Identificador del ticket')).toHaveValue(requested);
   await page.getByRole('button',{name:'Consultar ticket'}).click();
   await page.getByLabel('Cantidad devuelta').fill('0');
   await page.getByLabel('Condición de la pieza').selectOption('faltante');
@@ -39,5 +50,5 @@ test('real direct rental, missing piece and deposit settlement through UI',async
   await page.getByRole('button',{name:'Confirmar liquidación'}).click();
   await expect(page.getByText(/Liquidación confirmada/)).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-  await page.getByRole('button',{name:'Cerrar sesión'}).click();
+  await signOut(page);
 });

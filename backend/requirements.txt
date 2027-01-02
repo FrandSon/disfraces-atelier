@@ -21,3 +21,6 @@ argon2-cffi==25.1.0
 argon2-cffi-bindings==26.2.0
 cffi==2.1.1
 pycparser==3.12
+# MFA: implementación RFC6238 mantenida y AEAD autenticado.
+pyotp==2.12.5
+cryptography==51.0.1

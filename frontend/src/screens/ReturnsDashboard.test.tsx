@@ -56,3 +56,10 @@ test('Una recepción incierta consulta la operación antes de reenviar la misma 
  expect(call.mock.calls[2]?.[0]).toBe('/operations/'+first.idempotencyKey+'?operation=receiveReturn');
  expect(call.mock.calls[3]?.[1]).toEqual(first);
 });
+test('El tablero destaca alertas calculadas a partir de los indicadores',async()=>{
+ const call=vi.fn().mockResolvedValue({rented:4,overdue:2,laundry:1,repair:2,rental_income:'80.00',retained:'0.00',incidents_by_unit:[],next_cursor:null});
+ render(<DashboardScreen api={api(call)} role={administrator}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Consultar indicadores'}));
+ expect(await screen.findByText(/2 alquileres vencidos/)).toBeTruthy();
+ expect(screen.getByText(/3 unidades en mantenimiento/)).toBeTruthy();
+});

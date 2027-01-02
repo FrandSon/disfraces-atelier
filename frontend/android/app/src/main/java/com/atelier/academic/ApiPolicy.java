@@ -46,7 +46,7 @@ final class ApiPolicy {
         return new Route(m, path, "", false, idem, reauth, required);
     }
 
-    // Login tiene método dedicado, no está en la lista del transporte genérico.
+    // Login y verificación MFA tienen métodos dedicados, no están en el transporte genérico.
     // No incluir /auth/login, /auth/reset ni /auth/csrf (solo navegador).
     private static final Route[] ROUTES = {
         new Route("GET", "/health", "", true, false, null, false),
@@ -55,6 +55,16 @@ final class ApiPolicy {
         write("POST", "/auth/logout", false, null, false),
         write("POST", "/auth/password", false, null, false),
         write("POST", "/auth/reauthenticate", false, null, false),
+        get("/auth/mfa", ""),
+        write("POST", "/auth/mfa/enroll", false, null, false),
+        write("POST", "/auth/mfa/confirm", false, null, false),
+        write("POST", "/auth/mfa/disable", false, null, false),
+        write("POST", "/auth/mfa/recovery-codes", false, null, false),
+        get("/auth/telegram", ""),
+        write("POST", "/auth/telegram/link/start", false, "manageTelegram", true),
+        write("POST", "/auth/telegram/link/confirm", false, null, false),
+        write("POST", "/auth/telegram/link/remove", false, "manageTelegram", true),
+        write("PATCH", "/auth/telegram/preferences", false, "manageTelegram", true),
         get("/users", "active,cursor,limit"),
         write("POST", "/users", false, "createUser", true),
         write("PATCH", "/users/{id}", false, "updateUser", true),
@@ -66,7 +76,7 @@ final class ApiPolicy {
         get("/models", "category,cursor,limit"),
         write("POST", "/models", false, null, false),
         write("PATCH", "/models/{id}", false, "updateModel", true),
-        get("/units", "sku,size,category,state,from,to,cursor,limit"),
+        get("/units", "model_id,sku,size,category,state,from,to,cursor,limit"),
         write("POST", "/units", false, "createUnit", false),
         get("/units/{id}", ""),
         write("PATCH", "/units/{id}", false, "updateUnit", false),

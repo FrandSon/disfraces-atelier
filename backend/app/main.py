@@ -13,6 +13,7 @@ from .database import DatabaseHealth
 from .auth import AuthService, router as auth_router
 from .input_limits import BodyLimitMiddleware, safe_validation_fields
 from .settings import Settings
+from .telegram_security import TelegramService, router as telegram_router
 from .web import WebBuild
 
 logger = logging.getLogger(__name__)
@@ -43,7 +44,9 @@ SAFE_DETAILS = {
         "session_reset_required": "Debe cambiar su contraseña.",
         "csrf_invalid": "La protección de sesión ha cambiado.",
         "reauthentication_required": "Debe volver a autenticarse.",
-        "proof_failed": "No se pudo confirmar la contraseña actual.",
+        "proof_failed": "No se pudo confirmar la identidad.",
+        "mfa_required": "Introduce un segundo factor válido.",
+        "mfa_enrollment_required": "Debes mantener la autenticación de dos factores activa.",
     },
     422: {"password_policy": "La contraseña nueva no cumple las reglas indicadas."},
     409: {
@@ -79,11 +82,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         stopped = asyncio.Event()
         batch = app.state.auth.suppressed_batch
         flush_task = asyncio.create_task(batch.run(database.engine, stopped))
+        channel = app.state.telegram
+        telegram_task = asyncio.create_task(channel.run(stopped))
+        registration_task = asyncio.create_task(channel.register_configured_webhook(config.app_origin))
         try:
             yield
         finally:
             stopped.set()
             try:
+                # Await the bounded network worker; registration is optional.
+                registration_task.cancel()
+                await asyncio.gather(telegram_task, registration_task, return_exceptions=True)
                 await flush_task
                 await batch.flush(database.engine)
             finally:
@@ -97,6 +106,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.database = database
     app.state.settings = config
     app.state.auth = AuthService(config, database.engine)
+    app.state.telegram = TelegramService.from_env(
+        app.state.auth.secret if app.state.auth.enabled else "", database.engine
+    )
 
     async def audit_rejection(request: Request, action: str, reason_code: str):
         # Denial has already been determined. Keep evidence separate from a
@@ -127,6 +139,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # No incluir objeto de excepción, parámetros SQL ni URI/credenciales.
             logger.error("request_failed request_id=%s", request.state.request_id)
             response = error_response(request, 500)
+        # Business transaction has completed. Wake after commit so a worker
+        # cannot miss a newly queued event while it was still uncommitted.
+        if getattr(request.state, "telegram_queued", False):
+            app.state.telegram.wake()
         if response.status_code == 413 and request.url.path.startswith("/api/"):
             await audit_rejection(request, "api.payload_denied", "payload_too_large")
         response.headers["X-Request-ID"] = request.state.request_id
@@ -170,6 +186,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth_router)
+    from .mfa_routes import router as mfa_router
+    app.include_router(mfa_router)
+    app.include_router(telegram_router)
 
     from .catalog import router as catalog_router
     from .returns import router as returns_router

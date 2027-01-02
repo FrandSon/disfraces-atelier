@@ -1,7 +1,9 @@
+import {Filters} from './Filters';
+import {DateField} from './DateInput';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {ApiError,type ApiClient,type Role} from '../api';
 import './Tickets.css';
-import {businessToday,dollars as money,businessDateLabel} from './catalogShared';
+import {availability,businessToday,dollars as money,businessDateLabel} from './catalogShared';
 import {CustomerFields,customerPayload,customerIntent,postCustomer,recoverCustomer,customerUncertain,type CustomerIntent} from './CustomerFields';
 
 export type TicketEntryContext={unitId:string;sku:string;modelId:string;size:string;pickupDate?:string;dueDate?:string};
@@ -12,11 +14,11 @@ type Condition='bueno'|'manchado'|'danado'|'faltante';
 type Operation='createTicket'|'cancelTicket'|'deliverTicket'|'extendTicket'|'reassignUnit';
 type Page<T>={items:T[];next_cursor:string|null};
 type Customer={id:string;name:string;masked_phone:string};
-type Unit={id:string;sku:string;size:string;model_id:string;state:string;physical_state:string;available:boolean;version:number};
+type Unit={id:string;sku:string;size:string;model_id:string;state:string;physical_state:string;available:boolean;pricing_ready?:boolean;model_active?:boolean;version:number};
 type Component={id:string;name:string;expected_qty:number;condition:Condition;replacement_cost:string;active:boolean};
 type UnitDetail=Unit&{components:Component[]};
 type TicketUnit={unit_id:string;price:string;deposit:string;tariff_version_id:string};
-type Ticket={id:string;status:State;version:number;customer_id:string;pickup_date:string;due_date:string;units:TicketUnit[];
+type Ticket={id:string;status:State;version:number;customer_id:string;customer_name?:string;pickup_date:string;due_date:string;units:TicketUnit[];
   total:string;advance:string;balance:string;deposit:string;overdue:boolean;affected:boolean;affected_reasons:string[]};
 type Term={id:string;component_id:string;unit_id:string;name:string;expected_qty:number;replacement_cost:string};
 type Piece={id:string;component_id:string;unit_id:string;name:string;delivered_qty:number;condition_out:Condition;replacement_cost:string};
@@ -29,11 +31,11 @@ type Intent={key:string;operation:Operation;path:string;body:Record<string,unkno
 type Confirmation={intent:Intent;title:string;summary:string};
 type Problem={message:string;fields:string[]};
 
-const stateText:Record<State,string>={reservado:'Reservado',alquilado:'Alquilado',en_inspeccion:'En inspección',liquidado:'Liquidado',cancelado:'Cancelado',expirado:'Vencido sin retiro'};
+const stateText:Record<State,string>={reservado:'Reservado',alquilado:'Alquilado',en_inspeccion:'En inspección',liquidado:'Liquidado',cancelado:'Cancelado',expirado:'Expirado'};
 const conditionText:Record<Condition,string>={bueno:'Bueno',manchado:'Manchado',danado:'Dañado',faltante:'Faltante'};
 const affectedText:Record<string,string>={overdue_previous_rental:'Alquiler anterior vencido',pending_inspection:'Pendiente de inspección',unsuitable_physical_state:'Condición física no apta'};
 const paymentText:Record<string,string>={advance:'Anticipo',rent:'Alquiler',deposit_received:'Garantía recibida',deposit_retained:'Garantía retenida',deposit_refunded:'Garantía devuelta',reversal:'Compensación'};
-const labels:Record<string,string>={customer_id:'Cliente',unit_ids:'Unidades',pickup_date:'Fecha de retiro',due_date:'Fecha límite',components:'Piezas',payment_reference:'Referencia del recibo',version:'Versión del ticket',new_due:'Nueva fecha límite',consent_note:'Consentimiento',reason:'Motivo',old_unit_id:'Unidad anterior',new_unit_id:'Unidad de reemplazo',phone:'Teléfono',name:'Nombre',email:'Correo'};
+const labels:Record<string,string>={filterTo:"Período hasta",customer_id:'Cliente',unit_ids:'Unidades',pickup_date:'Fecha de retiro',due_date:'Fecha límite',components:'Piezas',payment_reference:'Referencia del recibo',version:'Versión del ticket',new_due:'Nueva fecha límite',consent_note:'Consentimiento',reason:'Motivo',old_unit_id:'Unidad anterior',new_unit_id:'Unidad de reemplazo',phone:'Teléfono',name:'Nombre',email:'Correo'};
 const receiptPattern='[A-Za-z0-9][A-Za-z0-9._\\/\\-]{0,63}';
 const positive=(value:string)=>value!=='0.00';
 function sumMoney(a:string,b:string){
@@ -73,10 +75,15 @@ function idempotencyKey(){
 function isDateRange(start:string,end:string){
   return !!start&&!!end&&end>=start&&Date.parse(end)-Date.parse(start)<=365*86400000;
 }
+import {useDialogBackdrop,useDialogHistory} from './dialogBackdrop';
 function ConfirmationDialog({confirmation,onCancel,onConfirm}:{confirmation:Confirmation;onCancel:()=>void;onConfirm:()=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const focus=useRef<HTMLHeadingElement>(null);
   const title=useId();
+  const backdrop=useDialogBackdrop(dialog,cancel);
+  const releaseHistory=useDialogHistory(dialog,true,cancel);
+  function cancel(){releaseHistory();onCancel()}
+  function confirm(){releaseHistory();onConfirm()}
   useEffect(()=>{
     const before=document.activeElement;
     const node=dialog.current;
@@ -84,11 +91,11 @@ function ConfirmationDialog({confirmation,onCancel,onConfirm}:{confirmation:Conf
     focus.current?.focus();
     return ()=>{if(node?.open&&typeof node.close==='function')node.close();if(before instanceof HTMLElement&&before.isConnected)before.focus()};
   },[]);
-  return <dialog className="ticket-dialog" ref={dialog} aria-labelledby={title} onCancel={e=>{e.preventDefault();onCancel()}}>
+  return <dialog className="ticket-dialog" {...backdrop} ref={dialog} aria-labelledby={title} onCancel={e=>{e.preventDefault();cancel()}}>
     <h2 ref={focus} tabIndex={-1} id={title}>{confirmation.title}</h2>
     <p>{confirmation.summary}</p><p>Comprueba la referencia y el importe antes de confirmar. El servidor vuelve a validar los datos.</p>
-    <div className="actions"><button type="button" className="ticket-secondary" onClick={onCancel}>Volver a revisar</button>
-      <button type="button" onClick={onConfirm}>Confirmar operación</button></div>
+    <div className="actions"><button type="button" className="ticket-secondary" onClick={cancel}>Volver a revisar</button>
+      <button type="button" onClick={confirm}>Confirmar operación</button></div>
   </dialog>;
 }
 
@@ -127,6 +134,7 @@ function deliveryValues(terms:Term[],values:Record<string,Delivery>){
 
 export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest,onReturn}:{api:ApiClient;role:Role;initialUnitId?:string;entryContext?:TicketEntryContext;detailRequest?:{ticketId:string};onReturn?:(ticketId:string)=>void}){
   const initialEntry=useRef(entryContext);
+  const initialDetail=useRef(detailRequest);
   const seenEntry=useRef(entryContext);
   const [entryRequest,setEntryRequest]=useState<TicketEntryContext|null>(null);
   const seenDetail=useRef<{ticketId:string}|undefined>(undefined);
@@ -168,7 +176,20 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
   const [recoveryOptions,setRecoveryOptions]=useState<Unit[]>([]);
   const [recoveryCursor,setRecoveryCursor]=useState<string|null>(null);
   const [conflictRecovery,setConflictRecovery]=useState(false);
-  const [appliedTicketFilters,setAppliedTicketFilters]=useState({status:'' as State|'',affectedOnly:false});
+  const blankRange={from:'',to:'',customerId:''};
+  const [range,setRange]=useState(blankRange);
+  const [filterClients,setFilterClients]=useState<Customer[]>([]);
+  const [moreClients,setMoreClients]=useState<string|null>(null);
+  const [appliedTicketFilters,setAppliedTicketFilters]=useState({...blankRange,status:'' as State|'',affectedOnly:false});
+  function customerPage(cursor?:string|null){
+    return api.request<Page<Customer>>(query('/customers',{cursor,limit:'50'}));
+  }
+  async function selectClients(cursor?:string){
+    const result=await customerPage(cursor);
+    setFilterClients(previous=>cursor?[...previous,...result.items]:result.items);
+    setMoreClients(result.next_cursor);
+    if(!result.items.length&&!cursor)setMessage('Todavía no hay clientes registrados.');
+  }
   const [appliedUnitSearch,setAppliedUnitSearch]=useState('');
   const [quoted,setQuoted]=useState<Quote|null>(null);
   const [terms,setTerms]=useState<Term[]>([]);
@@ -209,14 +230,16 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     busyRef.current=true;setBusy(true);setError(null);setMessage('');
     try{await fn()}catch(e){setError(problem(e))}finally{busyRef.current=false;setBusy(false)}
   }
-  async function list(cursor?:string|null){
-    const filters=cursor?appliedTicketFilters:{status:statusFilter,affectedOnly};
-    const data=await api.request<Page<Ticket>>(query('/tickets',{status:filters.status,affected:filters.affectedOnly?'true':undefined,cursor,limit:'25'}));
+  async function list(cursor?:string|null,filters=appliedTicketFilters){
+    if(filters.from&&filters.to&&filters.to<filters.from){
+      setError({message:'El final del período debe ser igual o posterior al inicio.',fields:['filterTo']});return;
+    }
+    const data=await api.request<Page<Ticket>>(query('/tickets',{status:filters.status,from:filters.from,to:filters.to,customer_id:filters.customerId,affected:filters.affectedOnly?'true':undefined,cursor,limit:'25'}));
     if(!cursor)setAppliedTicketFilters(filters);
     setTickets(before=>cursor?[...before,...data.items]:data.items);setNext(data.next_cursor);
   }
   async function loadCustomers(cursor?:string|null){
-    const data=await api.request<Page<Customer>>(query('/customers',{cursor,limit:'50'}));
+    const data=await customerPage(cursor);
     setCustomers(before=>cursor?[...before,...data.items]:data.items);setCustomerCursor(data.next_cursor);
   }
   async function loadUnits(cursor?:string|null){
@@ -236,13 +259,13 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
   }
   useEffect(()=>{
     let alive=true;
-    if(pending)return;
+    if(pending||initialDetail.current)return;
     if(initialUnitId){
       setView('new');setSelected([initialUnitId]);setQuoted(null);setTerms([]);setPieces({});setReceipt('');
     }
     setBusy(true);busyRef.current=true;
     const fromInventory=Boolean(initialUnitId||initialEntry.current);
-    const request=fromInventory?api.request<Page<Customer>>('/customers?limit=50'):api.request<Page<Ticket>>('/tickets?limit=25');
+    const request=fromInventory?customerPage():api.request<Page<Ticket>>('/tickets?limit=25');
     void request.then(data=>{
       if(!alive)return;
       if(fromInventory){setCustomers(data.items as Customer[]);setCustomerCursor(data.next_cursor)}
@@ -549,26 +572,37 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
     {view==='list'&&<>
       <div className="actions"><button type="button" onClick={newTicket} disabled={locked||!editing}>Nuevo ticket</button>
         <button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>list())}>Actualizar tickets</button></div>
-      <form className="ticket-form" onSubmit={e=>{e.preventDefault();void task(()=>list())}}>
+      <Filters label="Filtros de tickets"><form className="ticket-form" onSubmit={e=>{e.preventDefault();void task(()=>list(null,{...range,status:statusFilter,affectedOnly}))}}>
         <div className="grid ticket-grid"><label>Estado del ticket<select value={statusFilter} onChange={e=>setStatusFilter(e.currentTarget.value as State|'')} disabled={locked}>
           <option value="">Todos los estados</option>{Object.entries(stateText).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
+          <DateField label="Período desde" value={range.from} disabled={locked} onChange={e=>setRange({...range,from:e.target.value})}/>
+          <DateField label="Período hasta" {...invalid('filterTo')} value={range.to} disabled={locked} onChange={e=>setRange({...range,to:e.target.value})}/>
+          {filterClients.length?<label>Filtrar por cliente<select value={range.customerId} disabled={locked} onChange={e=>setRange({...range,customerId:e.target.value})}>
+            <option value="">Todos los clientes</option>{filterClients.map(c=><option key={c.id} value={c.id}>{c.name} · {c.masked_phone}</option>)}
+          </select></label>:<button type="button" className="ticket-secondary choose-client" disabled={locked} onClick={()=>void task(()=>selectClients())}>Elegir cliente</button>}
+          {moreClients&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>void task(()=>selectClients(moreClients))}>Más clientes</button>}
           <label className="ticket-check"><input type="checkbox" checked={affectedOnly} onChange={e=>setAffectedOnly(e.currentTarget.checked)} disabled={locked}/> Solo reservas afectadas</label></div>
-        <button disabled={locked}>Aplicar filtros</button>
-      </form>
-      <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}.</p>
-      {(statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
+        <div className="actions"><button disabled={locked}>Aplicar filtros</button>
+        <button className="ticket-secondary" type="button" disabled={locked} onClick={()=>{setRange(blankRange);setStatusFilter('');setAffectedOnly(false);void task(()=>list(null,{...blankRange,status:'',affectedOnly:false}))}}>Limpiar filtros de tickets</button></div>
+      </form></Filters>
+      <p role="status">Consulta aplicada: {appliedTicketFilters.status?stateText[appliedTicketFilters.status]:'Todos los estados'}{appliedTicketFilters.affectedOnly?' · Solo reservas afectadas':''}
+        {appliedTicketFilters.from&&' · Desde '+businessDateLabel(appliedTicketFilters.from)}
+        {appliedTicketFilters.to&&' · Hasta '+businessDateLabel(appliedTicketFilters.to)}
+        {appliedTicketFilters.customerId&&' · '+filterClients.find(c=>c.id===appliedTicketFilters.customerId)?.name}.</p>
+      {(range.from!==appliedTicketFilters.from||range.to!==appliedTicketFilters.to||range.customerId!==appliedTicketFilters.customerId||statusFilter!==appliedTicketFilters.status||affectedOnly!==appliedTicketFilters.affectedOnly)&&<p>Los filtros editados aún no se han aplicado a los resultados.</p>}
       {!tickets.length&&!busy?<p>No se encontraron tickets con estos criterios. Consulta otros estados o crea uno nuevo.</p>:
-        <ul className="ticket-list">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong><p>{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
-          <p>{t.pickup_date} a {t.due_date} · {t.units.length} unidad(es) · {money(t.total)}</p>
+        <ul className="ticket-list ticket-directory">{tickets.map(t=><li key={t.id}><div><strong>Ticket {t.id.slice(0,8)}</strong>{t.customer_name&&<span> · {t.customer_name}</span>}<p className="badge">{stateText[t.status]}{t.overdue?' · Atención: vencido':''}</p>
+          <p>{businessDateLabel(t.pickup_date)} a {businessDateLabel(t.due_date)} · {t.units.length} {t.units.length===1?'unidad':'unidades'}</p>
           {t.affected&&<p className="notice">Reserva afectada: {t.affected_reasons.map(r=>affectedText[r]??'Revisar disponibilidad').join('; ')}</p>}</div>
-          <button type="button" className="ticket-secondary" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
-      {next&&<button type="button" disabled={locked} onClick={()=>void task(()=>list(next))}>Cargar más tickets</button>}
+          <strong className="ticket-total"><span className="sr-only">Total del alquiler </span>{money(t.total)}</strong>
+          <button type="button" className="ticket-secondary text-action" onClick={()=>void task(()=>openDetail(t.id))} disabled={locked} aria-label={'Ver detalle del ticket '+t.id.slice(0,8)}>Ver detalle</button></li>)}</ul>}
+      {next&&<button className="ticket-secondary text-action" type="button" disabled={locked} onClick={()=>void task(()=>list(next))}>Cargar más tickets</button>}
     </>}
-    {view==='new'&&<>
-      <button type="button" className="ticket-secondary" onClick={showList} disabled={locked}>Volver a tickets</button>
+    {view==='new'&&<div className="new-ticket"><div>
+      <button type="button" className="ticket-secondary text-action" onClick={showList} disabled={locked}>Volver a tickets</button>
       <h2>1. Cliente</h2><label>Cliente registrado<select required value={customer} onChange={e=>setCustomer(e.currentTarget.value)} disabled={locked} {...invalid('customer_id')}>
         <option value="">Selecciona un cliente</option>{customers.map(c=><option value={c.id} key={c.id}>{c.name} · {c.masked_phone}</option>)}</select></label>
-      <div className="actions">{customerCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>loadCustomers(customerCursor))}>Más clientes</button>}
+      <div className="actions">{customerCursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>void task(()=>loadCustomers(customerCursor))}>Más clientes</button>}
         <button type="button" className="ticket-secondary" disabled={locked} onClick={()=>setAddCustomer(!addCustomer)}>{addCustomer?'Ocultar nuevo cliente':'Registrar cliente'}</button></div>
       {addCustomer&&<form className="ticket-form" onSubmit={addNewCustomer}><div className="grid ticket-grid">
         <CustomerFields values={{name:customerName,phone,email}} update={(field,value)=>{if(field==='name')setCustomerName(value);else if(field==='phone')setPhone(value);else setEmail(value)}} error={error?{message:error.message,fields:error.fields.map(field=>({field,code:'invalid'}))}:null} disabled={locked}/>
@@ -577,8 +611,8 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
         <h2>2. Modalidad y fechas</h2><div className="grid ticket-grid">
           <label>Modalidad<select value={mode} onChange={e=>{const m=e.currentTarget.value as Mode;setMode(m);if(m==='immediate'){const now=businessToday();setPickup(now);if(due<now)setDue(now);setUnits([]);setUnitCursor(null)}invalidateSelection()}} disabled={locked}>
             <option value="reservation">Reserva anticipada</option><option value="immediate">Alquiler directo (entregar hoy)</option></select></label>
-          <label>Fecha de retiro<input type="date" required min={businessToday()} value={pickup} disabled={locked||mode==='immediate'} onChange={e=>{setPickup(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('pickup_date')}/></label>
-          <label>Fecha límite de devolución<input type="date" required min={pickup} value={due} disabled={locked} onChange={e=>{setDue(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('due_date')}/></label></div>
+          <DateField label="Fecha de retiro" required min={businessToday()} value={pickup} disabled={locked||mode==='immediate'} onChange={e=>{setPickup(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('pickup_date')}/>
+          <DateField label="Fecha límite de devolución" required min={pickup} value={due} disabled={locked} onChange={e=>{setDue(e.currentTarget.value);setUnits([]);setUnitCursor(null);invalidateSelection()}} {...invalid('due_date')}/></div>
         <p>Ambas fechas están incluidas en el período del alquiler. Horario del negocio: Ecuador continental.</p>
         {(!isDateRange(pickup,due)||pickup<businessToday())&&<p role="status" className="notice">Las fechas del contexto ya no son válidas. Conservamos el rango seleccionado; corrige las fechas antes de cotizar.</p>}
         <h2>3. Unidades</h2>
@@ -587,14 +621,14 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <button type="button" className="ticket-secondary" disabled={locked||!selected.length} onClick={()=>{setSelected([]);setPieces({});invalidateSelection()}}>Quitar selección</button></div>
         <fieldset className="ticket-fieldset" disabled={locked} {...invalid('unit_ids')}><legend>Seleccionar unidades disponibles ({selected.length} seleccionadas)</legend>
           {!units.length&&<p>Consulta el calendario para ver las unidades. Si llegaste desde inventario, tu selección se conserva.</p>}
-          {units.map(u=><label key={u.id} className="ticket-check"><input type="checkbox" checked={selected.includes(u.id)} disabled={!u.available&&!selected.includes(u.id)} onChange={e=>{
+          {units.map(u=><label key={u.id} className="ticket-check"><input type="checkbox" checked={selected.includes(u.id)} disabled={(!u.available||u.pricing_ready===false)&&!selected.includes(u.id)} onChange={e=>{
             const checked=e.currentTarget.checked;if(checked&&selected.length===50){setError({message:'El máximo es de 50 unidades.',fields:['unit_ids']});return}
-            if(checked)setUnitInfo(before=>({...before,[u.id]:u}));else {const removed=terms.filter(t=>t.unit_id===u.id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))))}setSelected(before=>checked?[...before,u.id]:before.filter(id=>id!==u.id));invalidateSelection()}}/> {u.sku} · Talla {u.size} · {u.available?'Disponible':('No disponible: '+u.state)}</label>)}
+            if(checked)setUnitInfo(before=>({...before,[u.id]:u}));else {const removed=terms.filter(t=>t.unit_id===u.id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))))}setSelected(before=>checked?[...before,u.id]:before.filter(id=>id!==u.id));invalidateSelection()}}/> {u.sku} · Talla {u.size} · {availability(u)}</label>)}
           {!!selected.length&&<ul className="ticket-selected">{selected.map(id=><li key={id}>{unitTitle(id)}
             <button type="button" className="ticket-secondary" aria-label={'Quitar unidad '+(unitTitle(id))} onClick={()=>{setSelected(before=>before.filter(x=>x!==id));const removed=terms.filter(t=>t.unit_id===id).map(t=>t.component_id);setPieces(before=>Object.fromEntries(Object.entries(before).filter(([key])=>!removed.includes(key))));invalidateSelection()}}>Quitar</button></li>)}</ul>}
         </fieldset>
         {appliedUnitSearch&&<p>Resultado de búsqueda: {appliedUnitSearch}</p>}
-        {unitCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>void task(()=>loadUnits(unitCursor))}>Más unidades</button>}
+        {unitCursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>void task(()=>loadUnits(unitCursor))}>Más unidades</button>}
         {conflictRecovery&&selected.length>0&&<section className="notice" aria-label="Recuperación de disponibilidad">
           <h3>Reemplazos compatibles</h3><p>Elige una unidad seleccionada para consultar otras de su modelo y talla en las fechas del ticket. Conserva las demás unidades.</p>
           {selected.map(id=><button key={id} type="button" disabled={locked} className="ticket-secondary" onClick={()=>findCompatible(id)}>Buscar reemplazo de {unitTitle(id)}</button>)}
@@ -604,7 +638,14 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
         </section>}
         <button disabled={locked||!editing}>Obtener cotización</button>
       </form>
-      {quoted&&<form className="ticket-form" onSubmit={createTicket}><h2>4. Confirmar cotización</h2>
+      </div>{!quoted&&<aside className="summary draft-summary" aria-label="Resumen del borrador">
+        <h2>Resumen del ticket</h2>
+        <p>{mode==='immediate'?'Alquiler directo':'Reserva anticipada'} · {customers.find(c=>c.id===customer)?.name||'Cliente por seleccionar'}</p>
+        <p>{businessDateLabel(pickup)} a {businessDateLabel(due)}</p>
+        <h3>Unidades elegidas ({selected.length})</h3>
+        <ul>{selected.map(id=><li key={id}>{unitTitle(id)}</li>)}</ul>
+        <p>Al cotizar verás el alquiler, el anticipo y la garantía. La disponibilidad se confirma al registrar el ticket.</p>
+      </aside>}{quoted&&<form className="ticket-form summary" onSubmit={createTicket}><h2>4. Confirmar cotización</h2>
         <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(quoted.total)}</dd><dt>Anticipo</dt><dd>{money(quoted.advance)}</dd><dt>Saldo de alquiler</dt><dd>{money(quoted.balance)}</dd><dt>Garantía reembolsable</dt><dd>{money(quoted.deposit)}</dd>
           <dt><strong>A registrar ahora</strong></dt><dd><strong>{money(mode==='immediate'?sumMoney(quoted.total,quoted.deposit):quoted.advance)}</strong></dd></dl>
         <p>Válida hasta {new Date(quoted.expires_at).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil'})}. Una cotización no reserva una unidad.</p>
@@ -613,21 +654,21 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <input value={receipt} required pattern={receiptPattern} maxLength={64} onChange={e=>setReceipt(e.currentTarget.value)} disabled={locked} {...invalid('payment_reference')}/></label>}
         <button disabled={locked||!editing}>{mode==='immediate'?'Revisar alquiler directo':'Revisar reserva'}</button>
       </form>}
-    </>}
+    </div>}
     {view==='detail'&&detail&&<>
-      <div className="actions"><button type="button" className="ticket-secondary" onClick={showList} disabled={locked}>Volver a tickets</button>
+      <div className="actions"><button type="button" className="ticket-secondary text-action" onClick={showList} disabled={locked}>Volver a tickets</button>
         <button type="button" disabled={locked} onClick={()=>void task(()=>openDetail(detail.id))}>Actualizar detalle</button></div>
-      <p className="ticket-id"><strong>Identificador:</strong> {detail.id}</p>
-      <p><strong>{stateText[detail.status]}</strong>{detail.overdue?' · Vencido':''} · Versión {detail.version}</p>
+      <div className="ticket-facts"><div><h2>Ticket {detail.id.slice(0,8)}</h2><details><summary>Identificador completo</summary><p className="ticket-id">{detail.id}</p></details>
+      <p><strong>{stateText[detail.status]}</strong>{detail.overdue?' · Vencido':''}</p>
       <p>Retiro {businessDateLabel(detail.pickup_date)} · Devolución {businessDateLabel(detail.due_date)}</p>
       {detail.affected&&<p className="notice">Reserva afectada: {detail.affected_reasons.map(x=>affectedText[x]??'Revisar unidades').join('; ')}</p>}
-      <dl className="ticket-money"><dt>Alquiler</dt><dd>{money(detail.total)}</dd><dt>Anticipo</dt><dd>{money(detail.advance)}</dd><dt>Saldo</dt><dd>{money(detail.balance)}</dd><dt>Garantía</dt><dd>{money(detail.deposit)}</dd></dl>
-      <h2>Unidades y piezas</h2><ul className="ticket-list">{detail.units.map(u=><li key={u.unit_id}>{unitTitle(u.unit_id)} · {money(u.price)} · Garantía {money(u.deposit)}</li>)}</ul>
+      </div><dl className="ticket-money"><dt>Alquiler</dt><dd>{money(detail.total)}</dd><dt>Anticipo</dt><dd>{money(detail.advance)}</dd><dt>Saldo</dt><dd>{money(detail.balance)}</dd><dt>Garantía</dt><dd>{money(detail.deposit)}</dd></dl>
+      </div><h2>Unidades y piezas</h2><ul className="ticket-list">{detail.units.map(u=><li key={u.unit_id}>{unitTitle(u.unit_id)} · {money(u.price)} · Garantía {money(u.deposit)}</li>)}</ul>
       {detail.components.length>0?<ul>{detail.components.map(p=><li key={p.id}>{p.name}: {p.delivered_qty} entregadas · {conditionText[p.condition_out]} · {unitTitle(p.unit_id)}</li>)}</ul>:
         detail.component_terms.length>0?<ul>{detail.component_terms.map(p=><li key={p.id}>{p.name}: {p.expected_qty} previstas · {unitTitle(p.unit_id)}</li>)}</ul>:<p>Sin piezas registradas.</p>}
       <h2>Movimientos y recibos</h2>{detail.payments.length===0?<p>No hay cobros registrados.</p>:<ul className="ticket-list">{detail.payments.map(p=>
         <li key={p.id}><span>{paymentText[p.kind]??p.kind}: {money(p.amount)} · Ref. {p.receipt_reference}</span></li>)}</ul>}
-      {detail.payments_next_cursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={morePayments}>Más movimientos</button>}
+      {detail.payments_next_cursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={morePayments}>Más movimientos</button>}
       <h2>Acciones permitidas</h2><div className="actions">
         {detail.status==='reservado'&&<><button type="button" disabled={locked||!editing||detail.pickup_date!==businessToday()} onClick={()=>chooseAction('deliverTicket')}>Registrar entrega</button>
           <button type="button" className="ticket-secondary" disabled={locked||!editing} onClick={()=>chooseAction('reassignUnit')}>Reasignar unidad</button>
@@ -647,7 +688,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
             <input required value={receipt} pattern={receiptPattern} maxLength={64} disabled={locked} onChange={e=>setReceipt(e.currentTarget.value)} {...invalid('payment_reference')}/></label>}
         </>}
         {action==='extendTicket'&&<>
-          <label>Nueva fecha límite<input type="date" required min={detail.due_date} value={newDue} onChange={e=>{setNewDue(e.currentTarget.value);setExtensionEstimate(null);setConsent(false)}} disabled={locked} {...invalid('new_due')}/></label>
+          <DateField label="Nueva fecha límite" required min={detail.due_date} value={newDue} onChange={e=>{setNewDue(e.currentTarget.value);setExtensionEstimate(null);setConsent(false)}} disabled={locked} {...invalid('new_due')}/>
           <button type="button" onClick={estimateExtension} disabled={locked}>Consultar importe de prórroga</button>
           {extensionEstimate!==null&&<p>Importe adicional según tarifa pactada: <strong>{money(extensionEstimate)}</strong>. El servidor lo recalcula al confirmar.</p>}
           <label className="ticket-check"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.currentTarget.checked)} disabled={locked||extensionEstimate===null}/> El cliente consiente la nueva fecha y el costo acordado.</label>
@@ -661,7 +702,7 @@ export function TicketsScreen({api,role,initialUnitId,entryContext,detailRequest
           <button type="button" disabled={locked} className="ticket-secondary" onClick={()=>loadAlternatives()}>Buscar reemplazos compatibles</button>
           <label>Unidad de reemplazo<select required disabled={locked} value={newUnit} onChange={e=>setNewUnit(e.currentTarget.value)} {...invalid('new_unit_id')}><option value="">Selecciona un reemplazo</option>
             {alternatives.map(u=><option key={u.id} value={u.id}>{u.sku} · {u.size}</option>)}</select></label>
-          {alternativeCursor&&<button type="button" className="ticket-secondary" disabled={locked} onClick={()=>loadAlternatives(alternativeCursor)}>Más reemplazos compatibles</button>}
+          {alternativeCursor&&<button type="button" className="ticket-secondary text-action" disabled={locked} onClick={()=>loadAlternatives(alternativeCursor)}>Más reemplazos compatibles</button>}
           {!alternatives.length&&<p>Consulta las alternativas de la misma talla y modelo. No se garantiza disponibilidad hasta confirmar.</p>}
         </>}
         {(action==='cancelTicket'||action==='reassignUnit')&&<label>Motivo de la operación<textarea value={reason} required minLength={3} maxLength={500}

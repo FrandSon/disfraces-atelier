@@ -38,4 +38,4 @@
 .atelier-secret code{display:block;padding:.5rem;background:white;border:1px solid var(--at-border);overflow-wrap:anywhere;user-select:text}
 @media(max-width:480px){.atelier-grid{grid-template-columns:1fr}.atelier-actions button{flex:1 1 auto}.atelier-selector button{flex:1 1 auto}}
 
-.atelier-screen [tabindex="-1"]:focus{outline:3px solid var(--at-ink);outline-offset:4px;border-radius:3px}
+.atelier-screen [tabindex="-1"]:focus-visible{outline:3px solid var(--at-ink);outline-offset:4px;border-radius:3px}

@@ -172,3 +172,22 @@ Al superar una fase, revisar esta matriz y `quality/verification.md` contra arte
 
 ## Incremento RC3
 Se conserva la matriz original de 53 requisitos. Ver [adenda RC3](requirements/RC3-addendum.md), [CAPA UX RC3](quality/ux-rc3.md), [ADR 0006](adr/0006-operaciones-ambiguas-y-observabilidad.md) y tickets 01–07 de `backlog/ux-revision`. Estas referencias complementan (no reemplazan) evidencia de F2–F8; RC3 requiere nuevos gates y retest físico.
+
+## Extensión de revisión 3.3
+
+Esta extensión conserva el inventario histórico. La [propuesta de producto](requirements/Atelier_SRS_3.3-redesign.md) define los recorridos y el [anexo STRIDE](security/stride.md#anexo-de-rediseño--rd01-a-rd09) describe las superficies. Cada ID de control apunta al [registro único](audits/QUALITY_FINDINGS.csv). Las capturas son de laboratorio y complementan las pruebas, sin acreditar por sí mismas la autorización.
+
+| Cambio y origen | Riesgo y control verificable | Prueba específica | Evidencia |
+|---|---|---|---|
+| RD01 · RF-01/10/11 | A · Exposición de credenciales. Borrar prueba fallida, evitar doble envío y respetar espera | App.test.tsx y test_auth.py | [Acceso](audits/evidence/acceso-390.jpg) y ST-09 |
+| RD02 · RS-04/05 | A · Revelación al volver. Enmascarar sin esperar a React, validar identidad y rol | quality.spec.ts, session.spec.ts y admin.spec.ts | [Menú](audits/evidence/menu-390.jpg) y ST-01/09 |
+| RD03 · RF-03/04/05 | A · Unidad equivocada. Modelo estable, período y cursor ligados al usuario | Catalog.test.tsx página 26, test_catalog.py compatibilidad y conflict-recovery.spec.ts | [Ficha](audits/evidence/modelo-1440.jpg) y ST-04/08 |
+| RD04 · RF-03 | A · Alta ambigua. Verificar SKU antes de repetir y retener el borrador en memoria | quality.spec.ts y redesign.spec.ts | [Alta](audits/evidence/alta-390.jpg) y ST-05 |
+| RD05 · RF-05/06 | A · Selección errónea y duplicación. Conservar filtros aplicados y reconciliar intención | Tickets.test.tsx intervalo, rental.spec.ts y t11-lost-response.spec.ts | [Detalle](audits/evidence/ticket-1440.jpg) y SP-04 |
+| RD06 · RF-07/08 | A · Divulgación y reportes inconsistentes. Restringir por rol y separar garantía de ingresos | DashboardUX.test.tsx, test_returns.py y admin.spec.ts | [Tablero](audits/evidence/tablero-1440.jpg) y SP-02 |
+| RD07 · descartado | M · Confundir ilustración con disponibilidad. Retirar acceso público; mantener RD03 autenticado | App.test.tsx y redesign.spec.ts | Evidencia histórica [Colección](audits/evidence/publico-390.jpg); SP-01 |
+| RD08 · descartado | A · Aparentar cobro/reserva. Retirar flujo, carrito y comprobante comercial | App.test.tsx, redesign.spec.ts, inspección de dist | Evidencia histórica [Comprobante](audits/evidence/comprobante-390.jpg); SP-01 |
+| RD09 · laboratorio | A · Mezclar datos. Abortar con registros ajenos, repetir sin escribir | test_demo.py y dos ejecuciones de seed_demo | [Recuentos](audits/DESIGN_QUALITY_AUDIT.md#datos-y-permisos) y ST-06 |
+
+## Ampliación controlada 2027-01-01 — seguridad de cuenta y catálogo
+Los identificadores SEC-A01–A08, UX-P01–P02 y Q-A01 complementan RF-01/02/10/11, RS-01/03/04/05/08/09/10/11/13/14/16 y RACC-01–03, sin cambiar la línea base de 53. Criterios, riesgo, seams y referencia a verificación en [contrato de cambio](requirements/20270101-seguridad-catalogo.md); evidencia por candidato en informe de revisión y CI. En este momento los estados son NE hasta obtener evidencia; no interpretar como aceptación.

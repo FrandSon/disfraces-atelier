@@ -1,0 +1,210 @@
+{
+  "1": [
+    {
+      "id": 1,
+      "label": "Frente"
+    },
+    {
+      "id": 11,
+      "label": "Espalda"
+    },
+    {
+      "id": 12,
+      "label": "Detalle del cuello"
+    },
+    {
+      "id": 13,
+      "label": "En uso"
+    },
+    {
+      "id": 101,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 201,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "2": [
+    {
+      "id": 2,
+      "label": "Frente"
+    },
+    {
+      "id": 102,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 202,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "3": [
+    {
+      "id": 3,
+      "label": "Frente"
+    },
+    {
+      "id": 103,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 203,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "4": [
+    {
+      "id": 4,
+      "label": "Frente"
+    },
+    {
+      "id": 104,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 204,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "5": [
+    {
+      "id": 5,
+      "label": "Frente"
+    },
+    {
+      "id": 105,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 205,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "6": [
+    {
+      "id": 6,
+      "label": "Frente"
+    },
+    {
+      "id": 106,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 206,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "7": [
+    {
+      "id": 7,
+      "label": "Frente"
+    },
+    {
+      "id": 107,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 207,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "8": [
+    {
+      "id": 8,
+      "label": "Frente"
+    },
+    {
+      "id": 108,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 208,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "9": [
+    {
+      "id": 9,
+      "label": "Frente"
+    },
+    {
+      "id": 109,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 209,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "10": [
+    {
+      "id": 10,
+      "label": "Frente"
+    },
+    {
+      "id": 110,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 210,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "14": [
+    {
+      "id": 14,
+      "label": "Frente"
+    },
+    {
+      "id": 114,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 214,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "15": [
+    {
+      "id": 15,
+      "label": "Frente"
+    },
+    {
+      "id": 115,
+      "label": "Detalle del frente"
+    },
+    {
+      "id": 215,
+      "label": "Vista lateral de tres cuartos"
+    }
+  ],
+  "16": [
+    {
+      "id": 16,
+      "label": "Frente"
+    },
+    {
+      "id": 216,
+      "label": "Vista lateral de tres cuartos"
+    },
+    {
+      "id": 116,
+      "label": "Detalle del frente"
+    }
+  ],
+  "17": [
+    {
+      "id": 17,
+      "label": "Frente"
+    },
+    {
+      "id": 217,
+      "label": "Vista lateral de tres cuartos"
+    },
+    {
+      "id": 117,
+      "label": "Detalle del frente"
+    }
+  ]
+}

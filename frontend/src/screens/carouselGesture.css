@@ -1,0 +1,25 @@
+/* Only the photo surface claims horizontal touch travel. Vertical page scroll,
+   pinch zoom, platform gestures and all accessible controls remain native. */
+.photo-slide[data-swipe-enabled=true]{touch-action:pan-y pinch-zoom}
+.photo-slide .photo-swipe-preview{pointer-events:none;transform:translateX(calc(var(--swipe-preview-from) + var(--swipe-offset)))}
+.photo-slide .photo-swipe-current{transform:translateX(var(--swipe-offset))}
+.photo-slide[data-swipe-direction=next]{--swipe-preview-from:100%}
+.photo-slide[data-swipe-direction=previous]{--swipe-preview-from:-100%}
+@media(prefers-reduced-motion:no-preference){
+ .photo-slide[data-swipe-settling=true] .photo-swipe-current,
+ .photo-slide[data-swipe-settling=true] .photo-swipe-preview{transition:transform var(--at-motion-fast) var(--at-motion-ease)}
+ .photo-slide[data-swipe-origin=true] .photo-outgoing:not(.photo-leaving){animation:atelier-photo-swipe-recenter var(--at-motion-fast) var(--at-motion-ease) both}
+ .photo-slide[data-swipe-origin=true] .photo-incoming{animation-name:atelier-photo-swipe-in}
+ .photo-slide[data-swipe-origin=true] .photo-leaving{animation-name:atelier-photo-swipe-out}
+}
+@keyframes atelier-photo-swipe-recenter{from{transform:translateX(var(--swipe-origin))}to{transform:translateX(0)}}
+@keyframes atelier-photo-swipe-in{from{transform:translateX(calc(var(--photo-from) + var(--swipe-origin)))}to{transform:translateX(0)}}
+@keyframes atelier-photo-swipe-out{from{transform:translateX(var(--swipe-origin))}to{transform:translateX(var(--photo-to))}}
+@media(prefers-reduced-motion:reduce){
+ .photo-slide .photo-swipe-current{transform:none!important}
+ .photo-slide .photo-swipe-preview{display:none!important}
+}
+
+/* The error note is readable over any photo and does not block the gesture
+   or the stretched model target. The actual last good image has its own alt. */
+.photo-slide .photo-load-error{position:absolute;z-index:2;inset:auto .5rem .5rem;margin:0;padding:.55rem .7rem;background:var(--at-canvas);color:var(--at-ink);border:1px solid var(--at-border);border-radius:8px;font-size:.87rem;line-height:1.35;pointer-events:none}

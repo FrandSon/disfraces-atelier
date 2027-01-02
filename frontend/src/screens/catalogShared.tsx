@@ -1,4 +1,5 @@
-import {useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
+import {PendingWrites} from './Drawer';
+import {useContext,useCallback,useEffect,useId,useRef,useState,type ReactNode} from 'react';
 import type {ApiClient,Role} from '../api';
 import type {TicketEntryContext} from './Tickets';
 import './catalog.css';
@@ -6,7 +7,7 @@ import './catalog.css';
 export type ScreenProps={api:ApiClient;role:Role;onTicket?:(context:TicketEntryContext)=>void};
 export type Page<T>={items:T[];next_cursor:string|null};
 export type Model={id:string;name:string;category:string;description:string;active:boolean;version:number};
-export type Unit={id:string;sku:string;model_id:string;size:string;state:string;physical_state:string;available:boolean;version:number};
+export type Unit={id:string;sku:string;model_id:string;size:string;state:string;physical_state:string;available:boolean;model_active?:boolean;pricing_ready?:boolean;version:number};
 export type Piece={id:string;name:string;expected_qty:number;condition:string;replacement_cost:string;active:boolean};
 export type UnitDetail=Unit&{components:Piece[]};
 export type Problem={status?:number;code?:string;fields:{field:string;code:string}[];message:string};
@@ -81,18 +82,19 @@ export function usePage<T>(api:ApiClient,path:string|null,online:boolean){
     void load();
     return()=>{sequence.current++;busy.current=false;};
   },[load]);
-  return {data,loading,error,reload:()=>load(),more:()=>data.next_cursor?load(data.next_cursor,true):Promise.resolve()};
+  return {data,loading,error,reload:load,more:()=>data.next_cursor?load(data.next_cursor,true):Promise.resolve()};
 }
 export function useMutation(){
+  const track=useContext(PendingWrites);
   const [busy,setBusy]=useState(false);const [error,setError]=useState<Problem|null>(null);const [success,setSuccess]=useState('');
   const running=useRef(false);const mounted=useRef(true);
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
   const run=async<T,>(task:()=>Promise<T>,message:string,after?:(value:T)=>void|Promise<void>)=>{
     if(running.current||!navigator.onLine)return false;
-    running.current=true;setBusy(true);setError(null);setSuccess('');
+    running.current=true;track?.(1);setBusy(true);setError(null);setSuccess('');
     try{const result=await task();if(mounted.current){setSuccess(message);await after?.(result);}return true;}
     catch(e){if(mounted.current)setError(problem(e));return false;}
-    finally{running.current=false;if(mounted.current)setBusy(false);}
+    finally{track?.(-1);running.current=false;if(mounted.current)setBusy(false);}
   };
   return {busy,error,success,run,setError,clear:()=>{setSuccess('');setError(null);}};
 }
@@ -110,17 +112,17 @@ export function Notice({error,success}:{error?:Problem|null;success?:string}){
   },[error]);
   return <>
     {error&&<div ref={summary} tabIndex={-1} className="atelier-error" role="alert">{error.message}{error.status===409&&<p>Consulta la versión actual antes de repetir o reconfirmar.</p>}</div>}
-    {success&&<p className="atelier-success" role="status">{success}</p>}
+    {success&&<p className="atelier-success feedback-with-icon" role="status"><svg className="feedback-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4 10-11" pathLength="1"/></svg><span>{success}</span></p>}
   </>;
 }
 export function Offline({online}:{online:boolean}){
   return !online?<p className="atelier-warning" role="status">Sin conexión. Los cambios y las consultas están bloqueados hasta que vuelva la conexión.</p>:null;
 }
-export function PageStatus<T>({page,online,empty='No se encontraron resultados.'}:{page:ReturnType<typeof usePage<T>>;online:boolean;empty?:string}){
+export function PageStatus<T>({page,online,more='Cargar más resultados',empty='No se encontraron resultados.'}:{page:ReturnType<typeof usePage<T>>;online:boolean;more?:string;empty?:string}){
   return <><span role="status" aria-live="polite">{page.loading?'Consultando servidor…':online&&!page.error&&!page.data.items.length?empty:''}</span>
     <Notice error={page.error}/>
     {page.error&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.reload()}>Volver a consultar</button>}
-    {page.data.next_cursor&&<button type="button" disabled={!online||page.loading} className="atelier-secondary" onClick={()=>void page.more()}>Cargar más resultados</button>}</>;
+    {page.data.next_cursor&&<button type="button" disabled={!online||page.loading} className="atelier-secondary text-action" onClick={()=>void page.more()}>{more}</button>}</>;
 }
 export type FieldAttrs={id:string;'aria-invalid'?:true;'aria-describedby'?:string};
 type NativeField=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
@@ -169,4 +171,33 @@ export function ModelPicker({models,value,onChange,error,disabled=false,onlyActi
   {models.loading&&<small role="status">Cargando modelos…</small>}
   {models.error&&<Notice error={models.error}/>}
   {models.data.next_cursor&&<button type="button" disabled={disabled||models.loading} className="atelier-secondary" onClick={()=>void models.more()}>Cargar más modelos</button>}</>;
+}
+
+export function availability(u:Pick<Unit,'available'|'state'|'model_active'|'pricing_ready'>){
+ if(u.model_active===false)return 'Modelo inactivo';
+ if(!u.available)return u.state==='disponible'?'Devuelta hoy · disponible desde mañana':states[u.state]??'Bloqueada';
+ return u.pricing_ready===false?'Sin tarifa vigente':'Disponible';
+}
+
+export function Registration({heading,label,busy,children}:{heading:string;label:string;busy:boolean;children:ReactNode}){
+  const [open,setOpen]=useState(false);
+  const id=useId();
+  return <>
+    <div className="atelier-record-top"><h2>{heading}</h2>
+      <button type="button" className={open?'secondary text-action':undefined} aria-expanded={open} aria-controls={id} disabled={busy}
+        onClick={()=>setOpen(!open)}>{open?'Ocultar formulario':label}</button>
+    </div>
+    <div id={id} hidden={!open} className="registration">{open&&children}</div>
+  </>;
+}
+
+export function useModelOptions(api:ApiClient,online:boolean,limit=100){
+  const page=usePage<Model>(api,'/models?limit='+limit,online);
+  const refresh=page.reload;
+  useEffect(()=>{
+    const update=()=>void refresh();
+    window.addEventListener('atelier:models-updated',update);
+    return ()=>window.removeEventListener('atelier:models-updated',update);
+  },[refresh]);
+  return page;
 }

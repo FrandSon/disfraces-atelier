@@ -25,11 +25,11 @@ pg_ctl -D "$work/pgdata" -l "$work/pg.log" -o "-c unix_socket_directories='' -p 
 createdb -U postgres "$PGDATABASE"
 psql -X -v ON_ERROR_STOP=1 -q -f "$root/sql/00_roles.sql"
 export MIGRATION_DATABASE_URL="postgresql://migraciones@127.0.0.1:${PGPORT}/${PGDATABASE}"
-(cd "$root/backend" && "$PYTHON" -m alembic upgrade head && "$PYTHON" -m alembic current)
+(cd "$root/backend" && "$PYTHON" -m alembic upgrade 0005_audit_observability && "$PYTHON" -m alembic current)
 # Fixture exclusivamente sintético, incluyendo términos, dinero y sesiones/tokens.
 PGUSER=app_runtime psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
-INSERT INTO atelier.users(username,password_hash,role) VALUES('restore_fixture','$argon2id$fixture-no-login','empleado') RETURNING id AS u \gset
+INSERT INTO atelier.users(username,password_hash,role,must_reset) VALUES('restore_fixture','$argon2id$fixture-no-login','empleado',false) RETURNING id AS u \gset
 INSERT INTO atelier.customers(name,phone) VALUES('Synthetic fixture','0000000000') RETURNING id AS c \gset
 INSERT INTO atelier.models(name,category) VALUES('Synthetic model','Test') RETURNING id AS m \gset
 INSERT INTO atelier.units(model_id,sku,size) VALUES(:'m','RESTORE-A','M') RETURNING id AS unit \gset
@@ -51,11 +51,41 @@ VALUES(:'u','fixture.before_backup','ticket',:'ticket','success',gen_random_uuid
 SELECT atelier.add_audit_security_counts((clock_timestamp() AT TIME ZONE 'America/Guayaquil')::date,0,3,2);
 COMMIT;
 SQL
+# Simular una base 0005 ya usada, en vez de comprobar sólo una instalación
+# nueva. Los datos y sesiones de ejemplo anteriores deben sobrevivir intactos.
+domain_before=$(PGUSER=migraciones psql -X -qAt -F '|' -c "SELECT (SELECT count(*) FROM atelier.users),(SELECT count(*) FROM atelier.models),(SELECT count(*) FROM atelier.units),(SELECT count(*) FROM atelier.customers),(SELECT count(*) FROM atelier.tickets),(SELECT count(*) FROM atelier.payments),(SELECT count(*) FROM atelier.sessions WHERE revoked_at IS NULL)")
+(cd "$root/backend" && "$PYTHON" -m alembic upgrade head && "$PYTHON" -m alembic current)
+domain_after=$(PGUSER=migraciones psql -X -qAt -F '|' -c "SELECT (SELECT count(*) FROM atelier.users),(SELECT count(*) FROM atelier.models),(SELECT count(*) FROM atelier.units),(SELECT count(*) FROM atelier.customers),(SELECT count(*) FROM atelier.tickets),(SELECT count(*) FROM atelier.payments),(SELECT count(*) FROM atelier.sessions WHERE revoked_at IS NULL)")
+[[ $domain_before = "$domain_after" ]] || backup_fail 'Migración de seguridad alteró conteos del esquema 0005'
+[[ $(PGUSER=migraciones psql -X -qAt -c "SELECT NOT must_reset AND mfa_secret IS NULL AND cardinality(mfa_recovery_hashes)=0 FROM atelier.users WHERE username='restore_fixture'") = t ]] || backup_fail 'La cuenta histórica fue bloqueada o inscrita por migración'
+printf '%s\n' 'SECURITY MIGRATION PASS: 0005 poblada a head, datos y acceso previo preservados.'
+[[ $(PGUSER=migraciones psql -X -qAt -v ON_ERROR_STOP=1 -f "$root/scripts/check-security-acl.sql") = t ]] || backup_fail 'ACL de seguridad no verificadas'
+# Nueva seguridad: datos estrictamente sintéticos con forma válida de cifrado/
+# digest (no se utilizan para autenticar; la integración MFA prueba AEAD real).
+# Comprobar que restaurar no revive códigos consumidos, retos ni consentimiento.
+source_version=$(PGUSER=migraciones psql -X -qAt -c 'SELECT version_num FROM atelier.alembic_version')
+if [[ $source_version = 0007_telegram_alerts ]]; then
+  PGUSER=migraciones psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+UPDATE atelier.users SET mfa_secret=decode(repeat('ab',60),'hex'),mfa_last_step=1,
+  mfa_recovery_hashes=ARRAY[repeat('a',64)],version=version+1 WHERE username='restore_fixture';
+UPDATE atelier.sessions SET mfa_verified=true WHERE user_id=(SELECT id FROM atelier.users WHERE username='restore_fixture');
+INSERT INTO atelier.mfa_login_challenges(user_id,client,challenge_digest,user_version,expires_at)
+  SELECT id,'android',repeat('b',64),version,now()+interval '2 minutes' FROM atelier.users WHERE username='restore_fixture';
+INSERT INTO atelier.telegram_links(user_id,bot_id,chat_id)
+  SELECT id,1,1 FROM atelier.users WHERE username='restore_fixture';
+INSERT INTO atelier.telegram_outbox(binding_id,event_type,occurred_at,available_at)
+  SELECT id,'login',now(),now() FROM atelier.telegram_links;
+INSERT INTO atelier.telegram_link_pending(user_id,session_id,nonce_digest,bot_id,expires_at)
+  SELECT user_id,id,repeat('c',64),1,now()+interval '2 minutes' FROM atelier.sessions WHERE mfa_verified;
+COMMIT;
+SQL
+fi
 # Counts pre snapshot to compare every domain/security table (audit has intentional +1 restore event).
 counts() {
   PGUSER=migraciones psql -X -qAt -F '|' -v ON_ERROR_STOP=1 <<'SQL'
 SELECT format('SELECT %L, count(*) FROM %I.%I',tablename,schemaname,tablename)
-  FROM pg_tables WHERE schemaname='atelier' AND tablename<>'audit_logs' ORDER BY tablename \gexec
+  FROM pg_tables WHERE schemaname='atelier' AND tablename NOT IN ('audit_logs','telegram_links','telegram_link_pending','telegram_outbox') ORDER BY tablename \gexec
 SQL
 }
 counts > "$work/source.counts"
@@ -145,6 +175,11 @@ positive_start=$SECONDS
 PGUSER=migraciones "$root/scripts/backup-restore-lab.sh" "$backup" "$backup.sha256" "$work/identity.txt"
 counts > "$work/target.counts"
 diff -u "$work/source.counts" "$work/target.counts" || backup_fail 'Conteos no coinciden'
+if [[ $source_version = 0007_telegram_alerts ]]; then
+  [[ $(PGUSER=migraciones psql -X -qAt -c "SELECT mfa_secret=decode(repeat('ab',60),'hex') AND mfa_last_step>=floor(extract(epoch FROM clock_timestamp())/30)::bigint AND cardinality(mfa_recovery_hashes)=0 AND mfa_pending_secret IS NULL FROM atelier.users WHERE username='restore_fixture'") = t ]] || backup_fail 'MFA restaurado de forma insegura'
+  [[ $(PGUSER=migraciones psql -X -qAt -c "SELECT NOT EXISTS(SELECT 1 FROM atelier.mfa_login_challenges WHERE NOT used) AND NOT EXISTS(SELECT 1 FROM atelier.telegram_links) AND NOT EXISTS(SELECT 1 FROM atelier.telegram_link_pending) AND NOT EXISTS(SELECT 1 FROM atelier.telegram_outbox)") = t ]] || backup_fail 'Reto/consentimiento restaurado de forma insegura'
+  printf '%s\n' 'SECURITY RESTORE PASS: factor cifrado conservado, códigos/retos invalidados, consentimiento Telegram no revivido.'
+fi
 [[ $(PGUSER=migraciones psql -X -qAt -c 'SELECT version_num FROM atelier.alembic_version') = "$source_version" ]] || backup_fail 'Versión restaurada distinta'
 [[ $(PGUSER=migraciones psql -X -qAt -c 'SELECT count(*) FROM atelier.audit_logs') = $((source_audit+1)) ]] || backup_fail 'Bitácora restaurada inesperada'
 [[ $(PGUSER=migraciones psql -X -qAt -c "SELECT NOT EXISTS(SELECT 1 FROM atelier.audit_logs WHERE action='fixture.after_backup') AND EXISTS(SELECT 1 FROM atelier.audit_logs WHERE action='recovery.restore_lab')") = t ]] || backup_fail 'Marcador RPO/restore incorrecto'

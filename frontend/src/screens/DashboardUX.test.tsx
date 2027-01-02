@@ -54,7 +54,7 @@ test('Los resultados muestran el período aplicado y no paginan bajo filtros sin
   const earlier=new Date(Date.parse(field.value)-86400000).toISOString().slice(0,10);
   fireEvent.change(field,{target:{value:earlier}});
   expect(screen.getByText(/Cambiaste los filtros/)).toBeTruthy();
-  expect((screen.getByRole('button',{name:'Cargar más unidades'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button',{name:'Ver más unidades'}) as HTMLButtonElement).disabled).toBe(true);
   expect(request).toHaveBeenCalledTimes(1);
 });
 test('Reserva afectada abre la solicitud de detalle del ticket y traduce motivo',async()=>{
@@ -101,4 +101,43 @@ test('Cursor anterior o inválido ofrece reiniciar sin borrar resultados actuale
   expect((await screen.findByRole('alert')).textContent).toContain('Consultar bitácora');
   expect(screen.getByRole('heading',{name:'Inicio de sesión · Éxito'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Cargar más eventos'})).toBeNull();
+});
+
+test('las tasas muestran cuatro unidades y permiten ampliar y contraer sin consultar de nuevo',async()=>{
+ const rows=Array.from({length:8},(_,i)=>({unit_id:String(i),sku:'AT-DEMO-'+i,rate:'0.25'}));
+ const request=vi.fn().mockResolvedValue({rented:1,overdue:0,laundry:0,repair:0,rental_income:'15.00',retained:'0.00',incidents_by_unit:rows,next_cursor:null});
+ render(<DashboardScreen role={administrator} api={api(request)}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Consultar indicadores'}));
+ await screen.findByText('Unidad AT-DEMO-0');
+ expect(screen.queryByText('Unidad AT-DEMO-4')).toBeNull();
+ const more=screen.getByRole('button',{name:'Ver más unidades'});
+ expect(more.getAttribute('aria-expanded')).toBe('false');
+ fireEvent.click(more);
+ expect(screen.getByText('Unidad AT-DEMO-7')).toBeTruthy();
+ const less=screen.getByRole('button',{name:'Ver menos unidades'});
+ expect(less.compareDocumentPosition(screen.getByText('Unidad AT-DEMO-7')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(less.getAttribute('aria-expanded')).toBe('true');
+ fireEvent.click(less);
+ expect(screen.queryByText('Unidad AT-DEMO-4')).toBeNull();
+ expect(request).toHaveBeenCalledTimes(1);
+});
+
+test('ver más del servidor conserva el cursor y la contracción conserva páginas ya cargadas',async()=>{
+ const data=(from:number,to:number,next_cursor:string|null)=>({rented:0,overdue:0,laundry:0,repair:0,rental_income:'0.00',retained:'0.00',incidents_by_unit:Array.from({length:to-from},(_,i)=>({unit_id:String(i+from),sku:'AT-'+(i+from),rate:'0.00'})),next_cursor});
+ const request=vi.fn().mockResolvedValueOnce(data(0,6,'next')).mockResolvedValueOnce(data(6,9,null));
+ render(<DashboardScreen role={administrator} api={api(request)}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Consultar indicadores'}));
+ await screen.findByText('Unidad AT-0');
+ fireEvent.click(screen.getByRole('button',{name:/^Ver más unidades$/}));
+ expect(screen.getByText('Unidad AT-5')).toBeTruthy();
+ expect(request).toHaveBeenCalledTimes(1);
+ fireEvent.click(screen.getByRole('button',{name:'Ver más unidades del servidor'}));
+ expect(await screen.findByText('Unidad AT-8')).toBeTruthy();
+ expect(request.mock.calls[1]?.[0]).toContain('cursor=next');
+ expect(screen.getByText('Unidad AT-0')).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'Ver menos unidades'}));
+ expect(screen.queryByText('Unidad AT-8')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:/^Ver más unidades$/}));
+ expect(screen.getByText('Unidad AT-8')).toBeTruthy();
+ expect(request).toHaveBeenCalledTimes(2);
 });

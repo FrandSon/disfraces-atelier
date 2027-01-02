@@ -1,0 +1,299 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atelier · Revisión de interfaz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff8ef;color:#241b20;font:16px/1.5 system-ui}
+main{margin:auto;max-width:1550px;padding:clamp(12px,3vw,42px)}
+header{color:white;background:#702040;padding:1.5rem 4vw}strong{font: bold 2rem Georgia}h1{font-size:1.45rem;margin:.5rem 0}
+p{margin:.5rem 0}select{font:inherit;border:1px solid #77616b;border-radius:8px;padding:.7rem;max-width:100%;background:#fff;color:inherit}label{display:grid;gap:.3rem;font-weight:600}
+nav,section{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center}nav{justify-content:start;margin:0 0 1rem}figure{margin:0;flex:1 1 300px;max-width:100%;min-width:0}figcaption{font-weight:650;padding:.5rem 0;color:#702040}img{display:block;width:100%;height:auto;border:1px solid #d8c9ce;border-radius:9px}a{display:block}a:focus-visible,select:focus-visible{outline:3px solid #241b20;outline-offset:3px}section.phone figure{max-width:390px}
+</style><header><strong>Atelier</strong><h1>Antes y después de la auditoría</h1><p>Laboratorio sintético · Chromium · 900 px de alto</p></header>
+<main><nav><label>Vista<select id="screen"><option value="acceso">Acceso</option><option value="activar">Activación y recuperación</option><option value="clave">Cambio de contraseña</option><option value="Administración">Personal</option><option value="cuenta">Alta de personal</option><option value="tarifas">Tarifas</option><option value="Clientes">Clientes</option><option value="alta-Clientes">Alta de cliente</option><option value="Modelos">Modelos</option><option value="alta-Modelos">Alta de modelo</option><option value="Inventario" selected>Unidades</option><option value="alta">Alta de unidad</option><option value="unidad">Detalle de unidad</option><option value="visual">Catálogo interno</option><option value="modelo">Ficha interna</option><option value="Tickets">Tickets</option><option value="nuevo">Nuevo ticket</option><option value="ticket">Detalle del ticket</option><option value="Devoluciones">Devoluciones</option><option value="inspeccion">Inspección</option><option value="tablero">Tablero</option><option value="publico">Colección pública</option><option value="epoca">Filtro de época</option><option value="ficha">Ficha pública</option><option value="carrito">Carrito</option><option value="comprobante">Comprobante simulado</option><option value="menu">Menú móvil</option></select></label><label>Ancho<select id="width"><option value="390">390 px · móvil</option><option value="1440">1440 px · escritorio</option></select></label></nav>
+<p id="info" role="status"></p><p>Abre una captura para verla a tamaño completo. Los registros y el orden pueden variar entre muestras.</p><section id="photos"></section></main>
+<script>
+const items={
+ "acceso": {
+  "390": [
+   "../evidence/redesign/acceso-390.jpg",
+   "evidence/acceso-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/acceso-1440.jpg",
+   "evidence/acceso-1440.jpg"
+  ]
+ },
+ "activar": {
+  "390": [
+   "../evidence/redesign/activar-390.jpg",
+   "evidence/activar-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/activar-1440.jpg",
+   "evidence/activar-1440.jpg"
+  ]
+ },
+ "clave": {
+  "390": [
+   "../evidence/redesign/clave-390.jpg",
+   "evidence/clave-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/clave-1440.jpg",
+   "evidence/clave-1440.jpg"
+  ]
+ },
+ "Administraci\u00f3n": {
+  "390": [
+   "../evidence/redesign/Administraci%C3%B3n-390.jpg",
+   "evidence/Administraci%C3%B3n-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/Administraci%C3%B3n-1440.jpg",
+   "evidence/Administraci%C3%B3n-1440.jpg"
+  ]
+ },
+ "cuenta": {
+  "390": [
+   null,
+   "evidence/cuenta-390.jpg"
+  ],
+  "1440": [
+   null,
+   "evidence/cuenta-1440.jpg"
+  ]
+ },
+ "tarifas": {
+  "390": [
+   "../evidence/redesign/tarifas-390.jpg",
+   "evidence/tarifas-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/tarifas-1440.jpg",
+   "evidence/tarifas-1440.jpg"
+  ]
+ },
+ "Clientes": {
+  "390": [
+   "../evidence/redesign/Clientes-390.jpg",
+   "evidence/Clientes-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/Clientes-1440.jpg",
+   "evidence/Clientes-1440.jpg"
+  ]
+ },
+ "alta-Clientes": {
+  "390": [
+   null,
+   "evidence/alta-Clientes-390.jpg"
+  ],
+  "1440": [
+   null,
+   "evidence/alta-Clientes-1440.jpg"
+  ]
+ },
+ "Modelos": {
+  "390": [
+   "../evidence/redesign/Modelos-390.jpg",
+   "evidence/Modelos-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/Modelos-1440.jpg",
+   "evidence/Modelos-1440.jpg"
+  ]
+ },
+ "alta-Modelos": {
+  "390": [
+   null,
+   "evidence/alta-Modelos-390.jpg"
+  ],
+  "1440": [
+   null,
+   "evidence/alta-Modelos-1440.jpg"
+  ]
+ },
+ "Inventario": {
+  "390": [
+   "../evidence/redesign/Inventario-390.jpg",
+   "evidence/Inventario-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/Inventario-1440.jpg",
+   "evidence/Inventario-1440.jpg"
+  ]
+ },
+ "alta": {
+  "390": [
+   "../evidence/redesign/alta-390.jpg",
+   "evidence/alta-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/alta-1440.jpg",
+   "evidence/alta-1440.jpg"
+  ]
+ },
+ "unidad": {
+  "390": [
+   "../evidence/redesign/unidad-390.jpg",
+   "evidence/unidad-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/unidad-1440.jpg",
+   "evidence/unidad-1440.jpg"
+  ]
+ },
+ "visual": {
+  "390": [
+   "../evidence/redesign/visual-390.jpg",
+   "evidence/visual-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/visual-1440.jpg",
+   "evidence/visual-1440.jpg"
+  ]
+ },
+ "modelo": {
+  "390": [
+   "../evidence/redesign/modelo-390.jpg",
+   "evidence/modelo-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/modelo-1440.jpg",
+   "evidence/modelo-1440.jpg"
+  ]
+ },
+ "Tickets": {
+  "390": [
+   "../evidence/redesign/Tickets-390.jpg",
+   "evidence/Tickets-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/Tickets-1440.jpg",
+   "evidence/Tickets-1440.jpg"
+  ]
+ },
+ "nuevo": {
+  "390": [
+   "../evidence/redesign/nuevo-390.jpg",
+   "evidence/nuevo-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/nuevo-1440.jpg",
+   "evidence/nuevo-1440.jpg"
+  ]
+ },
+ "ticket": {
+  "390": [
+   "../evidence/redesign/ticket-390.jpg",
+   "evidence/ticket-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/ticket-1440.jpg",
+   "evidence/ticket-1440.jpg"
+  ]
+ },
+ "Devoluciones": {
+  "390": [
+   "../evidence/redesign/Devoluciones-390.jpg",
+   "evidence/Devoluciones-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/Devoluciones-1440.jpg",
+   "evidence/Devoluciones-1440.jpg"
+  ]
+ },
+ "inspeccion": {
+  "390": [
+   "../evidence/redesign/inspeccion-390.jpg",
+   "evidence/inspeccion-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/inspeccion-1440.jpg",
+   "evidence/inspeccion-1440.jpg"
+  ]
+ },
+ "tablero": {
+  "390": [
+   "../evidence/redesign/tablero-390.jpg",
+   "evidence/tablero-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/tablero-1440.jpg",
+   "evidence/tablero-1440.jpg"
+  ]
+ },
+ "publico": {
+  "390": [
+   "../evidence/redesign/publico-390.jpg",
+   "evidence/publico-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/publico-1440.jpg",
+   "evidence/publico-1440.jpg"
+  ]
+ },
+ "epoca": {
+  "390": [
+   "../evidence/redesign/epoca-390.jpg",
+   "evidence/epoca-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/epoca-1440.jpg",
+   "evidence/epoca-1440.jpg"
+  ]
+ },
+ "ficha": {
+  "390": [
+   "../evidence/redesign/ficha-390.jpg",
+   "evidence/ficha-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/ficha-1440.jpg",
+   "evidence/ficha-1440.jpg"
+  ]
+ },
+ "carrito": {
+  "390": [
+   "../evidence/redesign/carrito-390.jpg",
+   "evidence/carrito-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/carrito-1440.jpg",
+   "evidence/carrito-1440.jpg"
+  ]
+ },
+ "comprobante": {
+  "390": [
+   "../evidence/redesign/comprobante-390.jpg",
+   "evidence/comprobante-390.jpg"
+  ],
+  "1440": [
+   "../evidence/redesign/comprobante-1440.jpg",
+   "evidence/comprobante-1440.jpg"
+  ]
+ },
+ "menu": {
+  "390": [
+   null,
+   "evidence/menu-390.jpg"
+  ]
+ }
+},screenSelect=document.querySelector('#screen'),widthSelect=document.querySelector('#width'),photos=document.querySelector('#photos');
+function render(){
+ const choices=items[screenSelect.value];
+ widthSelect.disabled=!choices['1440'];
+ if(widthSelect.disabled)widthSelect.value='390';
+ const [before,after]=choices[widthSelect.value];
+ const name=screenSelect.selectedOptions[0].textContent;
+ document.querySelector('#info').textContent=name+(before?' · Comparación con 015feaa':' · Estado adicional documentado en la revisión');
+ photos.className=widthSelect.value==='390'?'phone':'';
+ photos.replaceChildren();
+ for(const [src,title] of [[before,'Antes · 015feaa'],[after,'Después · revisión']]){
+  if(!src)continue;
+  const fig=document.createElement('figure'),caption=document.createElement('figcaption'),img=document.createElement('img'),link=document.createElement('a');
+  caption.textContent=title;img.alt=name+' · '+title;img.src=src;link.href=src;link.target='_blank';link.rel='noopener';
+  if(src.startsWith('data:')){link.addEventListener('click',event=>{event.preventDefault();const popup=window.open('about:blank','_blank');if(popup){popup.opener=null;popup.document.title=img.alt;popup.document.body.append(img.cloneNode())}})}
+  link.append(img);fig.append(caption,link);photos.append(fig);
+ }
+}
+screenSelect.onchange=widthSelect.onchange=render;render();
+</script></html>

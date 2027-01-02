@@ -31,6 +31,34 @@ public class ApiPolicyTest {
         assertFalse(ApiPolicy.validPurpose("external"));
     }
 
+    @Test public void mfaAndTelegramKeepDedicatedPublicTransportAndProtectedAccountRoutes() {
+        assertNull(ApiPolicy.find("POST","/api/v1/auth/android/login/verify"));
+        assertNull(ApiPolicy.find("POST","/api/v1/auth/login/verify"));
+        assertNull(ApiPolicy.find("POST","/api/v1/telegram/webhook"));
+        for (String path : new String[]{"/auth/mfa", "/auth/telegram"}) {
+            assertFalse(ApiPolicy.find("GET", ApiPolicy.BASE + path).publicRoute);
+            assertNull(ApiPolicy.find("GET", ApiPolicy.BASE + path + "?code=012345"));
+        }
+        for (String path : new String[]{"/auth/mfa/enroll","/auth/mfa/confirm","/auth/mfa/disable",
+                "/auth/mfa/recovery-codes","/auth/telegram/link/confirm"}) {
+            ApiPolicy.Route route = ApiPolicy.find("POST",ApiPolicy.BASE + path);
+            assertNotNull(route);
+            assertFalse(route.publicRoute);
+            assertFalse(route.reauthRequired);
+        }
+        for (String path : new String[]{"/auth/telegram/link/start","/auth/telegram/link/remove"}) {
+            ApiPolicy.Route route = ApiPolicy.find("POST", ApiPolicy.BASE + path);
+            assertTrue(route.reauthRequired);
+            assertEquals("manageTelegram",route.reauthPurpose);
+            assertFalse(route.publicRoute);
+        }
+        ApiPolicy.Route preferences = ApiPolicy.find("PATCH",ApiPolicy.BASE + "/auth/telegram/preferences");
+        assertTrue(preferences.reauthRequired);
+        assertEquals("manageTelegram",preferences.reauthPurpose);
+        assertTrue(ApiPolicy.validPurpose("manageTelegram"));
+        assertNull(ApiPolicy.find("PUT",ApiPolicy.BASE + "/auth/telegram/preferences"));
+    }
+
     @Test public void rejectArbitraryPathsAndMethods() {
         assertNull(ApiPolicy.find("GET","https://other.example/api/v1/health"));
         assertNull(ApiPolicy.find("GET","//other.example/api/v1/health"));
@@ -43,6 +71,7 @@ public class ApiPolicyTest {
     }
 
     @Test public void allowOnlyDeclaredUniqueQueryKeys() {
+        assertNotNull(ApiPolicy.find("GET","/api/v1/units?model_id=13f27a11-436a-4f69-b548-f4da41bdbf71"));
         assertNotNull(ApiPolicy.find("GET","/api/v1/units?size=M&category=Danza%20moderna&limit=25"));
         assertNull(ApiPolicy.find("GET","/api/v1/units?limit=1&limit=2"));
         assertNull(ApiPolicy.find("GET","/api/v1/units?unknown=1"));

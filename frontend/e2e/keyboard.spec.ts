@@ -29,7 +29,9 @@ test('keyboard-only reservation, delivery and settlement on desktop',async({page
   await enter(page,page.getByLabel('Usuario'),username!);
   await enter(page,page.getByLabel('Contraseña',{exact:true}),password!);
   await activate(page,page.getByRole('button',{name:'Iniciar sesión',exact:true}));
+  await activate(page,page.getByRole('group',{name:'Apartados del catálogo'}).getByRole('button',{name:'Inventario',exact:true}));
   await expect(page.getByRole('list',{name:'Unidades del inventario'})).toBeVisible();
+  await activate(page,page.getByRole('button',{name:'Menú principal'}));
   await activate(page,page.getByRole('navigation').getByRole('button',{name:'Tickets',exact:true}));
   await activate(page,page.getByRole('button',{name:'Nuevo ticket',exact:true}));
   const customer=page.getByLabel('Cliente registrado');

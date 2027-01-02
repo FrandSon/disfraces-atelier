@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 test('health reached through real HTTP, keyboard and responsive layout',async({page})=>{
   const response=await page.goto('/');
   expect(response?.status()).toBe(200);
+  await expect(page.getByLabel("Usuario")).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link',{name:'Saltar al contenido'})).toBeFocused();
   await page.keyboard.press('Tab');

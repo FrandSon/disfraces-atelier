@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from .security import (Passwords, TOKEN_PATTERN, digest, key_digest, password_policy,
                        preauth_cookie, preauth_csrf, preauth_nonce, token)
 from .settings import Settings
+from .mfa import decode_key, consume_factor, MFAUnavailable
 from .audit_observability import SuppressedBatch, safely_increment
 
 router = APIRouter(prefix="/api/v1")
@@ -31,12 +32,13 @@ PRE_COOKIE = "__Host-atelier_pre_auth"
 ROLE = Literal["empleado", "administrador"]
 PURPOSE = Literal["createUser", "updateUser", "unlockUser", "resetUser",
                   "updateModel", "createUnit", "updateUnit", "createComponent",
-                  "updateComponent", "createTariff", "settleReturn", "reversePayment"]
+                  "updateComponent", "createTariff", "settleReturn", "reversePayment", "manageTelegram"]
 USERNAME = Annotated[str, StringConstraints(min_length=3, max_length=64,
                                             pattern=r"^[a-z0-9][a-z0-9._-]{2,63}$")]
 PASSWORD = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 NEW_PASSWORD = Annotated[str, StringConstraints(min_length=12, max_length=128)]
 OPAQUE = Annotated[str, StringConstraints(min_length=43,max_length=128,pattern=r"^[A-Za-z0-9_-]+$")]
+FACTOR_CODE = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 REASON = Annotated[str, StringConstraints(min_length=3, max_length=500)]
 CURSOR = Annotated[str, StringConstraints(min_length=1, max_length=512,
                                          pattern=r"^[A-Za-z0-9_-]+$")]
@@ -51,19 +53,27 @@ class Login(DTO):
     password: PASSWORD
 
 
+class LoginVerification(DTO):
+    challenge: OPAQUE
+    code: FACTOR_CODE
+
+
 class ChangePassword(DTO):
     current_password: PASSWORD
     new_password: NEW_PASSWORD
+    code: FACTOR_CODE | None = None
 
 
 class ResetPassword(DTO):
     token: OPAQUE
     new_password: NEW_PASSWORD
+    code: FACTOR_CODE | None = None
 
 
 class Reauthenticate(DTO):
     current_password: PASSWORD
     purpose: PURPOSE
+    code: FACTOR_CODE | None = None
 
 
 class CreateUser(DTO):
@@ -100,6 +110,8 @@ class Principal:
     must_reset: bool
     expires_at: datetime
     version: int
+    mfa_enabled: bool = False
+    mfa_enrollment_required: bool = False
 
 
 def fail(status: int, code: str | None = None, *, retry: int | None = None):
@@ -129,8 +141,33 @@ async def audit(conn: AsyncConnection, request: Request, *, action: str,
                 safe_details: dict | None = None, budget_reserved: bool = False,
                 suppressed_count: int = 0):
     """Proyección mínima y presupuesto fijo solo para denegaciones no autenticadas."""
+    # Outbox into the same transaction, separate from the anonymous audit
+    # budget. Only a complete login / committed security event qualifies.
+    # Never send data over the network here. Actor of admin reset is not recipient.
+    channel = getattr(request.app.state, "telegram", None)
+    event = None
+    recipient = actor_id
+    if result == "success":
+        event = {
+            "auth.login_success": "login",
+            "auth.password_changed": "password_changed",
+            "auth.reset_success": "password_changed",
+            "auth.mfa_enabled": "mfa_enabled",
+            "auth.mfa_disabled": "mfa_disabled",
+            "users.reset": "password_reset_requested",
+        }.get(action)
+        if action == "users.reset":
+            recipient = entity_id
+    elif action == "auth.login_locked" and (safe_details or {}).get("reason_code") == "account_limit":
+        event = "suspicious"
+    if channel is not None and event is not None and recipient is not None:
+        queued = await channel.enqueue(conn, recipient, event)
+        # A successful login also drains authorized offline-CLI events even
+        # when this account opted out of login notifications.
+        if queued or (event == "login" and channel.available):
+            request.state.telegram_queued = True
     anonymous_denial = result != "success" and (
-        actor_id is None or action in {"auth.login_failed", "auth.login_locked", "auth.reset_failed"}
+        actor_id is None or action in {"auth.login_failed", "auth.login_locked", "auth.reset_failed", "auth.mfa_failed"}
     )
     if anonymous_denial and not budget_reserved:
         reservation = request.app.state.auth.reserve_anonymous_audit(in_transaction=True)
@@ -196,10 +233,12 @@ class AuthService:
         self.engine = engine
         self.origin = _origin_of(settings.app_origin)
         self.secret = settings.auth_secret or ""
+        self.mfa_key = decode_key(settings.mfa_key) if settings.mfa_key != settings.auth_secret else None
         self.enabled = (engine is not None and len(self.secret.encode("utf-8")) >= 32
                         and self.origin is not None
                         and settings.app_origin == self.origin
-                        and (not settings.production or self.origin.startswith("https://")))
+                        and (not settings.production or self.origin.startswith("https://"))
+                        and (not settings.mfa_require_admin or self.mfa_key is not None))
         self.passwords = Passwords() if self.enabled else None
         self._anonymous_budget = AnonymousAuditBudget()
         self.suppressed_batch = SuppressedBatch()
@@ -400,32 +439,38 @@ async def consume_preauth(conn, nonce_id: UUID | None):
 
 
 async def user_by_id(conn, user_id: UUID, *, lock: bool = False):
-    sql = """SELECT id,username,password_hash,role,active,must_reset,version
+    sql = """SELECT id,username,password_hash,role,active,must_reset,version,
+                    mfa_secret IS NOT NULL AS mfa_enabled
              FROM atelier.users WHERE id=:id"""
     return await one(conn, sql + (" FOR UPDATE" if lock else ""), id=user_id)
 
 
 async def _session_row(conn, session_id: UUID):
     return await one(conn, """
-        SELECT id,user_id,client,csrf_hash,last_seen,expires_at,revoked_at
+        SELECT id,user_id,client,csrf_hash,last_seen,expires_at,revoked_at,mfa_verified
         FROM atelier.sessions WHERE id=:id FOR UPDATE
     """, id=session_id)
 
 
 def _valid_session(user, sess, now: datetime) -> bool:
     return bool(user and user["active"] and sess and sess["revoked_at"] is None
-                and sess["expires_at"] > now and sess["last_seen"] > now - timedelta(minutes=30))
+                and sess["expires_at"] > now and sess["last_seen"] > now - timedelta(minutes=30)
+                and (not user["mfa_enabled"] or sess["mfa_verified"]))
 
 
-async def lock_principal(conn, principal: Principal, *, allow_reset: bool = False):
+async def lock_principal(conn, principal: Principal, *, allow_reset: bool = False,
+                         allow_mfa_enrollment: bool = False):
     user = await user_by_id(conn, principal.user_id, lock=True)
     sess = await _session_row(conn, principal.session_id)
     now = await db_now(conn)
     if (not _valid_session(user,sess,now) or user["role"] != principal.role
-        or sess["client"] != principal.client or sess["user_id"] != principal.user_id):
+        or sess["client"] != principal.client or sess["user_id"] != principal.user_id
+        or user["mfa_enabled"] != principal.mfa_enabled):
         fail(401)
     if user["must_reset"] and not allow_reset:
         fail(403, "session_reset_required")
+    if principal.mfa_enrollment_required and not allow_mfa_enrollment:
+        fail(403, "mfa_enrollment_required")
     return user, sess, now
 
 
@@ -446,7 +491,8 @@ def credential(request: Request) -> tuple[str, str]:
     return "web", cookie
 
 
-async def authenticate(request: Request, *, allow_reset: bool = False) -> Principal:
+async def authenticate(request: Request, *, allow_reset: bool = False,
+                       allow_mfa_enrollment: bool = False) -> Principal:
     auth = service(request)
     client, raw = credential(request)
     failure = None
@@ -465,6 +511,8 @@ async def authenticate(request: Request, *, allow_reset: bool = False) -> Princi
             failure=(401,"session_changed")
         elif user["must_reset"] and not allow_reset:
             failure=(403,"session_reset_required")
+        elif auth.settings.mfa_require_admin and user["role"]=="administrador" and not user["mfa_enabled"] and not allow_mfa_enrollment:
+            failure=(403,"mfa_enrollment_required")
         elif client == "web" and request.method not in {"GET","HEAD","OPTIONS"}:
             try:
                 auth.web_origin(request, mutation=True)
@@ -478,7 +526,8 @@ async def authenticate(request: Request, *, allow_reset: bool = False) -> Princi
             await conn.execute(text("UPDATE atelier.sessions SET last_seen=GREATEST(last_seen,:now) WHERE id=:id"),
                                {"now":now,"id":sess["id"]})
             principal=Principal(user["id"],sess["id"],user["role"],client,user["username"],
-                                user["must_reset"],sess["expires_at"],user["version"])
+                                user["must_reset"],sess["expires_at"],user["version"],user["mfa_enabled"],
+                                auth.settings.mfa_require_admin and user["role"]=="administrador" and not user["mfa_enabled"])
     if failure:
         fail(failure[0],failure[1])
     assert principal is not None
@@ -487,8 +536,10 @@ async def authenticate(request: Request, *, allow_reset: bool = False) -> Princi
 
 
 async def require_user(request: Request) -> Principal:
-    allowed = request.url.path in {"/api/v1/auth/me","/api/v1/auth/password","/api/v1/auth/logout"}
-    return await authenticate(request, allow_reset=allowed)
+    path=request.url.path
+    allowed = path in {"/api/v1/auth/me","/api/v1/auth/password","/api/v1/auth/logout"}
+    enrollment = allowed or path in {"/api/v1/auth/mfa","/api/v1/auth/mfa/enroll","/api/v1/auth/mfa/confirm"}
+    return await authenticate(request, allow_reset=allowed, allow_mfa_enrollment=enrollment)
 
 
 async def require_admin(request: Request, principal: Principal = Depends(require_user)) -> Principal:
@@ -511,7 +562,8 @@ async def consume_reauth(conn: AsyncConnection, request: Request, principal: Pri
         UPDATE atelier.reauth_tokens SET used_at=clock_timestamp()
         WHERE session_id=:session AND digest=:digest AND purpose=:purpose
           AND used_at IS NULL AND expires_at>clock_timestamp()
-    """), {"session":principal.session_id,"digest":digest(provided),"purpose":purpose})
+          AND (NOT :enrolled OR mfa_verified)
+    """), {"enrolled":principal.mfa_enabled,"session":principal.session_id,"digest":digest(provided),"purpose":purpose})
     if result.rowcount != 1:
         fail(403,"reauthentication_required")
 
@@ -541,8 +593,13 @@ def utc(value: datetime) -> str:
 
 
 def _identity(principal: Principal):
-    return {"user_id":principal.user_id,"role":principal.role,"must_reset":principal.must_reset,
-            "expires_at":utc(principal.expires_at),"idle_seconds":1800}
+    result = {"user_id":principal.user_id,"role":principal.role,"must_reset":principal.must_reset,
+              "expires_at":utc(principal.expires_at),"idle_seconds":1800}
+    if principal.mfa_enabled:
+        result["mfa_enabled"] = True
+    if principal.mfa_enrollment_required:
+        result["mfa_enrollment_required"] = True
+    return result
 
 
 async def audit_public_denial(request: Request, *, client: str):
@@ -569,7 +626,7 @@ async def csrf_impl(request: Request, response: Response):
         fail(401,"session_changed")
     if existing:
         try:
-            principal=await authenticate(request,allow_reset=True)
+            principal=await authenticate(request,allow_reset=True,allow_mfa_enrollment=True)
         except HTTPException as exc:
             if exc.status_code != 401 or single_header(request,"x-atelier-session-context") is not None:
                 raise
@@ -577,7 +634,7 @@ async def csrf_impl(request: Request, response: Response):
         else:
             raw=token()
             async with auth.ready().begin() as conn:
-                await lock_principal(conn,principal,allow_reset=True)
+                await lock_principal(conn,principal,allow_reset=True,allow_mfa_enrollment=True)
                 await conn.execute(text("UPDATE atelier.sessions SET csrf_hash=:d WHERE id=:id"),
                                    {"d":digest(raw),"id":principal.session_id})
             clear_cookie(response,PRE_COOKIE)
@@ -620,22 +677,84 @@ async def csrf(request: Request,response: Response):
         raise
 
 
+async def verified_factor(conn, auth: AuthService, request: Request, user, code: str | None,
+                          now: datetime, *, missing_status: int = 403) -> bool:
+    """Asignar sólo tras password/token válido. Consumo y efecto comparten tx."""
+    if not user["mfa_enabled"]:
+        return True
+    if code is None:
+        fail(missing_status, "mfa_required")
+    try:
+        method = await consume_factor(conn, auth.mfa_key, user["id"], code, now)
+    except MFAUnavailable:
+        fail(503)
+    if method == "recovery":
+        await audit(conn,request,action="auth.mfa_recovery_used",actor_id=user["id"])
+    return method is not None
+
+
+def lock_reason(limits: list[Limit], threshold: int = 5) -> str:
+    return "account_limit" if any(item.scope=="account" and item.attempts+1>=threshold for item in limits) else "ip_limit"
+
+
+async def factor_failure(conn, request: Request, user, limits, now, *, client: str) -> int:
+    wait = await record_failure(conn,limits,now)
+    await audit(conn,request,action="auth.mfa_failed",actor_id=user["id"],result="failure",
+                safe_details={"client":client,"reason_code":"factor_invalid"})
+    if wait:
+        await audit(conn,request,action="auth.login_locked",actor_id=user["id"],result="denied",
+                    safe_details={"client":client,"reason_code":lock_reason(limits)})
+    return wait
+
+
+async def issue_session(conn, auth, request, user, nonce_id, client, *, mfa_verified=False):
+    raw=token()
+    csrf_raw=token() if client=="web" else None
+    if client=="web":
+        prior=cookie_value(request,SESSION_COOKIE)
+        if prior and TOKEN_PATTERN.fullmatch(prior):
+            await conn.execute(text("""UPDATE atelier.sessions SET revoked_at=GREATEST(clock_timestamp(),created_at)
+                WHERE token_hash=:d AND user_id=:u AND revoked_at IS NULL AND client='web'"""),
+                {"d":digest(prior),"u":user["id"]})
+    sess=await one(conn,"""INSERT INTO atelier.sessions(user_id,token_hash,client,csrf_hash,expires_at,mfa_verified)
+        VALUES (:u,:t,CAST(:client AS atelier.client_type),:c,now()+interval '8 hours',:verified)
+        RETURNING id,expires_at""",u=user["id"],t=digest(raw),client=client,c=digest(csrf_raw) if csrf_raw else None,
+        verified=mfa_verified)
+    await consume_preauth(conn,nonce_id)
+    await clear_account_limit(conn,auth,user["username"])
+    await audit(conn,request,action="auth.login_success",actor_id=user["id"],safe_details={"client":client})
+    principal=Principal(user["id"],sess["id"],user["role"],client,user["username"],
+                        user["must_reset"],sess["expires_at"],user["version"],user["mfa_enabled"],
+                        auth.settings.mfa_require_admin and user["role"]=="administrador" and not user["mfa_enabled"])
+    return principal,raw,csrf_raw
+
+
+def session_response(response, client, principal, raw, csrf_raw):
+    result=_identity(principal)
+    if client=="web":
+        set_secret_cookie(response,SESSION_COOKIE,raw,8*3600)
+        response.headers["X-Atelier-Session-Context"]=str(principal.session_id)
+        clear_cookie(response,PRE_COOKIE)
+        return {**result,"csrf":csrf_raw}
+    return {**result,"access_token":raw,"token_type":"Bearer"}
+
+
 async def login_impl(request: Request,response: Response,body: Login,client: str):
     auth=service(request)
     if client=="android":
         native_only(request,authorization_allowed=False)
     wait=0
     denied=False
-    raw=None
-    csrf_raw=None
-    principal=None
+    issued=None
+    pending=None
     nonce_digest=verified_preauth_digest(auth,request) if client=="web" else None
     async with auth.ready().begin() as conn:
         nonce_id=await lock_preauth(conn,nonce_digest) if nonce_digest else None
         limits,now=await lock_limits(conn,auth,request,body.username)
         wait=retry_seconds(limits,now)
         if not wait:
-            user=await one(conn,"""SELECT id,username,password_hash,role,active,must_reset,version
+            user=await one(conn,"""SELECT id,username,password_hash,role,active,must_reset,version,
+                                          mfa_secret IS NOT NULL AS mfa_enabled
                                    FROM atelier.users WHERE username=:username FOR UPDATE""",
                            username=body.username)
             valid=await auth.passwords.verify(user["password_hash"] if user else None,body.password)
@@ -646,36 +765,93 @@ async def login_impl(request: Request,response: Response,body: Login,client: str
                             result="failure",safe_details={"client":client})
                 if wait:
                     await audit(conn,request,action="auth.login_locked",actor_id=user["id"] if user else None,
-                                result="denied",safe_details={"client":client})
+                                result="denied",safe_details={"client":client,"reason_code":lock_reason(limits)})
+            elif user["mfa_enabled"]:
+                if auth.mfa_key is None:
+                    fail(503)
+                challenge=token()
+                # Solo digest; no sesión, no csrf de sesión y no borrar límites
+                # hasta completar segundo factor. Reemitir no permite resetear intentos.
+                row=await one(conn,"""INSERT INTO atelier.mfa_login_challenges
+                    (user_id,client,challenge_digest,preauth_digest,user_version,expires_at,used)
+                    VALUES (:u,CAST(:client AS atelier.client_type),:d,:pre,:v,clock_timestamp()+interval '5 minutes',false)
+                    ON CONFLICT(user_id,client) DO UPDATE SET challenge_digest=EXCLUDED.challenge_digest,
+                      preauth_digest=EXCLUDED.preauth_digest,user_version=EXCLUDED.user_version,
+                      expires_at=EXCLUDED.expires_at,used=false
+                    RETURNING expires_at""",u=user["id"],client=client,d=digest(challenge),
+                    pre=nonce_digest,v=user["version"])
+                pending={"mfa_required":True,"challenge":challenge,"expires_at":utc(row["expires_at"])}
             else:
-                await clear_account_limit(conn,auth,user["username"])
-                raw=token()
-                csrf_raw=token() if client=="web" else None
-                # Una credencial de cookie anterior no se reutiliza. Revocar solo si pertenece al usuario autenticado.
-                if client=="web":
-                    prior=cookie_value(request,SESSION_COOKIE)
-                    if prior and TOKEN_PATTERN.fullmatch(prior):
-                        await conn.execute(text("""UPDATE atelier.sessions SET revoked_at=GREATEST(clock_timestamp(),created_at)
-                            WHERE token_hash=:d AND user_id=:u AND revoked_at IS NULL AND client='web'"""),
-                            {"d":digest(prior),"u":user["id"]})
-                sess=await one(conn,"""INSERT INTO atelier.sessions(user_id,token_hash,client,csrf_hash,expires_at)
-                    VALUES (:u,:t,CAST(:client AS atelier.client_type),:c,now()+interval '8 hours')
-                    RETURNING id,expires_at""",u=user["id"],t=digest(raw),client=client,c=digest(csrf_raw) if csrf_raw else None)
-                await consume_preauth(conn,nonce_id)
-                await audit(conn,request,action="auth.login_success",actor_id=user["id"],safe_details={"client":client})
-                principal=Principal(user["id"],sess["id"],user["role"],client,user["username"],
-                                    user["must_reset"],sess["expires_at"],user["version"])
+                issued=await issue_session(conn,auth,request,user,nonce_id,client)
     if wait:
         fail(429,retry=wait)
-    if denied or principal is None or raw is None:
+    if pending is not None:
+        response.status_code=202
+        return pending
+    if denied or issued is None:
         fail(401)
-    result=_identity(principal)
-    if client=="web":
-        set_secret_cookie(response,SESSION_COOKIE,raw,8*3600)
-        response.headers["X-Atelier-Session-Context"]=str(principal.session_id)
-        clear_cookie(response,PRE_COOKIE)
-        return {**result,"csrf":csrf_raw}
-    return {**result,"access_token":raw,"token_type":"Bearer"}
+    return session_response(response,client,*issued)
+
+
+async def login_verify_impl(request: Request,response: Response,body: LoginVerification,client: str):
+    auth=service(request)
+    if client=="android":
+        native_only(request,authorization_allowed=False)
+    if not TOKEN_PATTERN.fullmatch(body.challenge):
+        fail(401)
+    nonce_digest=verified_preauth_digest(auth,request) if client=="web" else None
+    wait=0
+    issued=None
+    async with auth.ready().begin() as conn:
+        nonce_id=await lock_preauth(conn,nonce_digest) if nonce_digest else None
+        ref=await one(conn,"""SELECT u.id,u.username FROM atelier.mfa_login_challenges c
+            JOIN atelier.users u ON u.id=c.user_id
+            WHERE c.challenge_digest=:d AND c.client=:client AND NOT c.used
+              AND c.expires_at>clock_timestamp()
+              AND c.preauth_digest IS NOT DISTINCT FROM CAST(:pre AS text)""",
+            d=digest(body.challenge),client=client,pre=nonce_digest)
+        limits,now=await lock_limits(conn,auth,request,ref["username"] if ref else None)
+        wait=retry_seconds(limits,now)
+        if not wait:
+            user=await user_by_id(conn,ref["id"],lock=True) if ref else None
+            challenge=await one(conn,"""SELECT id,user_version FROM atelier.mfa_login_challenges
+                WHERE challenge_digest=:d AND client=:client AND NOT used AND expires_at>clock_timestamp()
+                    AND preauth_digest IS NOT DISTINCT FROM CAST(:pre AS text)
+                FOR UPDATE""",d=digest(body.challenge),client=client,pre=nonce_digest) if user else None
+            if not user or not user["active"] or not user["mfa_enabled"] or not challenge or user["version"]!=challenge["user_version"]:
+                wait=await record_failure(conn,limits,now)
+                await audit(conn,request,action="auth.mfa_failed",result="failure",safe_details={"client":client})
+            elif not await verified_factor(conn,auth,request,user,body.code,await db_now(conn)):
+                wait=await factor_failure(conn,request,user,limits,now,client=client)
+            else:
+                await conn.execute(text("UPDATE atelier.mfa_login_challenges SET used=true WHERE id=:id"),
+                                   {"id":challenge["id"]})
+                issued=await issue_session(conn,auth,request,user,nonce_id,client,mfa_verified=True)
+    if wait:
+        fail(429,retry=wait)
+    if issued is None:
+        fail(401)
+    return session_response(response,client,*issued)
+
+
+@router.post("/auth/login/verify")
+async def web_login_verify(request: Request,response: Response,body: LoginVerification):
+    try:
+        return await login_verify_impl(request,response,body,"web")
+    except HTTPException as exc:
+        if exc.status_code==403:
+            await audit_public_denial(request,client="web")
+        raise
+
+
+@router.post("/auth/android/login/verify")
+async def android_login_verify(request: Request,response: Response,body: LoginVerification):
+    try:
+        return await login_verify_impl(request,response,body,"android")
+    except HTTPException as exc:
+        if exc.status_code==403:
+            await audit_public_denial(request,client="android")
+        raise
 
 
 @router.post("/auth/login")
@@ -707,7 +883,7 @@ async def me(principal: Principal=Depends(require_user)):
 async def logout(request: Request,principal: Principal=Depends(require_user)):
     auth=service(request)
     async with auth.ready().begin() as conn:
-        await lock_principal(conn,principal,allow_reset=True)
+        await lock_principal(conn,principal,allow_reset=True,allow_mfa_enrollment=True)
         await conn.execute(text("UPDATE atelier.sessions SET revoked_at=GREATEST(clock_timestamp(),created_at) WHERE id=:id"),
                            {"id":principal.session_id})
         await audit(conn,request,action="auth.logout",actor_id=principal.user_id,
@@ -729,13 +905,16 @@ async def change_password(request: Request,body: ChangePassword,principal: Princ
         limits,now=await lock_limits(conn,auth,request,principal.username)
         wait=retry_seconds(limits,now)
         if not wait:
-            user,_,_=await lock_principal(conn,principal,allow_reset=True)
+            user,_,_=await lock_principal(conn,principal,allow_reset=True,allow_mfa_enrollment=True)
             if not await auth.passwords.verify(user["password_hash"],body.current_password):
                 denied=True
                 wait=await record_failure(conn,limits,now)
                 await audit(conn,request,action="auth.password_failed",actor_id=principal.user_id,result="failure")
             elif not password_policy(principal.username,body.new_password) or hmac.compare_digest(body.current_password.encode(),body.new_password.encode()):
                 policy_invalid=True
+            elif not await verified_factor(conn,auth,request,user,body.code,await db_now(conn)):
+                denied=True
+                wait=await factor_failure(conn,request,user,limits,now,client=principal.client)
             else:
                 encoded=await auth.passwords.hash_password(body.new_password)
                 await conn.execute(text("""UPDATE atelier.users SET password_hash=:p,must_reset=false,version=version+1
@@ -773,17 +952,25 @@ async def reset_impl(request: Request,body: ResetPassword,client: str):
             ref=await one(conn,"SELECT user_id FROM atelier.reset_tokens WHERE digest=:d",d=digest(body.token))
             target=await user_by_id(conn,ref["user_id"]) if ref else None
             if target:
-                await lock_bucket(conn,"account",key_digest(auth.secret,"account",target["username"]))
+                account_limit,now=await lock_bucket(conn,"account",key_digest(auth.secret,"account",target["username"]))
+                if target["mfa_enabled"]:
+                    limits.append(account_limit)
+                    wait=retry_seconds(limits,now)
             user=await user_by_id(conn,ref["user_id"],lock=True) if ref else None
             reset_row=await one(conn,"""SELECT id,used_at,expires_at FROM atelier.reset_tokens
                 WHERE digest=:d FOR UPDATE""",d=digest(body.token)) if ref else None
             now=await db_now(conn)
-            if not user or not user["active"] or not reset_row or reset_row["used_at"] is not None or reset_row["expires_at"]<=now:
+            if wait:
+                pass
+            elif not user or not user["active"] or not reset_row or reset_row["used_at"] is not None or reset_row["expires_at"]<=now:
                 denied=True
                 wait=await record_failure(conn,limits,now)
                 await audit(conn,request,action="auth.reset_failed",result="failure",safe_details={"client":client})
             elif not password_policy(user["username"],body.new_password):
                 invalid_policy=True
+            elif not await verified_factor(conn,auth,request,user,body.code,await db_now(conn)):
+                denied=True
+                wait=await factor_failure(conn,request,user,limits,now,client=client)
             else:
                 encoded=await auth.passwords.hash_password(body.new_password)
                 await conn.execute(text("""UPDATE atelier.users SET password_hash=:p,must_reset=false,version=version+1
@@ -842,11 +1029,14 @@ async def reauthenticate(request: Request,body: Reauthenticate,principal: Princi
                 denied=True
                 wait=await record_failure(conn,limits,now)
                 await audit(conn,request,action="auth.reauth_failed",actor_id=principal.user_id,result="failure")
+            elif not await verified_factor(conn,auth,request,user,body.code,await db_now(conn)):
+                denied=True
+                wait=await factor_failure(conn,request,user,limits,now,client=principal.client)
             else:
                 raw=token()
-                row=await one(conn,"""INSERT INTO atelier.reauth_tokens(session_id,digest,purpose,expires_at)
-                    VALUES (:s,:d,:p,now()+interval '5 minutes') RETURNING expires_at""",
-                    s=principal.session_id,d=digest(raw),p=body.purpose)
+                row=await one(conn,"""INSERT INTO atelier.reauth_tokens(session_id,digest,purpose,expires_at,mfa_verified)
+                    VALUES (:s,:d,:p,now()+interval '5 minutes',:verified) RETURNING expires_at""",
+                    s=principal.session_id,d=digest(raw),p=body.purpose,verified=user["mfa_enabled"])
                 expiry=row["expires_at"]
                 await clear_account_limit(conn,auth,principal.username)
                 await audit(conn,request,action="auth.reauth_success",actor_id=principal.user_id,
