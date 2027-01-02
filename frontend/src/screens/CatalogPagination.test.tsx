@@ -1,4 +1,4 @@
-import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {CatalogScreen} from './Catalog';
 import type {ApiClient,Role} from '../api';
@@ -33,6 +33,44 @@ it('muestra sólo cinco modelos, navega por números y flechas y lleva el foco a
  fireEvent.click(pagination().getByRole('button',{name:'Página anterior'}));
  expect(names()[0]).toBe('Ver modelo Modelo 6');
  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('en escritorio muestra dos páginas de seis y conserva el modelo enfocado al pasar a móvil',async()=>{
+ const media={matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()};
+ vi.stubGlobal('matchMedia',(query:string)=>query.includes('min-width')?media:{matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()});
+ const request=vi.fn(async(path:string)=>({items:path.startsWith('/models')?fixture:[],next_cursor:null}));
+ render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
+ await screen.findByRole('button',{name:'Ver modelo Modelo 1'});
+ expect(names()).toEqual(['Ver modelo Modelo 1','Ver modelo Modelo 2','Ver modelo Modelo 3','Ver modelo Modelo 4','Ver modelo Modelo 5','Ver modelo Modelo 6']);
+ fireEvent.click(pagination().getByRole('button',{name:'Página 2'}));
+ expect(names()).toEqual(['Ver modelo Modelo 7','Ver modelo Modelo 8','Ver modelo Modelo 9','Ver modelo Modelo 10','Ver modelo Modelo 11','Ver modelo Modelo 12']);
+ expect(pagination().getByRole('button',{name:'Página siguiente'}).matches(':disabled')).toBe(true);
+ screen.getByRole('button',{name:'Ver modelo Modelo 12'}).focus();
+ await act(async()=>{
+  media.matches=false;
+  const listener=media.addEventListener.mock.calls.at(-1)?.[1];
+  listener?.({matches:false});
+ });
+ expect(names()).toEqual(['Ver modelo Modelo 11','Ver modelo Modelo 12']);
+ expect(pagination().getByRole('button',{name:'Página 3'}).getAttribute('aria-current')).toBe('page');
+ expect(document.activeElement).toBe(screen.getByRole('button',{name:'Ver modelo Modelo 12'}));
+});
+
+it('completa la quinta página de escritorio al consultar un cursor de 25 modelos sin saltos',async()=>{
+ vi.stubGlobal('matchMedia',(query:string)=>({matches:query.includes('min-width'),addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+ const batch=Array.from({length:32},(_,i)=>({id:'m-batch-'+i,name:'Modelo '+(i+1),category:'Época',description:'Demostración',active:true,version:1}));
+ const request=vi.fn(async(path:string)=>path.includes('cursor=next')?{items:batch.slice(25),next_cursor:null}:{items:batch.slice(0,25),next_cursor:'next'});
+ render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
+ await screen.findByRole('button',{name:'Ver modelo Modelo 1'});
+ fireEvent.click(pagination().getByRole('button',{name:'Página 5'}));
+ expect(names()).toEqual(['Ver modelo Modelo 25']);
+ expect(pagination().getByRole('button',{name:'Página siguiente'}).matches(':disabled')).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'Consultar más modelos'}));
+ await screen.findByRole('button',{name:'Ver modelo Modelo 30'});
+ expect(names()).toEqual(['Ver modelo Modelo 25','Ver modelo Modelo 26','Ver modelo Modelo 27','Ver modelo Modelo 28','Ver modelo Modelo 29','Ver modelo Modelo 30']);
+ fireEvent.click(pagination().getByRole('button',{name:'Página siguiente'}));
+ expect(names()).toEqual(['Ver modelo Modelo 31','Ver modelo Modelo 32']);
+ expect(request.mock.calls.map(([path])=>path)).toEqual(['/models?limit=25','/models?limit=25&cursor=next']);
 });
 
 it('la flecha de última página cargada consulta sólo un cursor y avanza sin perder filtros',async()=>{
@@ -73,7 +111,7 @@ it('conserva la página y búsqueda al regresar desde un detalle, y vuelve a pá
 });
 
 it('respeta movimiento reducido y completa la página parcial al encontrar más coincidencias',async()=>{
- vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+ vi.stubGlobal('matchMedia',(query:string)=>({matches:query.includes('prefers-reduced-motion'),addEventListener:vi.fn(),removeEventListener:vi.fn()}));
  const request=vi.fn(async(path:string)=>path.includes('cursor=next')?{items:fixture.slice(7),next_cursor:null}:{items:fixture.slice(0,7),next_cursor:'next'});
  render(<CatalogScreen api={{request} as unknown as ApiClient} role={employeeRole}/>);
  await screen.findByRole('button',{name:'Ver modelo Modelo 1'});

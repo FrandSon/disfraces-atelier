@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 export type View='inventory'|'tickets'|'returns'|'dashboard'|'admin';
 export type CatalogChoice='visual'|'inventory'|'models'|'customers';
-export type BrowseContext={query:string;scroll:number;page?:number;sourceId?:string};
+export type BrowseContext={query:string;scroll:number;page?:number;pageSize?:5|6;sourceId?:string};
 export type CatalogRoute={section:CatalogChoice;modelId?:string;browse?:BrowseContext};
 export type WorkspaceRoute={view:View;catalog:CatalogRoute;password?:true};
 export const home=():WorkspaceRoute=>({view:'inventory',catalog:{section:'visual'}});

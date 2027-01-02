@@ -24,14 +24,20 @@ concurrency:
 
 jobs:
   debug-apk:
-    # Redesign web-only iterations must not compile an APK before owner approval.
+    # Both integration branches remain web-only until the owner authorizes
+    # the exact APK candidate. Merging redesign into foundation updates PR #1.
     # A skipped Android job is NOT a passed Android release gate.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && (github.head_ref != 'work/atelier-redesign' ||
+      (github.event_name == 'pull_request' &&
+      ((github.head_ref != 'work/atelier-redesign' && github.head_ref != 'work/atelier-foundation') ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.head_ref == 'work/atelier-redesign' &&
       vars.ATELIER_REDESIGN_APK_SHA == github.event.pull_request.head.sha &&
-      vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true'))) ||
+      vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true') ||
+      (github.head_ref == 'work/atelier-foundation' &&
+      vars.ATELIER_APK_ARTIFACT_SHA == github.event.pull_request.head.sha &&
+      vars.ATELIER_APK_ARTIFACT_OK == 'true'))))) ||
       (github.event_name == 'push' && github.repository == 'FrandSon/disfraces-atelier' &&
       github.ref == 'refs/heads/work/atelier-redesign' &&
       vars.ATELIER_REDESIGN_APK_SHA == github.sha && vars.ATELIER_REDESIGN_ARTIFACT_OK == 'true')

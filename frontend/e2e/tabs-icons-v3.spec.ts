@@ -67,20 +67,14 @@ test('T1: una línea, acceso mediante teclado y selección visible al regresar',
   await expect(menu.locator('[data-icon-trace]')).toHaveCount(0);
   const admin=page.getByRole('button',{name:'Administración',exact:true});
   // Keep all closed-stroke assertions on the Settings icon's real circle.
-  await expect(admin).toBeVisible();await page.waitForTimeout(1900);
+  await expect(admin).toBeVisible();await page.waitForTimeout(2050);
   await page.mouse.move(1,1);await admin.hover();
-  await expect(admin.locator('circle[data-icon-trace]')).toBeVisible();
+  await expect.poll(()=>hasStroke(admin)).toBe(true);
   const closed=await recordContour(admin,'circle');
-  expect(closed.duration).toBe(1720);expect(closed.iterations).toBe(1);
-  expect(closed.pointerless&&closed.staticSource).toBe(true);
-  expect(closed.overlayLength).toBeCloseTo(closed.sourceLength,2);
-  expect(closed.pattern.split(/[, ]+/).map(x=>Number.parseFloat(x))).toEqual([.28,.72]);
-  const circlePhases=closed.frames.map(f=>f.phase);
-  expect(circlePhases[0]).toBeGreaterThan(-.25);expect(circlePhases.at(-1)!).toBeLessThan(-1.85);
-  expect(circlePhases.every((value,i)=>i===0||value<=circlePhases[i-1]!+.001)).toBe(true);
-  expect(closed.frames.every(frame=>Math.abs(frame.phase+2*frame.t/closed.duration)<.03)).toBe(true);
-  console.log(`SVG closed ${closed.frames.length} frames; ${circlePhases[0]!.toFixed(3)} -> ${circlePhases.at(-1)!.toFixed(3)}, stable base=${closed.staticSource}`);
-  expect(closed.frames.find(f=>f.phase< -1)!.opacity).toBeGreaterThan(.95);
+  assertSingleDraw(closed);
+  console.log(`SVG closed ${closed.frames.length} frames; ${closed.frames[0]!.phase.toFixed(3)} -> ${closed.frames.at(-1)!.phase.toFixed(3)}, unchanged geometry=${closed.geometryStable}`);
+  await expect.poll(()=>hasStroke(admin)).toBe(false);
+  await expect(admin.locator('circle')).toHaveCSS('stroke-dasharray','none');
   await expect(admin.locator('[data-icon-trace]')).toHaveCount(0);
   await menu.click();
   await expect(menu).toHaveAttribute('aria-expanded','false');
@@ -91,17 +85,20 @@ type TraceWindow=Window&{strokeMotion?:number[]};
 async function watchStroke(page:Page,selector:string){
  await page.evaluate(selector=>{
   const values:number[]=[];(window as TraceWindow).strokeMotion=values;
-  const until=performance.now()+2400;
+  const until=performance.now()+2600;
   function sample(){
    const svgs=new Set(Array.from(document.querySelectorAll(selector),shape=>shape.closest('svg')));
-   for(const svg of svgs)svg?.querySelectorAll('[data-icon-trace]').forEach(shape=>{
+   for(const svg of svgs)svg?.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse').forEach(shape=>{
     const style=getComputedStyle(shape);
-    if(Number(style.opacity)>.05)values.push(Math.abs(Number.parseFloat(style.strokeDashoffset)));
+    if(style.strokeDasharray!=='none'&&Number(style.opacity)>.05)values.push(Math.abs(Number.parseFloat(style.strokeDashoffset))/Number.parseFloat(style.strokeDasharray));
    });
    if(performance.now()<until)requestAnimationFrame(sample);
   }
   sample();
  },selector);
+}
+async function hasStroke(control:ReturnType<Page['getByRole']>){
+ return control.evaluate(button=>Array.from(button.querySelectorAll('svg path,svg circle,svg line,svg rect,svg polyline,svg polygon,svg ellipse')).some(shape=>shape.getAnimations().some(animation=>animation.effect instanceof KeyframeEffect&&animation.effect.getKeyframes().some(frame=>'strokeDashoffset' in frame))));
 }
 test('trazo SVG perceptible en controles decorativos; el ojo sólo cambia con su estado',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
@@ -110,8 +107,8 @@ test('trazo SVG perceptible en controles decorativos; el ojo sólo cambia con su
   const samples:number[]=[];(window as TraceWindow).strokeMotion=samples;
   const start=performance.now();
   function sample(){
-   document.querySelectorAll('.brand svg [data-icon-trace]').forEach(path=>{
-    const style=getComputedStyle(path);if(Number(style.opacity)>.05)samples.push(Math.abs(Number.parseFloat(style.strokeDashoffset)));
+   document.querySelectorAll('.brand svg path').forEach(path=>{
+    const style=getComputedStyle(path);if(style.strokeDasharray!=='none'&&Number(style.opacity)>.05)samples.push(Math.abs(Number.parseFloat(style.strokeDashoffset))/Number.parseFloat(style.strokeDasharray));
    });
    if(performance.now()-start<3000)requestAnimationFrame(sample);
   }
@@ -147,73 +144,84 @@ test('trazo SVG perceptible en controles decorativos; el ojo sólo cambia con su
 });
 
 type TraceFrame={t:number;phase:number;opacity:number};
+type DrawRecord={frames:TraceFrame[];geometryStable:boolean;noOverlay:boolean;duration:number;iterations:number;finalDash:string;finalOffset:string};
 async function recordContour(control:ReturnType<Page['getByRole']>,tag:string){
  return control.evaluate((button,tag)=>{
-  const source=button.querySelector<SVGGeometryElement>(`svg ${tag}:not([data-icon-trace])`)!;
-  const overlay=button.querySelector<SVGGeometryElement>(`svg ${tag}[data-icon-trace]`)!;
-  const animation=overlay.getAnimations()[0]!;
-  const before={d:source.getAttribute('d'),length:source.getTotalLength(),matrix:source.getAttribute('transform')};
-  const frames:TraceFrame[]=[];let staticSource=true;
-  return new Promise<{frames:TraceFrame[];staticSource:boolean;duration:number;iterations:number;pattern:string;overlayLength:number;sourceLength:number;pointerless:boolean;authorLength:string|null}>(resolve=>{
+  const svg=button.querySelector('svg')!;
+  const source=svg.querySelector<SVGGeometryElement>(tag)!;
+  const animation=source.getAnimations().find(animation=>animation.effect instanceof KeyframeEffect&&animation.effect.getKeyframes().some(frame=>'strokeDashoffset' in frame))!;
+  if(!animation)throw new Error('No se anima la geometría original del icono');
+  const before=Array.from(svg.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse'),shape=>shape.outerHTML);
+  const length=source.getTotalLength();
+  const frames:TraceFrame[]=[];let geometryStable=true,noOverlay=true;
+  return new Promise<DrawRecord>(resolve=>{
    const duration=Number(animation.effect!.getTiming().duration),iterations=animation.effect!.getTiming().iterations;
-   const pattern=getComputedStyle(overlay).strokeDasharray,overlayLength=overlay.getTotalLength();
-   const pointerless=getComputedStyle(overlay).pointerEvents==='none'&&overlay.getAttribute('aria-hidden')==='true'&&overlay.getAttribute('focusable')==='false';
-   const authorLength=overlay.getAttribute('pathLength');
    function sample(){
-    if(!overlay.isConnected){resolve({frames,staticSource,duration,iterations,pattern,overlayLength,sourceLength:before.length,pointerless,authorLength});return}
-    const paint=getComputedStyle(overlay),base=getComputedStyle(source);
-    staticSource=staticSource&&base.strokeDasharray==='none'&&Number(base.opacity)===1&&source.getAttribute('d')===before.d&&source.getTotalLength()===before.length&&source.getAttribute('transform')===before.matrix;
-    frames.push({t:Number(animation.currentTime),phase:Number.parseFloat(paint.strokeDashoffset),opacity:Number(paint.opacity)});
+    const paint=getComputedStyle(source);
+    if(animation.playState!=='running'){
+     resolve({frames,geometryStable,noOverlay,duration,iterations,finalDash:paint.strokeDasharray,finalOffset:paint.strokeDashoffset});return
+    }
+    const shapes=Array.from(svg.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse'),shape=>shape.outerHTML);
+    noOverlay=noOverlay&&shapes.length===before.length&&!svg.querySelector('[data-icon-trace]');
+    geometryStable=geometryStable&&shapes.every((shape,index)=>shape===before[index])&&source.getTotalLength()===length;
+    frames.push({t:Number(animation.currentTime),phase:Number.parseFloat(paint.strokeDashoffset)/Number.parseFloat(paint.strokeDasharray),opacity:Number(paint.opacity)});
     requestAnimationFrame(sample);
    }
    sample();
   });
  },tag);
 }
+function assertSingleDraw(draw:DrawRecord){
+ expect(draw.duration).toBeGreaterThanOrEqual(1800);expect(draw.duration).toBeLessThanOrEqual(2400);
+ expect(draw.iterations).toBe(1);
+ expect(draw.geometryStable&&draw.noOverlay).toBe(true);
+ expect(draw.frames.length).toBeGreaterThan(10);
+ const phases=draw.frames.map(f=>f.phase);
+ expect(phases[0]).toBeGreaterThan(.65);expect(phases[0]).toBeLessThanOrEqual(1);
+ expect(phases.at(-1)!).toBeLessThan(.05);expect(phases.every(value=>value>=-.002&&value<=1.002)).toBe(true);
+ expect(phases.every((value,i)=>i===0||value<=phases[i-1]!+.002)).toBe(true);
+ expect(draw.frames.every(frame=>frame.opacity===1)).toBe(true);
+ expect(draw.finalDash).toBe('none');
+ expect(Number.parseFloat(draw.finalOffset)).toBe(0);
+}
 
-test('SVG: dos recorridos continuos, contorno intacto, reentrada y preferencias',async({page})=>{
+test('SVG: dibujo único lento sobre el contorno real, reentrada y preferencias',async({page})=>{
  test.skip(page.viewportSize()!.width<1024,'Interacción de ratón de escritorio');
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.goto('/');
  const control=page.getByRole('button',{name:'Comprobar conexión'}),reveal=page.getByRole('button',{name:'Mostrar contraseña'});
  const openSelector='.health-panel button svg path:first-of-type';
- await expect(control).toBeVisible();
- await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
+ await expect(control).toBeVisible();await page.waitForTimeout(2050);
+ await expect.poll(()=>hasStroke(control)).toBe(false);
+ const initial=await control.locator('svg path').count();
  await expect(reveal.locator('[data-icon-trace]')).toHaveCount(0);
  await page.mouse.move(1,1);
- // Open path: deliberate forward-and-back traversal, without a teleport
- // from the open end to the start. Measure actual phase and immutable base.
+ // The real painted path is gradually completed; the same geometry and
+ // number of paths remain before, during and after the single animation.
  await control.hover();
- const trace=control.locator('path[data-icon-trace]').first();
- await expect(trace).toBeVisible();
+ await expect.poll(()=>hasStroke(control)).toBe(true);
+ await expect(control.locator('svg path')).toHaveCount(initial);
  const open=await recordContour(control,'path');
- expect(open.duration).toBe(1720);expect(open.iterations).toBe(1);
- expect(open.pointerless&&open.staticSource).toBe(true);
- expect(open.authorLength).toBe('1');
- expect(open.overlayLength).toBeCloseTo(open.sourceLength,2);
- expect(open.frames.length).toBeGreaterThan(10);
- const phases=open.frames.map(f=>f.phase),turn=phases.indexOf(Math.min(...phases));
- expect(Math.min(...phases)).toBeLessThan(-.8);
- expect(phases[0]).toBeGreaterThan(0);expect(phases.at(-1)!).toBeGreaterThan(.05);
- expect(turn).toBeGreaterThan(2);expect(turn).toBeLessThan(phases.length-3);
- expect(open.frames[turn]!.opacity).toBeGreaterThan(.95);
- expect(Math.min(...open.frames.filter(f=>f.t>300&&f.t<1400).map(f=>f.opacity))).toBeGreaterThan(.95);
- expect(open.frames.every((frame,i)=>i===0||Math.abs(frame.phase-open.frames[i-1]!.phase)<(frame.t-open.frames[i-1]!.t)/350+.03)).toBe(true);
- console.log(`SVG open ${open.frames.length} frames; ${phases[0]!.toFixed(3)} -> ${Math.min(...phases).toFixed(3)} -> ${phases.at(-1)!.toFixed(3)}, stable base=${open.staticSource}`);
+ assertSingleDraw(open);
+ console.log(`SVG open ${open.frames.length} frames; ${open.frames[0]!.phase.toFixed(3)} -> ${open.frames.at(-1)!.phase.toFixed(3)}, unchanged geometry=${open.geometryStable}`);
+ await expect.poll(()=>hasStroke(control)).toBe(false);
+ await expect(control.locator('svg path')).toHaveCount(initial);
  await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
  // The password eye has dedicated state-only animation.
- await reveal.hover();await expect(reveal.locator('[data-icon-trace]')).toHaveCount(0);
+ await reveal.hover();await expect.poll(()=>hasStroke(reveal)).toBe(false);
  // New idle hover replays. Crossing a child while hovering does not.
- await control.hover();await expect(trace).toBeVisible();
+ await control.hover();await expect.poll(()=>hasStroke(control)).toBe(true);
+ const trace=control.locator('path').first();
  const started=await trace.evaluate(el=>el.getAnimations()[0]!.startTime);
  await page.mouse.move(1,1);await control.hover();
  const active=await trace.evaluate(el=>({count:el.getAnimations().length,start:el.getAnimations()[0]!.startTime}));
  expect(active.count).toBe(1);expect(active.start).toBe(started);
- await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
- await control.hover({position:{x:8,y:8}});await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
- await page.mouse.move(1,1);await control.hover();await expect(trace).toBeVisible();
+ await expect.poll(()=>hasStroke(control)).toBe(false);
+ await control.hover({position:{x:8,y:8}});await expect.poll(()=>hasStroke(control)).toBe(false);
+ await page.mouse.move(1,1);await control.hover();await expect.poll(()=>hasStroke(control)).toBe(true);
  await page.emulateMedia({reducedMotion:'reduce'});
- await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
+ await expect.poll(()=>hasStroke(control)).toBe(false);
+ await expect(trace).toHaveCSS('stroke-dasharray','none');
  await page.mouse.move(1,1);await watchStroke(page,openSelector);await control.hover();
  await page.waitForTimeout(350);
  expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
@@ -230,9 +238,9 @@ test('SVG: un contacto táctil cancelado no simula hover de ratón',async({page}
  const control=page.getByRole('button',{name:'Comprobar conexión'});
  await expect(control).toBeVisible();
  // Initial intersection playback is asynchronous; wait for its known
- // complete 1720 ms sequence before beginning the cancelled gesture.
+ // complete 1900 ms sequence before beginning the cancelled gesture.
  await control.scrollIntoViewIfNeeded();
- await page.waitForTimeout(1900);
+ await page.waitForTimeout(2050);
  await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
  const cdp=await page.context().newCDPSession(page);
  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
@@ -247,6 +255,7 @@ test('SVG: un contacto táctil cancelado no simula hover de ratón',async({page}
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2),id:1}]});
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
+ await expect.poll(()=>hasStroke(control)).toBe(false);
  await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
  await cdp.detach();
 });

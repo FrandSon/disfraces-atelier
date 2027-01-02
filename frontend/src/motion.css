@@ -114,11 +114,4 @@ button.text-action:disabled,.atelier-screen button.text-action:disabled,.tickets
 .selector-scroll-cue{font-size:.75rem;color:var(--at-subtle);margin:.2rem 4px .45rem}
 @media(forced-colors:active){.atelier-screen .atelier-selector.selector-scroll{scrollbar-color:auto}}
 
-/* Traces are decorative paint, never a separate target. The base icon
-   remains visible even before the JavaScript preference listener runs. */
-[data-icon-trace]{pointer-events:none;opacity:0}
-@media(prefers-reduced-motion:reduce),(forced-colors:active){
- [data-icon-trace]{display:none!important}
-}
-
 @media(forced-colors:active){.password-eye-upper,.password-eye-pupil,.password-eye-lashes{transition:none!important}}

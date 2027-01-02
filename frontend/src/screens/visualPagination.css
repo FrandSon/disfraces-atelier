@@ -14,3 +14,7 @@
 @keyframes atelier-page-previous{from{transform:translateY(-10px)}to{transform:none}}
 @media(forced-colors:active){.catalog-pagination button.secondary.text-action[aria-current=page]{border-color:CanvasText}}
 .atelier-screen .catalog-page-hint{text-align:center;color:var(--at-subtle);font-size:.8rem}
+
+/* Desktop always fills two three-card rows per complete page, even on a
+   very wide display; the existing mobile/tablet grid remains adaptive. */
+@media(min-width:64rem){.atelier-screen .products{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -1,4 +1,4 @@
-import {useLayoutEffect,useRef} from 'react';
+import {useLayoutEffect,useRef,useState} from 'react';
 import {ArrowLeft,ChevronLeft,ChevronRight,ImageOff} from 'lucide-react';
 import './visualPagination.css';
 import {Gallery,PhotoSlide,usePhotoSelection,normalize,photoViews} from './Gallery';
@@ -36,7 +36,10 @@ function CatalogCard({model,onOpen}:{model:Model;onOpen:()=>void}){
  </article>;
 }
 
-const PAGE_SIZE=5;
+const DESKTOP_VIEWPORT='(min-width:64rem)';
+const desktopPageSize=6,mobilePageSize=5;
+type PageSize=typeof desktopPageSize|typeof mobilePageSize;
+const viewportPageSize=():PageSize=>window.matchMedia?.(DESKTOP_VIEWPORT)?.matches?desktopPageSize:mobilePageSize;
 // Keep the control short at 320 CSS pixels and when the sidebar opens. The
 // first/last loaded pages and current page remain reachable; arrows traverse
 // every intermediate page. Ellipses are decorative, not interactive.
@@ -70,18 +73,55 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
  },[active,selectedId]);
  const searchRef=useRef<HTMLInputElement>(null);
  const wasSelected=useRef<string|undefined>(undefined);
+ const [pageSize,setPageSize]=useState(viewportPageSize);
  const matches=page.data.items.filter(m=>normalize(m.name+' '+m.category).includes(normalize(browse.query)));
- const pageCount=Math.max(1,Math.ceil(matches.length/PAGE_SIZE));
+ const pageCount=Math.max(1,Math.ceil(matches.length/pageSize));
  const sourceIndex=browse.sourceId?matches.findIndex(model=>model.id===browse.sourceId):-1;
- const currentPage=sourceIndex>=0?Math.floor(sourceIndex/PAGE_SIZE)+1:Math.max(1,Math.min(pageCount,browse.page??1));
- const offset=(currentPage-1)*PAGE_SIZE;
- const visible=matches.slice(offset,offset+PAGE_SIZE);
+ const currentPage=sourceIndex>=0?Math.floor(sourceIndex/pageSize)+1:Math.max(1,Math.min(pageCount,Math.floor(((browse.page??1)-1)*(browse.pageSize??pageSize)/pageSize)+1));
+ const offset=(currentPage-1)*pageSize;
+ const visible=matches.slice(offset,offset+pageSize);
  const grid=useRef<HTMLDivElement>(null);
+ const resizeFocus=useRef<{modelId?:string;label:string|null}|null>(null);
  const requestedMotion=useRef<'next'|'previous'|null>(null);
  const request=useRef<{cursor:string;query:string;fromPage:number;data:typeof page.data;advance:boolean;origin:HTMLElement|null}|null>(null);
  const failedCursor=useRef<string|null>(null);
  const canLoadMore=!!page.data.next_cursor&&online&&!page.loading;
- const fullLastPage=currentPage===pageCount&&visible.length===PAGE_SIZE;
+ const fullLastPage=currentPage===pageCount&&visible.length===pageSize;
+ useLayoutEffect(()=>{
+  const media=window.matchMedia?.(DESKTOP_VIEWPORT);
+  if(!media)return;
+  const resize=()=>{
+   const next=media.matches?desktopPageSize:mobilePageSize;
+   if(next===pageSize)return;
+   // An in-flight cursor may complete, but cannot advance the new layout.
+   request.current=null;requestedMotion.current=null;
+   if(active&&!selectedId){
+    const focused=document.activeElement;
+    if(focused instanceof HTMLElement&&list.current?.contains(focused)){
+     const modelId=focused.closest('.catalog-card')?.querySelector<HTMLElement>('[data-model-id]')?.dataset.modelId;
+     if(modelId||focused.closest('.catalog-pagination')){
+      resizeFocus.current={modelId,label:focused.getAttribute('aria-label')};
+      if(modelId)onBrowse({...browse,sourceId:modelId,page:currentPage,pageSize,scroll:window.scrollY});
+     }
+    }
+   }
+   setPageSize(next);
+  };
+  media.addEventListener?.('change',resize);
+  // Also synchronize if the viewport changed between render and subscription.
+  resize();
+  return()=>media.removeEventListener?.('change',resize);
+ },[active,selectedId,browse,currentPage,pageSize,onBrowse]);
+ useLayoutEffect(()=>{
+  const intent=resizeFocus.current;resizeFocus.current=null;
+  if(!intent||!active||selectedId)return;
+  const card=intent.modelId?Array.from(grid.current?.querySelectorAll<HTMLElement>('[data-model-id]')??[]).find(button=>button.dataset.modelId===intent.modelId):undefined;
+  const controls=card?.closest('.catalog-card')?.querySelectorAll<HTMLElement>('button')??list.current?.querySelectorAll<HTMLElement>('.catalog-pagination button');
+  const sameControl=Array.from(controls??[]).find(button=>button.getAttribute('aria-label')===intent.label&&!button.matches(':disabled,[aria-disabled=true]'));
+  const target=sameControl??card??list.current?.querySelector<HTMLElement>('.catalog-pagination [aria-current=page]')??searchRef.current;
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView?.({block:'nearest',behavior:'instant'});
+ },[pageSize,active,selectedId]);
  // A cursor is an opaque continuation, not a known total. At a complete
  // page boundary the arrow can request one batch; a partial page is filled
  // first using the explicit text action, so newly loaded results aren't skipped.
@@ -99,7 +139,7 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
   }
   request.current=null;
   requestedMotion.current=next>currentPage?'next':'previous';
-  onBrowse({query:browse.query,page:next,scroll:0});
+  onBrowse({query:browse.query,page:next,pageSize,sourceId:matches[(next-1)*pageSize]?.id,scroll:0});
  }
  useLayoutEffect(()=>{
   const waiting=request.current;
@@ -147,15 +187,17 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
   else if(!selectedId&&wasSelected.current){
    wasSelected.current=undefined;
    const target=Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[data-model-id]')??[]).find(button=>button.dataset.modelId===browse.sourceId)??searchRef.current;
-   target?.focus({preventScroll:true});window.scrollTo(0,browse.scroll);
+   target?.focus({preventScroll:true});
+   if(browse.pageSize!==undefined&&browse.pageSize!==pageSize)target?.scrollIntoView?.({block:'nearest',behavior:'instant'});
+   else window.scrollTo(0,browse.scroll);
   }
- },[selectedId,active,browse.sourceId,browse.scroll]);
+ },[selectedId,active,browse.sourceId,browse.scroll,browse.pageSize,pageSize]);
  const photo=selected&&photoId(selected);
  return <>
   <div ref={list} hidden={!!selectedId}>
-   <label>Buscar en modelos cargados<input ref={searchRef} type="search" value={browse.query} placeholder="Nombre o categoría" onChange={e=>{request.current=null;onBrowse({query:e.target.value,page:1,scroll:0})}}/></label>
+   <label>Buscar en modelos cargados<input ref={searchRef} type="search" value={browse.query} placeholder="Nombre o categoría" onChange={e=>{request.current=null;onBrowse({query:e.target.value,page:1,pageSize,scroll:0})}}/></label>
    <p className={browse.query?undefined:'sr-only'} role="status">{matches.length} {matches.length===1?'coincidencia':'coincidencias'} entre {page.data.items.length} {page.data.items.length===1?'modelo cargado':'modelos cargados'}.</p>
-   <div className="products" key={currentPage} ref={grid}>{visible.map(m=><CatalogCard key={m.id} model={m} onOpen={()=>onSelect(m,{query:browse.query,page:currentPage,scroll:window.scrollY,sourceId:m.id})}/>)}</div>
+   <div className="products" key={currentPage} ref={grid}>{visible.map(m=><CatalogCard key={m.id} model={m} onOpen={()=>onSelect(m,{query:browse.query,page:currentPage,pageSize,scroll:window.scrollY,sourceId:m.id})}/>)}</div>
    {matches.length>0&&<p className="catalog-page-summary" role="status">Página {currentPage} de {pageCount}{page.data.next_cursor?' cargadas':''} · {offset+1}–{offset+visible.length} de {matches.length} {matches.length===1?'modelo':'modelos'}</p>}
    <CatalogPagination current={currentPage} count={pageCount} hasNext={fullLastPage&&!!page.data.next_cursor} waiting={!canLoadMore} onPage={changePage}/>
    {page.data.next_cursor&&fullLastPage&&<p className="catalog-page-hint">La flecha siguiente consulta más modelos.</p>}

@@ -3,9 +3,11 @@ import AxeBuilder from '@axe-core/playwright';
 import {readFileSync} from 'node:fs';
 
 const ids=JSON.parse(readFileSync(new URL('../../backend/scripts/demo_models.json',import.meta.url),'utf8')) as Record<string,string>;
-const fixture=Array.from({length:12},(_,i)=>({id:ids[String(i+1)]??'90000000-0000-4000-8000-'+String(i).padStart(12,'0'),name:'Colección ficticia '+(i+1),category:i%2===0?'Época':'Fantasía',description:'Modelo de demostración para el recorrido de paginación.',active:true,version:1}));
+const fixture=Array.from({length:13},(_,i)=>({id:ids[String(i+1)]??'90000000-0000-4000-8000-'+String(i).padStart(12,'0'),name:'Colección ficticia '+(i+1),category:i%2===0?'Época':'Fantasía',description:'Modelo de demostración para el recorrido de paginación.',active:true,version:1}));
 
-test('paginación visual móvil/escritorio: cinco, transición, recuperación y accesibilidad',async({page},info)=>{
+test('paginación visual móvil (cinco) y escritorio (seis), transición, recuperación y accesibilidad',async({page},info)=>{
+ const mobile=info.project.name==='mobile-320';
+ const pageSize=mobile?5:6;
  const username=process.env.ATELIER_E2E_USERNAME,password=process.env.ATELIER_E2E_PASSWORD;
  test.skip(!username||!password,'Laboratorio PostgreSQL aislado');
  await page.emulateMedia({reducedMotion:'no-preference'});
@@ -26,9 +28,14 @@ test('paginación visual móvil/escritorio: cinco, transición, recuperación y 
  const previous=nav.getByRole('button',{name:'Página anterior'});
  const heading=page.getByRole('heading',{name:'Catálogo visual',exact:true});
  await expect(page.getByRole('button',{name:'Ver modelo Colección ficticia 1',exact:true})).toBeVisible();
- await expect(cards).toHaveCount(5);
+ await expect(cards).toHaveCount(pageSize);
  await expect(number(1)).toHaveAttribute('aria-current','page');
  await expect(previous).toBeDisabled();
+ if(!mobile){
+  const boxes=await cards.evaluateAll(nodes=>nodes.map(node=>{const box=node.getBoundingClientRect();return {x:Math.round(box.x),y:Math.round(box.y)}}));
+  expect(new Set(boxes.map(box=>box.x)).size).toBe(3);
+  expect(new Set(boxes.map(box=>box.y)).size).toBe(2);
+ }
  await nav.scrollIntoViewIfNeeded();
  await expect(nav).toBeVisible();
  await expect(page.getByRole('button',{name:'Volver al inicio de la página'})).toHaveCount(0);
@@ -59,16 +66,16 @@ test('paginación visual móvil/escritorio: cinco, transición, recuperación y 
  await expect(number(2)).toHaveAttribute('aria-current','page');
  await expect(heading).toBeFocused();
  await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(3);
- await expect(cards).toHaveCount(5);
+ await expect(cards).toHaveCount(pageSize);
  const motion=await samples;
  expect(motion.length).toBeGreaterThan(3);
  expect(Math.max(...motion)).toBeGreaterThan(3);
  expect(Math.abs(motion.at(-1)!)).toBeLessThan(1);
- const card=cards.filter({has:page.getByRole('heading',{name:'Colección ficticia 6',exact:true})});
- const open=card.getByRole('button',{name:'Ver modelo Colección ficticia 6'});
- const image=card.getByRole('img',{name:'Colección ficticia 6',exact:true});
+ const card=cards.filter({has:page.getByRole('heading',{name:'Colección ficticia 7',exact:true})});
+ const open=card.getByRole('button',{name:'Ver modelo Colección ficticia 7'});
+ const image=card.getByRole('img',{name:'Colección ficticia 7',exact:true});
  await expect(image).toBeVisible();
- if(info.project.name==='mobile-320'){
+ if(mobile){
   await image.scrollIntoViewIfNeeded();
   const box=(await image.boundingBox())!;
   const x=Math.round(box.x+box.width*.74),y=Math.round(box.y+box.height*.48);
@@ -79,8 +86,8 @@ test('paginación visual móvil/escritorio: cinco, transición, recuperación y 
   await expect.poll(()=>image.evaluate(node=>new DOMMatrixReadOnly(getComputedStyle(node.parentElement!).transform).m41)).toBeLessThan(-45);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await cdp.detach();
- }else await card.getByRole('button',{name:'Foto siguiente de Colección ficticia 6'}).click();
- await expect(card.getByRole('img',{name:'Colección ficticia 6 · Detalle del frente',exact:true})).toBeVisible();
+ }else await card.getByRole('button',{name:'Foto siguiente de Colección ficticia 7'}).click();
+ await expect(card.getByRole('img',{name:'Colección ficticia 7 · Detalle del frente',exact:true})).toBeVisible();
  await expect(open).toBeVisible();
  // Detail return must restore the same page and triggering model.
  await open.click();
@@ -92,12 +99,24 @@ test('paginación visual móvil/escritorio: cinco, transición, recuperación y 
  await open.click();await page.goBack();
  await expect(number(2)).toHaveAttribute('aria-current','page');
  await expect(open).toBeFocused();
- await expect(card.getByRole('img',{name:'Colección ficticia 6 · Detalle del frente',exact:true})).toBeVisible();
+ await expect(card.getByRole('img',{name:'Colección ficticia 7 · Detalle del frente',exact:true})).toBeVisible();
 
+ if(!mobile){
+  const focused=page.getByRole('button',{name:'Ver modelo Colección ficticia 12'});
+  await focused.focus();
+  await page.setViewportSize({width:320,height:900});
+  await expect(number(3)).toHaveAttribute('aria-current','page');
+  await expect(cards).toHaveCount(3);
+  await expect(focused).toBeFocused();
+  await page.setViewportSize({width:1280,height:900});
+  await expect(number(2)).toHaveAttribute('aria-current','page');
+  await expect(cards).toHaveCount(6);
+  await expect(focused).toBeFocused();
+ }
  await page.emulateMedia({reducedMotion:'reduce'});
  await next.focus();await page.keyboard.press('Enter');
  await expect(number(3)).toHaveAttribute('aria-current','page');
- await expect(cards).toHaveCount(2);
+ await expect(cards).toHaveCount(mobile?3:1);
  await expect(next).toBeDisabled();
  await expect(heading).toBeFocused();
  expect(await page.evaluate(()=>window.scrollY)).toBe(0);
@@ -105,9 +124,9 @@ test('paginación visual móvil/escritorio: cinco, transición, recuperación y 
  await search.fill('Época');
  await expect(search).toBeFocused();
  await expect(number(1)).toHaveAttribute('aria-current','page');
- await expect(cards).toHaveCount(5);
+ await expect(cards).toHaveCount(pageSize);
  await next.click();
- await expect(cards).toHaveCount(1);
+ await expect(cards).toHaveCount(mobile?2:1);
  await expect(search).toHaveValue('Época');
  await expect(number(2)).toHaveAttribute('aria-current','page');
  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
