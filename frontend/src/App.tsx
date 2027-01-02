@@ -145,24 +145,35 @@ export default function App(){
  const [expanded,setExpanded]=useState(false);
  const [navigationPinned,setNavigationPinned]=useState(false);
  const badge=useRef<HTMLSpanElement>(null);
+ const resizeFocusPending=useRef(false);
+ const lastNavigationFocus=useRef(false);
  useEffect(()=>{
    const media=window.matchMedia?.('(min-width:64rem)');
    if(!media)return;
-   let resizeFocus=0;
+   const isNavigation=(target:EventTarget|null)=>target instanceof HTMLElement&&!!target.closest('.navigation-toggle,.desktop-sidebar,.mobile-nav-shell');
+   const focused=(event:FocusEvent)=>{lastNavigationFocus.current=isNavigation(event.target)};
    const resize=()=>{
     const active=document.activeElement;
-    const navigationFocused=active instanceof HTMLElement&&!!active.closest('.navigation-toggle,.desktop-sidebar,.mobile-nav-shell');
+    // The breakpoint can hide the old navigation before the media change
+    // callback runs. In that case the browser may already have blurred it.
+    resizeFocusPending.current=isNavigation(active)||((!active||active===document.body)&&lastNavigationFocus.current);
     setCompact(!media.matches);setExpanded(false);
-    cancelAnimationFrame(resizeFocus);
-    if(navigationFocused)resizeFocus=requestAnimationFrame(()=>{
-     const selector=media.matches?'.navigation-toggle':'.mobile-navigation button.selected';
-     const target=document.querySelector<HTMLElement>(selector)??document.querySelector<HTMLElement>('.brand-home');
-     if(target?.getClientRects().length)target.focus();
-    });
    };
-   media.addEventListener('change',resize);
-   return()=>{media.removeEventListener('change',resize);cancelAnimationFrame(resizeFocus)};
+   document.addEventListener('focusin',focused);media.addEventListener('change',resize);
+   return()=>{document.removeEventListener('focusin',focused);media.removeEventListener('change',resize)};
  },[]);
+ useLayoutEffect(()=>{
+   if(!resizeFocusPending.current)return;
+   resizeFocusPending.current=false;
+   // Wait for the replacement navigation and drawer cleanup to commit, rather
+   // than scheduling from the pre-commit media-query event.
+   const frame=requestAnimationFrame(()=>{
+    const selector=compact?'.mobile-navigation button.selected':'.navigation-toggle';
+    const target=document.querySelector<HTMLElement>(selector)??document.querySelector<HTMLElement>('.brand-home');
+    if(target?.getClientRects().length)target.focus({preventScroll:true});
+   });
+   return()=>cancelAnimationFrame(frame);
+ },[compact]);
  const api=useMemo(()=>new AtelierApi(),[]);
  const [session,setSession]=useState<Session|null>(null);const [loading,setLoading]=useState(true);const [offline,setOffline]=useState(!navigator.onLine);
  const {beforeNavigation,capture:retainScroll,reset:resetScroll,restore:restoreScroll}=useWorkspaceScroll();

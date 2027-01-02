@@ -168,3 +168,27 @@ test('los módulos restantes del administrador conservan el desplazamiento al pr
  await expect(page.getByRole('button',{name:'Gestionar cuenta personal-ficticio-25'})).toBeVisible();
  await check('Administración',570);
 });
+
+test('el foco de navegación cruza los tamaños después de restaurar una ruta',async({page},info)=>{
+ test.skip(info.project.name!=='desktop-1280','El recorrido cubre ambos tamaños');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await fixture(page,undefined,'administrador');
+ await openNavigation(page);
+ await navigateTo(page,'Tickets');
+ await expect(page.getByRole('heading',{name:'Tickets de alquiler'})).toBeVisible();
+ const ticket=page.getByRole('navigation',{name:'Navegación principal'}).getByRole('button',{name:'Tickets',exact:true});
+ const toggle=page.getByRole('button',{name:'Menú principal'});
+ for(let i=0;i<2;i++){
+  await ticket.focus();
+  await page.setViewportSize({width:390,height:500});
+  await expect(ticket).toBeFocused();
+  await expect(toggle).toHaveCount(0);
+  await page.getByRole('button',{name:'Más',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Más opciones'});
+  await sheet.getByRole('button',{name:'Seguridad de la cuenta',exact:true}).focus();
+  await page.setViewportSize({width:1280,height:900});
+  await expect(sheet).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+ }
+});
