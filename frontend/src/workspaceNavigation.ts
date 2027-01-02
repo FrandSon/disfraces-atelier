@@ -9,7 +9,7 @@ const same=(a:WorkspaceRoute,b:WorkspaceRoute)=>a.view===b.view&&a.catalog.secti
 
 // Only opaque, session-local indexes enter browser history. Catalog context
 // is held in memory and discarded on logout; older sessions cannot restore it.
-export function useWorkspaceNavigation(){
+export function useWorkspaceNavigation(beforeChange?:(from:WorkspaceRoute,to:WorkspaceRoute,kind:'push'|'replace'|'pop')=>void){
  const [route,setRoute]=useState<WorkspaceRoute>(home);
  const current=useRef(route);
  const epoch=useRef<string|null>(null);
@@ -17,7 +17,7 @@ export function useWorkspaceNavigation(){
  const index=useRef(0);
  const passwordPending=useRef(false);
  const setPasswordPending=useCallback((pending:boolean)=>{passwordPending.current=pending},[]);
- const apply=useCallback((next:WorkspaceRoute)=>{current.current=next;setRoute(next)},[]);
+ const apply=useCallback((next:WorkspaceRoute,kind?:'push'|'replace'|'pop')=>{if(kind&&!same(current.current,next))beforeChange?.(current.current,next,kind);current.current=next;setRoute(next)},[beforeChange]);
  const start=useCallback(()=>{
   epoch.current=crypto.randomUUID();entries.current.clear();index.current=0;passwordPending.current=false;
   const next=home();entries.current.set(0,next);
@@ -33,11 +33,11 @@ export function useWorkspaceNavigation(){
   index.current++;entries.current.set(index.current,next);
   if(history.state?.atelierDrawer)history.replaceState({atelierNav:epoch.current,index:index.current},'');
   else history.pushState({atelierNav:epoch.current,index:index.current},'');
-  apply(next);
+  apply(next,'push');
  },[apply]);
  const replace=useCallback((next:WorkspaceRoute)=>{
   if(!epoch.current||passwordPending.current)return;
-  entries.current.set(index.current,next);apply(next);
+  entries.current.set(index.current,next);apply(next,'replace');
  },[apply]);
  const backToCatalog=useCallback(()=>{
   const prev=entries.current.get(index.current-1);
@@ -61,7 +61,7 @@ export function useWorkspaceNavigation(){
     // Back must not conceal an in-flight password change or expose private content.
     history.pushState({atelierNav:epoch.current,index:index.current},'');return;
    }
-   if(next){index.current=state!.index!;apply(next)}
+   if(next){index.current=state!.index!;apply(next,'pop')}
    else start();
   };
   window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);

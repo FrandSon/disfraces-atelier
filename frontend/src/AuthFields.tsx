@@ -1,4 +1,3 @@
-import {Eye,EyeOff} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import {ApiError} from './api';
 
@@ -71,7 +70,7 @@ export function PasswordField({id,name,label,autoComplete,help,problem,busy=fals
   {help&&<p id={id+'-help'} className="auth-help">{help}</p>}
   <div className="password-entry">
    <input ref={input} id={id} name={name} type={shown?'text':'password'} autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} required={required} inputMode={inputMode} maxLength={maxLength??(autoComplete==='one-time-code'?129:258)} disabled={busy} aria-describedby={description} aria-invalid={error?true:undefined} onChange={onChange} onBlur={onBlur}/>
-   <button type="button" className="secondary" disabled={busy} aria-pressed={shown} aria-label={(shown?'Ocultar ':'Mostrar ')+label.toLocaleLowerCase('es')} onClick={toggle}>{shown?<EyeOff aria-hidden="true"/>:<Eye aria-hidden="true"/>}</button>
+   <button type="button" className="secondary password-visibility" disabled={busy} aria-pressed={shown} aria-label={(shown?'Ocultar ':'Mostrar ')+label.toLocaleLowerCase('es')} onClick={toggle}><svg className="password-eye" data-icon-static="true" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 12C7.5 19 16.5 19 21.5 12"/><path className="password-eye-upper" d="M2.5 12C7.5 5 16.5 5 21.5 12"/><circle className="password-eye-pupil" cx="12" cy="12" r="3"/><path className="password-eye-lashes" d="M7 15.7 5.6 18M12 17.2v2.7M17 15.7 18.4 18"/></svg></button>
   </div>
   <AuthError problem={error} id={id+'-error'}/>
  </div>;

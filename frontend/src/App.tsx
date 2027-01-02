@@ -3,7 +3,7 @@ import {Concealed} from './screens/Drawer';
 import {DesktopNavigation,MobileNavigation,NavigationToggle,LogoutButton,NavigationPreference} from './WorkspaceNavControls';
 import {useDialogBackdrop,useDialogHistory} from './screens/dialogBackdrop';
 import {RefreshCw} from 'lucide-react';
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {PasswordField,AuthError,RetryFeedback,authFailure,localAuthProblem,newPasswordRules,usernameRules,passwordLength,useRetryWait,validFactorCode,VerificationCodeField,type AuthProblem} from './AuthFields';
 import {ApiError,AtelierApi,isLocallySignedOut,isMfaChallenge,type Session,type MfaChallenge,type ReauthProof} from './api';
 import {checkHealth,type HealthState} from './health';
@@ -16,6 +16,7 @@ import {DashboardScreen} from './screens/Dashboard';
 import {AccountSecurity} from './screens/AccountSecurity';
 
 import {home,useWorkspaceNavigation,type View} from './workspaceNavigation';
+import {useWorkspaceScroll,workspaceScreenKey} from './workspaceScroll';
 const healthText:Record<HealthState,string>={
  ready:'Servidor y base de datos disponibles.',
  unavailable:'No se pudo confirmar la conexión. Intenta de nuevo.',
@@ -164,7 +165,8 @@ export default function App(){
  },[]);
  const api=useMemo(()=>new AtelierApi(),[]);
  const [session,setSession]=useState<Session|null>(null);const [loading,setLoading]=useState(true);const [offline,setOffline]=useState(!navigator.onLine);
- const [notice,setNotice]=useState('');const {route,start,clear:clearNavigation,go,replace,backToCatalog,backFromPassword,setPasswordPending}=useWorkspaceNavigation();const view=route.view;
+ const {beforeNavigation,capture:retainScroll,reset:resetScroll,restore:restoreScroll}=useWorkspaceScroll();
+ const [notice,setNotice]=useState('');const {route,start,clear:clearNavigation,go,replace,backToCatalog,backFromPassword,setPasswordPending}=useWorkspaceNavigation(beforeNavigation);const view=route.view;
  const [visited,setVisited]=useState<View[]>([]);
  function setView(next:View){
    setVisited(before=>before.includes(next)?before:[...before,next]);
@@ -179,9 +181,9 @@ export default function App(){
    // No typed reauthentication password or pending promise survives a session loss.
    sessionEpoch.current++;setReauthProblem(undefined);dialog.current?.querySelector('form')?.reset();
    const resume=prompt.current;prompt.current=null;setReauthPurpose(null);resume?.(null);
-   api.clearLocal();void clearPwaPrivateCaches();setSession(null);setExpanded(false);setNavigationPinned(false);clearNavigation();setVisited([]);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
- },[api,clearNavigation]);
- const accept=useCallback((s:Session)=>{sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(document.visibilityState!=='visible');setIdleWarning(false);setSession(s);setExpanded(false);setNavigationPinned(false);start();setVisited(['inventory']);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('')},[start]);
+   resetScroll();api.clearLocal();void clearPwaPrivateCaches();setSession(null);setExpanded(false);setNavigationPinned(false);clearNavigation();setVisited([]);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setChangeBusy(false);setChecking(false);setIdleWarning(false);setNotice(msg)
+ },[api,clearNavigation,resetScroll]);
+ const accept=useCallback((s:Session)=>{resetScroll();sessionEpoch.current++;lastActivity.current=Date.now();setActivityTick(t=>t+1);setChecking(document.visibilityState!=='visible');setIdleWarning(false);setSession(s);setExpanded(false);setNavigationPinned(false);start();setVisited(['inventory']);setUnit(undefined);setDetailRequest(undefined);setTicket(undefined);setNotice('')},[start,resetScroll]);
  useEffect(()=>{let active=true;api.setActivityListener(()=>{if(active){lastActivity.current=Date.now();setActivityTick(t=>t+1);setIdleWarning(false)}});api.setSessionLost(()=>{if(active)clear('Tu sesión no es válida. Vuelve a iniciar sesión.')});api.setReauthPrompt(purpose=>new Promise(resolve=>{if(prompt.current){resolve(null);return}invoker.current=document.activeElement instanceof HTMLElement?document.activeElement:null;setReauthProblem(undefined);prompt.current=resolve;setReauthPurpose(purpose)}));
  api.restore().then(s=>{if(active&&s)accept(s)}).catch(()=>{if(active)setNotice('No se pudo confirmar la sesión. Puedes iniciar sesión de nuevo.')}).finally(()=>{if(active)setLoading(false)});
  return()=>{active=false;api.setActivityListener(()=>{});api.setSessionLost(()=>{});api.setReauthPrompt(async()=>null);if(prompt.current){prompt.current(null);prompt.current=null}};
@@ -191,16 +193,17 @@ export default function App(){
  const revalidate=useCallback(async()=>{
    if(!session)return;
    if(isLocallySignedOut()||Date.now()>=Math.min(Date.parse(session.expires_at),lastActivity.current+session.idle_seconds*1000)){clear('Tu sesión ha expirado.');return}
-   setChecking(true);
+   retainScroll();setChecking(true);
    if(document.visibilityState!=='visible'||!navigator.onLine)return;
    const epoch=sessionEpoch.current;const conceal=concealEpoch.current;
    try{const current=await api.request<Session>('/auth/me');if(epoch===sessionEpoch.current&&conceal===concealEpoch.current&&document.visibilityState==='visible'){if(isLocallySignedOut()||current.user_id!==session.user_id||current.role!==session.role||current.must_reset!==session.must_reset){clear('Tu sesión ha cambiado. Vuelve a iniciar sesión.');return}
      setSession({...current,username:session.username});setChecking(false)}}
    catch(e){if(epoch!==sessionEpoch.current)return;if(e instanceof ApiError&&e.status===401)clear('Tu sesión ha expirado.');else setNotice('No se pudo verificar la sesión. Comprueba la conexión.')}
- },[api,clear,session]);
+ },[api,clear,session,retainScroll]);
  useEffect(()=>{if(!session)return;
    const hide=()=>{
-     concealEpoch.current++;
+     // Preserve position before any protected content is collapsed or reset.
+     retainScroll();concealEpoch.current++;
      if(badge.current)badge.current.hidden=true;
      if(privateArea.current)privateArea.current.hidden=true;
      document.querySelectorAll<HTMLElement>('[data-private-pass]').forEach(el=>{el.hidden=true;el.querySelectorAll('form').forEach(form=>form.reset())});
@@ -212,9 +215,9 @@ export default function App(){
    const visible=()=>{if(document.visibilityState==='visible')void revalidate();else hide()};
    const restored=(event:PageTransitionEvent)=>{if(event.persisted)void revalidate()};
    const reconnect=()=>{if(document.visibilityState==='visible')void revalidate()};
-   window.addEventListener('online',reconnect);window.addEventListener('pagehide',hide);window.addEventListener('pageshow',restored);document.addEventListener('visibilitychange',visible);
-   return()=>{window.removeEventListener('online',reconnect);window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',restored);document.removeEventListener('visibilitychange',visible)};
- },[session,revalidate]);
+   window.addEventListener('online',reconnect);window.addEventListener('pagehide',hide,true);window.addEventListener('pageshow',restored);document.addEventListener('visibilitychange',visible,true);
+   return()=>{window.removeEventListener('online',reconnect);window.removeEventListener('pagehide',hide,true);window.removeEventListener('pageshow',restored);document.removeEventListener('visibilitychange',visible,true)};
+ },[session,revalidate,retainScroll]);
  useEffect(()=>{if(!session)return;
    const delay=Math.max(0,deadline-Date.now());
    const expiry=window.setTimeout(()=>clear('Tu sesión ha expirado por seguridad.'),delay);
@@ -222,8 +225,17 @@ export default function App(){
    return()=>{clearTimeout(expiry);clearTimeout(warning)};
  },[session,deadline,activityTick,clear]);
  useEffect(()=>{if(reauthPurpose&&!dialog.current?.open)dialog.current?.showModal();else if(!reauthPurpose&&dialog.current?.open){dialog.current.close();if(invoker.current?.isConnected)invoker.current.focus();invoker.current=null}},[reauthPurpose]);
- useEffect(()=>{if(!session||checking||logoutBusy||!changing)return;const handle=requestAnimationFrame(()=>{const heading=document.querySelector<HTMLElement>('[data-private-pass] h1');if(heading){heading.tabIndex=-1;heading.focus()}});return()=>cancelAnimationFrame(handle)},[session?.user_id,changing,checking,logoutBusy]);
- useEffect(()=>{if(!session||checking||changing||(view==='inventory'&&route.catalog.modelId))return;const handle=requestAnimationFrame(()=>{const heading=privateArea.current?.querySelector<HTMLElement>('[data-active-view="true"] h1, [data-active-view="true"] h2');if(heading){heading.tabIndex=-1;heading.focus()}});return()=>cancelAnimationFrame(handle)},[session?.user_id,view,changing,checking]);
+ const screenKey=!session||checking||logoutBusy?null:session.must_reset?'security:reset':enrollmentRequired?'security:enrollment':changing?'security':workspaceScreenKey(route);
+ const authenticatedUser=session?.user_id;
+ useLayoutEffect(()=>{
+  if(!screenKey){
+   // No previous-session position can influence the public entry screen.
+   if(!authenticatedUser&&window.scrollY)window.scrollTo({top:0,behavior:'instant'});
+   return;
+  }
+  const root=changing?document.querySelector<HTMLElement>('[data-private-pass]'):privateArea.current?.querySelector<HTMLElement>('[data-active-view="true"]');
+  if(root)return restoreScroll(screenKey,root);
+ },[screenKey,changing,authenticatedUser,restoreScroll]);
  const proofBackdrop=useDialogBackdrop(dialog,()=>resolvePrompt(null));
  const releaseProofHistory=useDialogHistory(dialog,!!reauthPurpose,()=>resolvePrompt(null));
  useEffect(()=>{
@@ -235,7 +247,7 @@ export default function App(){
   window.addEventListener('atelier:device-back',handle);return()=>window.removeEventListener('atelier:device-back',handle);
  },[changing,session?.must_reset,enrollmentRequired,changeBusy,checking,backFromPassword]);
  function resolvePrompt(value:ReauthProof|null){releaseProofHistory();setReauthProblem(undefined);dialog.current?.querySelector('form')?.reset();const cb=prompt.current;prompt.current=null;setReauthPurpose(null);cb?.(value)}
- async function logout(){if(logoutLock.current||changeBusy)return;logoutLock.current=true;if(privateArea.current)privateArea.current.hidden=true;setLogoutBusy(true);try{const revoked=await api.logout();clear(revoked?'Sesión cerrada.':'Salida local completada. No se pudo confirmar la revocación remota.')}finally{logoutLock.current=false;setLogoutBusy(false)}}
+ async function logout(){if(logoutLock.current||changeBusy)return;logoutLock.current=true;resetScroll();if(privateArea.current)privateArea.current.hidden=true;setLogoutBusy(true);try{const revoked=await api.logout();clear(revoked?'Sesión cerrada.':'Salida local completada. No se pudo confirmar la revocación remota.')}finally{logoutLock.current=false;setLogoutBusy(false)}}
  const role=session?.role;
  // Cargar al entrar por primera vez y mantener los borradores mientras dure la sesión.
  const loaded=(name:View)=>!session?.must_reset&&!enrollmentRequired&&(view===name||visited.includes(name));

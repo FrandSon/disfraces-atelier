@@ -65,6 +65,23 @@ test('T1: una línea, acceso mediante teclado y selección visible al regresar',
   await expect(menu).toHaveAttribute('aria-expanded','true');
   await expect.poll(()=>menuPath.evaluate(el=>getComputedStyle(el).strokeDasharray)).toBe('none');
   await expect(menu.locator('[data-icon-trace]')).toHaveCount(0);
+  const admin=page.getByRole('button',{name:'Administración',exact:true});
+  // Keep all closed-stroke assertions on the Settings icon's real circle.
+  await expect(admin).toBeVisible();await page.waitForTimeout(1900);
+  await page.mouse.move(1,1);await admin.hover();
+  await expect(admin.locator('circle[data-icon-trace]')).toBeVisible();
+  const closed=await recordContour(admin,'circle');
+  expect(closed.duration).toBe(1720);expect(closed.iterations).toBe(1);
+  expect(closed.pointerless&&closed.staticSource).toBe(true);
+  expect(closed.overlayLength).toBeCloseTo(closed.sourceLength,2);
+  expect(closed.pattern.split(/[, ]+/).map(x=>Number.parseFloat(x))).toEqual([.28,.72]);
+  const circlePhases=closed.frames.map(f=>f.phase);
+  expect(circlePhases[0]).toBeGreaterThan(-.25);expect(circlePhases.at(-1)!).toBeLessThan(-1.85);
+  expect(circlePhases.every((value,i)=>i===0||value<=circlePhases[i-1]!+.001)).toBe(true);
+  expect(closed.frames.every(frame=>Math.abs(frame.phase+2*frame.t/closed.duration)<.03)).toBe(true);
+  console.log(`SVG closed ${closed.frames.length} frames; ${circlePhases[0]!.toFixed(3)} -> ${circlePhases.at(-1)!.toFixed(3)}, stable base=${closed.staticSource}`);
+  expect(closed.frames.find(f=>f.phase< -1)!.opacity).toBeGreaterThan(.95);
+  await expect(admin.locator('[data-icon-trace]')).toHaveCount(0);
   await menu.click();
   await expect(menu).toHaveAttribute('aria-expanded','false');
  }
@@ -86,7 +103,7 @@ async function watchStroke(page:Page,selector:string){
   sample();
  },selector);
 }
-test('trazo SVG perceptible en cambio de icono, terminado y desactivado según preferencias',async({page})=>{
+test('trazo SVG perceptible en controles decorativos; el ojo sólo cambia con su estado',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});
  // Capture the logo from its first painted frames, before goto returns.
  await page.addInitScript(()=>{
@@ -104,13 +121,9 @@ test('trazo SVG perceptible en cambio de icono, terminado y desactivado según p
  const reveal=page.getByRole('button',{name:'Mostrar contraseña'});
  await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
  await expect(reveal).toBeVisible();
- const shapes='button[aria-label="Ocultar contraseña"] svg :is(path,line,rect,circle,polyline,polygon,ellipse)';
- await watchStroke(page,shapes);
  await reveal.click();
  const hide=page.getByRole('button',{name:'Ocultar contraseña'});
  await expect(hide).toBeVisible();
- await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
- await expect.poll(()=>hide.locator('svg path').first().evaluate(el=>getComputedStyle(el).strokeDasharray)).toBe('none');
  await expect(hide.locator('[data-icon-trace]')).toHaveCount(0);
  const health=page.getByRole('button',{name:'Comprobar conexión'});
  await watchStroke(page,'.health-panel button svg :is(path,line,rect,circle,polyline,polygon,ellipse)');
@@ -119,14 +132,14 @@ test('trazo SVG perceptible en cambio de icono, terminado y desactivado según p
  await expect(health).toBeEnabled();
  await hide.click();
  await page.emulateMedia({reducedMotion:'reduce'});
- await watchStroke(page,shapes);
+ await watchStroke(page,'.password-visibility svg path');
  await reveal.click();
  await expect(hide).toBeVisible();
  await page.waitForTimeout(350);
  expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
  await hide.click();
  await page.emulateMedia({reducedMotion:'no-preference',forcedColors:'active'});
- await watchStroke(page,shapes);
+ await watchStroke(page,'.password-visibility svg path');
  await reveal.click();
  await expect(hide).toBeVisible();
  await page.waitForTimeout(350);
@@ -188,22 +201,8 @@ test('SVG: dos recorridos continuos, contorno intacto, reentrada y preferencias'
  expect(open.frames.every((frame,i)=>i===0||Math.abs(frame.phase-open.frames[i-1]!.phase)<(frame.t-open.frames[i-1]!.t)/350+.03)).toBe(true);
  console.log(`SVG open ${open.frames.length} frames; ${phases[0]!.toFixed(3)} -> ${Math.min(...phases).toFixed(3)} -> ${phases.at(-1)!.toFixed(3)}, stable base=${open.staticSource}`);
  await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
- // A closed circle uses one uninterrupted two-period dash displacement.
- // Real eye geometry is kept, including the pupil.
- await reveal.hover();
- await expect(reveal.locator('circle[data-icon-trace]')).toBeVisible();
- const closed=await recordContour(reveal,'circle');
- expect(closed.duration).toBe(1720);expect(closed.iterations).toBe(1);
- expect(closed.pointerless&&closed.staticSource).toBe(true);
- expect(closed.overlayLength).toBeCloseTo(closed.sourceLength,2);
- expect(closed.pattern.split(/[, ]+/).map(x=>Number.parseFloat(x))).toEqual([.28,.72]);
- const circlePhases=closed.frames.map(f=>f.phase);
- expect(circlePhases[0]).toBeGreaterThan(-.25);expect(circlePhases.at(-1)!).toBeLessThan(-1.85);
- expect(circlePhases.every((value,i)=>i===0||value<=circlePhases[i-1]!+.001)).toBe(true);
- expect(closed.frames.every(frame=>Math.abs(frame.phase+2*frame.t/closed.duration)<.03)).toBe(true);
- console.log(`SVG closed ${closed.frames.length} frames; ${circlePhases[0]!.toFixed(3)} -> ${circlePhases.at(-1)!.toFixed(3)}, stable base=${closed.staticSource}`);
- expect(closed.frames.find(f=>f.phase< -1)!.opacity).toBeGreaterThan(.95);
- await expect(reveal.locator('[data-icon-trace]')).toHaveCount(0);
+ // The password eye has dedicated state-only animation.
+ await reveal.hover();await expect(reveal.locator('[data-icon-trace]')).toHaveCount(0);
  // New idle hover replays. Crossing a child while hovering does not.
  await control.hover();await expect(trace).toBeVisible();
  const started=await trace.evaluate(el=>el.getAnimations()[0]!.startTime);
@@ -243,15 +242,11 @@ test('SVG: un contacto táctil cancelado no simula hover de ratón',async({page}
  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
  await page.waitForTimeout(350);
  expect(await page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(false);
- // A completed real touch creates a new finite trace; cancellation above did not.
- const reveal=page.getByRole('button',{name:'Mostrar contraseña'});
- await expect(reveal.locator('[data-icon-trace]')).toHaveCount(0);
- await reveal.scrollIntoViewIfNeeded();
- const target=(await reveal.boundingBox())!;
- await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(target.x+target.width/2),y:Math.round(target.y+target.height/2),id:1}]});
+ // A completed real touch of the same decorative control creates a new finite trace.
+ await watchStroke(page,'.health-panel button svg path:first-of-type');
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2),id:1}]});
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
- const hide=page.getByRole('button',{name:'Ocultar contraseña'});
- await expect(hide).toBeVisible();await expect(hide.locator('[data-icon-trace]').first()).toBeVisible();
- await expect(hide.locator('[data-icon-trace]')).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>(window as TraceWindow).strokeMotion?.some(x=>x>.05)??false)).toBe(true);
+ await expect(control.locator('[data-icon-trace]')).toHaveCount(0);
  await cdp.detach();
 });

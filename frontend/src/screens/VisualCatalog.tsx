@@ -69,7 +69,7 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
   return()=>{clearTimeout(timer);delete target.dataset.detailMotion};
  },[active,selectedId]);
  const searchRef=useRef<HTMLInputElement>(null);
- const wasSelected=useRef(false);
+ const wasSelected=useRef<string|undefined>(undefined);
  const matches=page.data.items.filter(m=>normalize(m.name+' '+m.category).includes(normalize(browse.query)));
  const pageCount=Math.max(1,Math.ceil(matches.length/PAGE_SIZE));
  const sourceIndex=browse.sourceId?matches.findIndex(model=>model.id===browse.sourceId):-1;
@@ -143,9 +143,9 @@ export function VisualCatalog({page,online,selectedId,selected,onSelect,onBack,a
  },[active,currentPage,selectedId]);
  useLayoutEffect(()=>{
   if(!active)return;
-  if(selectedId){wasSelected.current=true;back.current?.focus();window.scrollTo(0,0)}
-  else if(wasSelected.current){
-   wasSelected.current=false;
+  if(selectedId&&selectedId!==wasSelected.current){wasSelected.current=selectedId;back.current?.focus();window.scrollTo(0,0)}
+  else if(!selectedId&&wasSelected.current){
+   wasSelected.current=undefined;
    const target=Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[data-model-id]')??[]).find(button=>button.dataset.modelId===browse.sourceId)??searchRef.current;
    target?.focus({preventScroll:true});window.scrollTo(0,browse.scroll);
   }

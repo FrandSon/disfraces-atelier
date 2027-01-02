@@ -71,10 +71,7 @@ dialog{background:white;color:var(--at-ink);border:1px solid var(--at-border);pa
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
 /* Shared interaction variants: preserve mask, target and focus. */
-.password-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center;min-width:0}
-.password-entry input{min-width:0;width:100%}.password-entry button{min-height:var(--at-control-min);max-width:100%;overflow-wrap:anywhere}
 .auth-help{color:var(--at-subtle);overflow-wrap:anywhere}.auth-fields fieldset{border:0;padding:0;margin:0;min-width:0}
-@media(max-width:420px){.password-entry{grid-template-columns:1fr}.password-entry button{justify-self:start}}
 @media(hover:hover){button:not(:disabled):not(.secondary):not(.atelier-secondary):not(.ticket-secondary):not([aria-pressed]):not(.selected):hover{background:#591831}button.secondary:not(:disabled):hover,.atelier-secondary:not(:disabled):hover,.ticket-secondary:not(:disabled):hover{background:var(--at-accent)}}
 button:not(:disabled):active{box-shadow:inset 0 0 0 2px var(--at-border)}
 button[aria-busy=true]{cursor:progress}
@@ -95,9 +92,20 @@ button svg{width:1.2rem;height:1.2rem;stroke-width:1.8}
 :where(.field,.atelier-field) label,label.field,.atelier-field label{font-size:.92rem;font-weight:550}
 input,select,textarea,.atelier-field input,.atelier-field select,.atelier-field textarea,.tickets-screen input:not([type=checkbox]),.tickets-screen select,.tickets-screen textarea{border-radius:var(--at-radius-control);font-size:1rem}
 input[aria-invalid=true]{border:2px solid var(--at-error-border)}
-.password-entry{position:relative;display:block}
-.password-entry input{padding-right:3.2rem}
-.password-entry button.secondary{position:absolute;right:2px;top:50%;transform:translateY(-50%);padding:0;border:none;background:transparent;color:var(--at-subtle)}
+/* Fixed hit target: press feedback must never translate this absolute control. */
+.password-entry{position:relative;display:block;min-width:0}
+.password-entry input{min-width:0;width:100%;padding-inline-end:3.2rem}
+.password-entry button.password-visibility{position:absolute;inset-inline-end:2px;inset-block:0;margin-block:auto;inline-size:var(--at-control-min);block-size:var(--at-control-min);padding:0;border:none;background:transparent;color:var(--at-subtle);transform:none}
+.password-entry button.password-visibility:not(:disabled):is(:hover,:active){background:transparent;color:var(--at-primary);box-shadow:none}
+.password-entry button.password-visibility:disabled{color:var(--at-disabled-text)}
+.password-visibility .password-eye{inline-size:1.25rem;block-size:1.25rem}
+.password-eye-upper,.password-eye-pupil{transform-box:view-box;transform-origin:50% 50%}
+.password-eye-upper{transform:scaleY(-1)}
+.password-eye-pupil{opacity:0;transform:scaleY(.1)}
+.password-eye-lashes{opacity:1}
+.password-visibility[aria-pressed=true] .password-eye-upper{transform:scaleY(1)}
+.password-visibility[aria-pressed=true] .password-eye-pupil{opacity:1;transform:scaleY(1)}
+.password-visibility[aria-pressed=true] .password-eye-lashes{opacity:0}
 .panel,.atelier-section,.atelier-record,fieldset,.tickets-screen .ticket-fieldset{border-color:var(--at-line)}
 .panel,.atelier-section{box-shadow:var(--at-shadow)}
 main.entry{max-width:none;padding:0}

@@ -163,7 +163,7 @@ function MfaSettings(props:Common&{onFactorChanged:()=>Promise<void>}){
    }
   });
  }
- return <section className="panel security-card" aria-labelledby="security-mfa-title">
+ return <section className="panel security-card" aria-labelledby="security-mfa-title" data-scroll-pending={loading||undefined}>
   <div className="security-card-heading"><ShieldCheck aria-hidden="true"/><h2 ref={heading} tabIndex={-1} id="security-mfa-title">Verificación en dos pasos</h2>{status&&<span className={status.enabled?'security-state active':'security-state'}>{status.enabled?'Activa':'Inactiva'}</span>}</div>
   <p>Protege tu cuenta con códigos temporales, incluso si alguien conoce tu contraseña. Si acabas de usar un código, espera al siguiente antes de volver a verificarte.</p>
   {loading?<p role="status">Consultando estado…</p>:readFailed?<><p role="status">No se pudo consultar el estado de seguridad.</p><button className="secondary" type="button" disabled={offline||props.externalBusy} onClick={recheck}>Consultar estado de 2FA</button></>:null}
@@ -252,7 +252,7 @@ function TelegramSettings(props:Common){
   })
  }
  const dirty=!!preferences&&!!status&&Object.keys(preferenceLabels).some(k=>preferences[k as keyof Preferences]!==status.preferences[k as keyof Preferences]);
- return <section className="panel security-card" aria-labelledby="security-telegram-title">
+ return <section className="panel security-card" aria-labelledby="security-telegram-title" data-scroll-pending={loading||undefined}>
   <div className="security-card-heading"><MessageCircle aria-hidden="true"/><h2 id="security-telegram-title" tabIndex={-1}>Alertas por Telegram</h2>{status&&<span className={status.linked?'security-state active':'security-state'}>{status.linked?'Vinculado':'Sin vincular'}</span>}</div>
   <p>Recibe avisos de seguridad en tu chat privado con el bot. Al vincular tu cuenta, aceptas enviar a Telegram (un servicio externo) el tipo y la hora de los eventos seleccionados, no direcciones IP, contraseñas ni códigos de acceso o recuperación. La entrega puede demorarse o fallar; Atelier no depende de estas alertas para proteger tu acceso.</p>
   {loading&&<p role="status">Consultando vinculación…</p>}
